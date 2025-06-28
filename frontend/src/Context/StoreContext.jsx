@@ -5,7 +5,8 @@ export const StoreContext = createContext(null);
 
 const StoreContextProvider = (props) => {
 
-    const url = "https://restaurant-the-utopia-resort.onrender.com"
+    //const url = "https://restaurant-the-utopia-resort.onrender.com"
+    const url = "https://restaurant-the-utopia-resort-admin-m7zvp0a5x.vercel.app";
     const [food_list, setFoodList] = useState([]);
     const [cartItems, setCartItems] = useState({});
     const [token, setToken] = useState("")
