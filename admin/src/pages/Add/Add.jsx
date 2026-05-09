@@ -8,6 +8,7 @@ const Add = () => {
 
 
     const [image, setImage] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [data, setData] = useState({
         name: "",
         description: "",
@@ -17,6 +18,7 @@ const Add = () => {
 
     const onSubmitHandler = async (event) => {
         event.preventDefault();
+        if (isSubmitting) return;
 
         if (!image) {
             toast.error('Image not selected');
@@ -29,19 +31,27 @@ const Add = () => {
         formData.append("price", Number(data.price));
         formData.append("category", data.category);
         formData.append("image", image);
-        const response = await axios.post(`${url}/api/food/add`, formData);
-        if (response.data.success) {
-            toast.success(response.data.message)
-            setData({
-                name: "",
-                description: "",
-                price: "",
-                category: data.category
-            })
-            setImage(false);
-        }
-        else {
-            toast.error(response.data.message)
+        try {
+            setIsSubmitting(true);
+            const response = await axios.post(`${url}/api/food/add`, formData);
+            if (response.data.success) {
+                toast.success(response.data.message)
+                setData({
+                    name: "",
+                    description: "",
+                    price: "",
+                    category: data.category
+                })
+                setImage(false);
+            }
+            else {
+                toast.error(response.data.message)
+            }
+        } catch (error) {
+            console.error("Failed to add food", error);
+            toast.error(error.response?.data?.message || "Error")
+        } finally {
+            setIsSubmitting(false);
         }
     }
 
@@ -88,7 +98,7 @@ const Add = () => {
                         <input type="Number" name='price' onChange={onChangeHandler} value={data.price} placeholder='25' />
                     </div>
                 </div>
-                <button type='submit' className='add-btn' >ADD</button>
+                <button type='submit' className='add-btn' disabled={isSubmitting}>{isSubmitting ? "ADDING..." : "ADD"}</button>
             </form>
         </div>
     )

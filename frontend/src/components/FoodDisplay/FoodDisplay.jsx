@@ -15,6 +15,7 @@ const FoodDisplay = ({category}) => {
           if (category==="All" || category===item.category) {
             return <FoodItem key={item._id} image={item.image} name={item.name} desc={item.description} price={item.price} id={item._id}/>
           }
+          return null;
         })}
       </div>
     </div>

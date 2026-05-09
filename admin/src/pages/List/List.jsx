@@ -7,27 +7,43 @@ import { toast } from 'react-toastify';
 const List = () => {
 
   const [list, setList] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
 
   const fetchList = async () => {
-    const response = await axios.get(`${url}/api/food/list`)
-    if (response.data.success) {
-      setList(response.data.data);
-    }
-    else {
-      toast.error("Error")
+    try {
+      setIsLoading(true);
+      const response = await axios.get(`${url}/api/food/list`)
+      if (response.data.success && Array.isArray(response.data.data)) {
+        setList(response.data.data);
+      }
+      else {
+        toast.error(response.data.message || "Error")
+        setList([]);
+      }
+    } catch (error) {
+      console.error("Failed to fetch food list", error);
+      toast.error(error.response?.data?.message || "Error")
+      setList([]);
+    } finally {
+      setIsLoading(false);
     }
   }
 
   const removeFood = async (foodId) => {
-    const response = await axios.post(`${url}/api/food/remove`, {
-      id: foodId
-    })
-    await fetchList();
-    if (response.data.success) {
-      toast.success(response.data.message);
-    }
-    else {
-      toast.error("Error")
+    try {
+      const response = await axios.post(`${url}/api/food/remove`, {
+        id: foodId
+      })
+      await fetchList();
+      if (response.data.success) {
+        toast.success(response.data.message);
+      }
+      else {
+        toast.error(response.data.message || "Error")
+      }
+    } catch (error) {
+      console.error("Failed to remove food", error);
+      toast.error(error.response?.data?.message || "Error")
     }
   }
 
@@ -39,6 +55,7 @@ const List = () => {
     <div className='list add flex-col'>
       <p>All Foods List</p>
       <div className='list-table'>
+        {isLoading && <p>Loading foods...</p>}
         <div className="list-table-format title">
           <b>Image</b>
           <b>Name</b>
@@ -48,7 +65,7 @@ const List = () => {
         </div>
         {list.map((item, index) => {
           return (
-            <div key={index} className='list-table-format'>
+            <div key={item._id || index} className='list-table-format'>
               <img src={`${url}/images/` + item.image} alt="" />
               <p>{item.name}</p>
               <p>{item.category}</p>

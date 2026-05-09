@@ -2,7 +2,8 @@ import mongoose from "mongoose";
 
 export const  connectDB = async () =>{
 
-    await mongoose.connect('mongodb+srv://kunjm:test123@cluster0.tfpan.mongodb.net/').then(()=>console.log("DB Connected"));
+    const mongoUri = process.env.MONGODB_URI || 'mongodb+srv://kunjm:test123@cluster0.tfpan.mongodb.net/';
+    await mongoose.connect(mongoUri).then(()=>console.log("DB Connected"));
    
 }
 

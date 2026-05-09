@@ -17,6 +17,10 @@ const listFood = async (req, res) => {
 const addFood = async (req, res) => {
 
     try {
+        if (!req.file) {
+            return res.status(400).json({ success: false, message: "Image is required" });
+        }
+
         let image_filename = `${req.file.filename}`
 
         const food = new foodModel({
@@ -31,7 +35,7 @@ const addFood = async (req, res) => {
         res.json({ success: true, message: "Food Added" })
     } catch (error) {
         console.log(error);
-        res.json({ success: false, message: "Error" })
+        res.status(500).json({ success: false, message: "Error" })
     }
 }
 
@@ -40,6 +44,9 @@ const removeFood = async (req, res) => {
     try {
 
         const food = await foodModel.findById(req.body.id);
+        if (!food) {
+            return res.status(404).json({ success: false, message: "Food not found" });
+        }
         fs.unlink(`uploads/${food.image}`, () => { })
 
         await foodModel.findByIdAndDelete(req.body.id)
@@ -47,7 +54,7 @@ const removeFood = async (req, res) => {
 
     } catch (error) {
         console.log(error);
-        res.json({ success: false, message: "Error" })
+        res.status(500).json({ success: false, message: "Error" })
     }
 
 }
