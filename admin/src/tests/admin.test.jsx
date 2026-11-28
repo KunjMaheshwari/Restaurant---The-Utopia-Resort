@@ -13,7 +13,124 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe('Utopia Resort Admin Console', () => {
+const mockAuthenticatedAdmin = () => {
+  localStorage.setItem('utopia_admin_token', 'mock-admin-jwt');
+  axios.get.mockImplementation((endpoint) => {
+    if (endpoint.includes('/api/user/me')) {
+      return Promise.resolve({
+        data: {
+          success: true,
+          user: { id: 'adm-1', name: 'Resort Admin', email: 'admin@theutopiaresort.example.com', role: 'admin' },
+        },
+      });
+    }
+    if (endpoint.includes('/api/order/analytics')) {
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: {
+            totalOrders: 7,
+            todaysOrders: 3,
+            pendingOrders: 4,
+            completedOrders: 2,
+            totalSales: 4070,
+            recentOrders: [],
+            popularItems: [{ name: 'Paneer Tikka Masala', quantity: 9, revenue: 3060 }],
+          },
+        },
+      });
+    }
+    if (endpoint.includes('/api/admin/dashboard')) {
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: {
+            customers: { total: 5 },
+            reservations: { total: 5 },
+            stayInquiries: { total: 5 },
+            events: { total: 5 },
+            contacts: { total: 5 },
+            recentActivity: [
+              { type: 'order', id: '1', title: 'Order #A1B2C3 — ₹750', subtitle: 'Aarav (COD)', status: 'Food Processing' },
+            ],
+          },
+        },
+      });
+    }
+    if (endpoint.includes('/api/order/upi/pending')) {
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: [
+            {
+              _id: '65f200000000000000000003',
+              amount: 440,
+              status: 'Food Processing',
+              paymentMethod: 'UPI_QR',
+              paymentStatus: 'submitted',
+              upiTransactionReference: '500000000001',
+              address: { firstName: 'Kabir', lastName: 'Patel', email: 'kabir.test3@example.com', phone: '+919000000003' },
+            },
+          ],
+        },
+      });
+    }
+    if (endpoint.includes('/api/admin/customers/cust-1')) {
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: {
+            user: { name: 'Aarav Sharma', email: 'aarav.test1@example.com', phone: '+919000000001', emailVerified: true },
+            orders: [{ _id: 'ord123456', amount: 750, status: 'Food Processing', paymentMethod: 'COD' }],
+            reservations: [{}],
+            stayInquiries: [{}],
+            eventInquiries: [{}],
+          },
+        },
+      });
+    }
+    if (endpoint.includes('/api/admin/customers')) {
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: [
+            {
+              _id: 'cust-1',
+              name: 'Aarav Sharma',
+              email: 'aarav.test1@example.com',
+              role: 'customer',
+              orderCount: 2,
+              totalSpent: 1040,
+              isActive: true,
+            },
+          ],
+        },
+      });
+    }
+    if (endpoint.includes('/api/reservations')) {
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: [
+            {
+              _id: 'res-1',
+              name: 'Riya Verma',
+              email: 'riya.test2@example.com',
+              phone: '+919000000002',
+              date: '2027-03-12',
+              time: '20:00',
+              guests: 4,
+              status: 'pending',
+            },
+          ],
+        },
+      });
+    }
+    return Promise.resolve({ data: { success: true, data: [] } });
+  });
+};
+
+describe('Utopia Resort Admin Console — Comprehensive Suite', () => {
   it('blocks unauthenticated visitors and displays Admin Login', () => {
     render(
       <MemoryRouter>
@@ -24,38 +141,14 @@ describe('Utopia Resort Admin Console', () => {
     expect(screen.getByRole('button', { name: /Sign In to Dashboard/i })).toBeInTheDocument();
   });
 
-  it('signs in administrator and loads live operational metrics', async () => {
+  it('rejects non-admin customer credentials during login attempt', async () => {
     const user = userEvent.setup();
     axios.post.mockResolvedValueOnce({
       data: {
         success: true,
-        token: 'mock-admin-jwt',
-        user: { id: '1', name: 'Resort Admin', email: 'admin@theutopiaresort.com', role: 'admin' },
+        token: 'customer-token',
+        user: { id: 'c1', name: 'Aarav', email: 'aarav.test1@example.com', role: 'customer' },
       },
-    });
-    axios.get.mockImplementation((endpoint) => {
-      if (endpoint.includes('/api/user/me')) {
-        return Promise.resolve({
-          data: {
-            success: true,
-            user: { id: '1', name: 'Resort Admin', email: 'admin@theutopiaresort.com', role: 'admin' },
-          },
-        });
-      }
-      return Promise.resolve({
-        data: {
-          success: true,
-          data: {
-            totalOrders: 14,
-            todaysOrders: 3,
-            pendingOrders: 2,
-            completedOrders: 12,
-            totalSales: 9850,
-            recentOrders: [],
-            popularItems: [{ name: 'Paneer Tikka Masala', quantity: 9, revenue: 2880 }],
-          },
-        },
-      });
     });
 
     render(
@@ -64,14 +157,84 @@ describe('Utopia Resort Admin Console', () => {
       </MemoryRouter>
     );
 
-    await user.type(screen.getByLabelText(/Administrator Email/i), 'admin@theutopiaresort.com');
-    await user.type(screen.getByLabelText(/Password/i), 'AdminPass123!');
+    await user.type(screen.getByLabelText(/Administrator Email/i), 'aarav.test1@example.com');
+    await user.type(screen.getByLabelText(/Password/i), 'CustomerPass123!');
     await user.click(screen.getByRole('button', { name: /Sign In to Dashboard/i }));
+
+    expect(screen.getByText(/Utopia Admin Console/i)).toBeInTheDocument();
+    expect(localStorage.getItem('utopia_admin_token')).toBeNull();
+  });
+
+  it('loads unified Restaurant & Resort Dashboard metrics matching backend counts', async () => {
+    mockAuthenticatedAdmin();
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    );
 
     await waitFor(() => {
       expect(screen.getByText(/Restaurant Dashboard/i)).toBeInTheDocument();
-      expect(screen.getByText('14')).toBeInTheDocument();
-      expect(screen.getByText(/Paneer Tikka Masala/i)).toBeInTheDocument();
     });
+    expect(screen.getByText('4,070', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(/Recent Resort & Restaurant Activity/i)).toBeInTheDocument();
+    expect(screen.getByText(/Order #A1B2C3/i)).toBeInTheDocument();
+  });
+
+  it('verifies and rejects Direct UPI QR payments on /payments', async () => {
+    const user = userEvent.setup();
+    mockAuthenticatedAdmin();
+    axios.patch.mockResolvedValue({ data: { success: true } });
+
+    render(
+      <MemoryRouter initialEntries={['/payments']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('500000000001')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Reject/i }));
+    expect(screen.getByRole('heading', { name: /Reject UPI Payment/i })).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Rejection Reason/i), 'UTR mismatch in demo bank log');
+    await user.click(screen.getByRole('button', { name: /Confirm Rejection/i }));
+
+    await waitFor(() => {
+      expect(axios.patch).toHaveBeenCalled();
+    });
+  });
+
+  it('supports Customer search and opens Customer Activity modal on /customers', async () => {
+    const user = userEvent.setup();
+    mockAuthenticatedAdmin();
+
+    render(
+      <MemoryRouter initialEntries={['/customers']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Aarav Sharma')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /View activity for aarav\.test1@example\.com/i }));
+    expect(await screen.findByText(/Total Orders \(1\)/i)).toBeInTheDocument();
+  });
+
+  it('supports Confirm, Reject, and Cancel status updates on /reservations', async () => {
+    const user = userEvent.setup();
+    mockAuthenticatedAdmin();
+    axios.patch.mockResolvedValue({ data: { success: true } });
+
+    render(
+      <MemoryRouter initialEntries={['/reservations']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    const select = await screen.findByLabelText(/Reservation status for Riya Verma/i);
+    await user.selectOptions(select, 'rejected');
+    expect(axios.patch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/reservations/res-1/status'),
+      { status: 'rejected' },
+      expect.any(Object)
+    );
   });
 });

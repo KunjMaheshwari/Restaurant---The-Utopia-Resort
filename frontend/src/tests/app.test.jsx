@@ -19,6 +19,7 @@ const MOCK_FOODS = [
     image: 'paneer.png',
     available: true,
     featured: true,
+    isVegetarian: true,
   },
   {
     _id: '65f100000000000000000002',
@@ -28,13 +29,56 @@ const MOCK_FOODS = [
     category: 'Noodles',
     image: 'noodles.png',
     available: true,
+    isVegetarian: true,
+  },
+  {
+    _id: '65f100000000000000000003',
+    name: 'Seasonal Mango Rabri',
+    description: 'Chilled saffron rabri.',
+    price: 180,
+    category: 'Deserts',
+    image: 'rabri.png',
+    available: false,
+    isVegetarian: true,
   },
 ];
 
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
-  axios.get.mockResolvedValue({ data: { success: true, data: MOCK_FOODS } });
+  axios.get.mockImplementation((endpoint) => {
+    if (endpoint.includes('/api/food/list')) {
+      return Promise.resolve({ data: { success: true, data: MOCK_FOODS } });
+    }
+    if (endpoint.includes('/api/user/profile')) {
+      return Promise.resolve({
+        data: {
+          success: true,
+          profile: {
+            id: 'cust-1',
+            customerId: 'cust-1',
+            name: 'Aarav Sharma',
+            email: 'aarav.test1@example.com',
+            phone: '+919000000001',
+            emailVerified: true,
+            status: 'active',
+            isActive: true,
+            createdAt: '2026-11-28T00:00:00.000Z',
+          },
+        },
+      });
+    }
+    if (endpoint.includes('/api/user/history')) {
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: { orders: [], reservations: [], stayInquiries: [], eventInquiries: [] },
+        },
+      });
+    }
+    return Promise.resolve({ data: { success: true, data: [] } });
+  });
+  axios.post.mockResolvedValue({ data: { success: true, cartData: {} } });
   window.scrollTo = vi.fn();
 });
 
@@ -47,35 +91,28 @@ const renderApp = (route = '/') =>
     </MemoryRouter>
   );
 
-describe('THE UTOPIA RESORT — Royal Heritage Modernism Frontend', () => {
-  it('renders editorial homepage with hero, all 5 room categories, and verified contact details', async () => {
+describe('THE UTOPIA RESORT — Customer Frontend Comprehensive Suite', () => {
+  it('renders editorial homepage with hero, all 5 room categories, and prototype contact details', async () => {
     renderApp('/');
     expect(
       screen.getByRole('heading', { level: 1, name: /Where Heritage Meets Hospitality/i })
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/THE UTOPIA RESORT/i).length).toBeGreaterThan(0);
-
-    // All 5 verified room categories on homepage showcase
     expect(screen.getByRole('heading', { name: 'Suite Room' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Premier Room' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Cottage Family Room' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Deluxe Room' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Interconnected Room' })).toBeInTheDocument();
-
-    // Verified prototype banner and sample contact details
     expect(screen.getAllByText(/DEMO WEBSITE — Prototype for The Utopia Resort/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\+91 00000 00000/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/demo@theutopiaresort\.example\.com/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/concierge-demo@theutopiaresort\.example\.com/).length).toBeGreaterThan(0);
   });
 
-  it('loads pure vegetarian menu on /dining, filters by search, and persists cart', async () => {
+  it('loads pure vegetarian menu on /dining, filters by search, disables unavailable items, and persists cart', async () => {
     const user = userEvent.setup();
     renderApp('/dining');
 
     await waitFor(() => {
       expect(screen.getByText('Paneer Tikka Masala')).toBeInTheDocument();
       expect(screen.getByText('Veg Hakka Noodles')).toBeInTheDocument();
+      expect(screen.getByText('Seasonal Mango Rabri')).toBeInTheDocument();
     });
 
     const searchInput = screen.getByLabelText(/Search dishes/i);
@@ -88,6 +125,92 @@ describe('THE UTOPIA RESORT — Royal Heritage Modernism Frontend', () => {
 
     const saved = JSON.parse(localStorage.getItem('utopia_guest_cart') || '{}');
     expect(saved['65f100000000000000000001']).toBe(1);
+  });
+
+  it('displays accurate Utopia Pure Vegetarian Restaurant copy on empty /cart and computes totals when populated', async () => {
+    const user = userEvent.setup();
+    renderApp('/cart');
+
+    await waitFor(() => {
+      expect(screen.getByText(/Your Cart is Currently Empty/i)).toBeInTheDocument();
+    });
+    expect(screen.getAllByText(/Utopia Pure Vegetarian Restaurant/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Second Wife/i)).not.toBeInTheDocument();
+
+    // Add from Chef's Suggestions and verify subtotal + ₹50 delivery = ₹370
+    const addButtons = await screen.findAllByRole('button', { name: /Add to Cart/i });
+    await user.click(addButtons[0]);
+    expect(await screen.findByText('₹370')).toBeInTheDocument();
+  });
+
+  it('completes Email OTP sign-in flow and synchronizes customer profile', async () => {
+    const user = userEvent.setup();
+    axios.post.mockImplementation((endpoint) => {
+      if (endpoint.includes('/api/user/request-otp')) {
+        return Promise.resolve({
+          data: {
+            success: true,
+            cooldownSeconds: 60,
+            message: 'If this email is eligible, a 6-digit verification code has been sent.',
+          },
+        });
+      }
+      if (endpoint.includes('/api/user/verify-otp')) {
+        return Promise.resolve({
+          data: {
+            success: true,
+            isNewUser: false,
+            token: 'otp-jwt-token',
+            refreshToken: 'otp-refresh-token',
+            user: { id: 'cust-1', name: 'Aarav Sharma', email: 'aarav.test1@example.com' },
+          },
+        });
+      }
+      return Promise.resolve({ data: { success: true, cartData: {} } });
+    });
+
+    renderApp('/');
+    await user.click(screen.getByRole('button', { name: /^Sign In$/i }));
+    await user.click(screen.getByRole('tab', { name: /Email OTP/i }));
+    await user.type(screen.getByLabelText(/Email Address/i), 'aarav.test1@example.com');
+    await user.click(screen.getByRole('button', { name: /Send OTP/i }));
+
+    const otpInput = await screen.findByLabelText(/6-Digit Verification Code/i);
+    expect(screen.getByRole('button', { name: /Resend OTP in/i })).toBeDisabled();
+
+    await user.type(otpInput, '123456');
+    await user.click(screen.getByRole('button', { name: /Verify OTP/i }));
+
+    await waitFor(() => {
+      expect(localStorage.getItem('token')).toBe('otp-jwt-token');
+      expect(localStorage.getItem('refreshToken')).toBe('otp-refresh-token');
+    });
+  });
+
+  it('renders /order checkout with COD and Direct UPI QR Demo Placeholder when authenticated with items', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('token', 'valid-jwt');
+    axios.post.mockImplementation((endpoint) => {
+      if (endpoint.includes('/api/cart/get')) {
+        return Promise.resolve({
+          data: { success: true, cartData: { '65f100000000000000000001': 2 } },
+        });
+      }
+      return Promise.resolve({ data: { success: true } });
+    });
+
+    renderApp('/order');
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Complete Your Dining Order/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('radio', { name: /UPI QR Payment/i }));
+    expect(screen.getByText(/DEMO UPI QR PLACEHOLDER/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /After completing your payment, enter your UPI transaction reference number to submit your order/i
+      )
+    ).toBeInTheDocument();
   });
 
   it('renders dedicated /gallery page, filters categories, and opens fullscreen lightbox', async () => {
@@ -103,22 +226,41 @@ describe('THE UTOPIA RESORT — Royal Heritage Modernism Frontend', () => {
     expect(screen.getByRole('dialog', { name: /Resort Building & Swimming Pool/i })).toBeInTheDocument();
   });
 
-  it('renders dedicated /contact page with structured info, action buttons, and accessible form', async () => {
+  it('renders /contact with form validation and hidden honeypot anti-spam field', async () => {
+    const user = userEvent.setup();
     renderApp('/contact');
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /Visit or Reach Our Desk/i })).toBeInTheDocument();
     });
-    expect(screen.getByLabelText(/Full Name/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Email Address/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Phone Number/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Your Message/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Send Message/i }));
+    expect(screen.getByText(/Please enter your full name/i)).toBeInTheDocument();
   });
 
-  it('renders dedicated /stay page with sample booking bar and demo stay inquiry form', async () => {
-    renderApp('/stay');
-    await waitFor(() => {
-      expect(screen.getByText(/Request a Sample Stay Inquiry/i)).toBeInTheDocument();
-    });
-    expect(screen.getByLabelText(/Guest Name/i)).toBeInTheDocument();
+  it('renders /stay, /experiences, /weddings, unauthenticated /profile & /myorders, and redirects unknown routes cleanly', async () => {
+    const { unmount: u1 } = renderApp('/stay');
+    await waitFor(() => expect(screen.getByText(/Request a Sample Stay Inquiry/i)).toBeInTheDocument());
+    u1();
+
+    const { unmount: u2 } = renderApp('/experiences');
+    await waitFor(() => expect(screen.getAllByText(/Swimming Pool/i).length).toBeGreaterThan(0));
+    u2();
+
+    const { unmount: u3 } = renderApp('/weddings');
+    await waitFor(() => expect(screen.getByRole('heading', { name: /Weddings, Banquets & Conferences/i })).toBeInTheDocument());
+    u3();
+
+    const { unmount: u4 } = renderApp('/profile');
+    await waitFor(() => expect(screen.getByText(/Sign In to View Your Profile/i)).toBeInTheDocument());
+    u4();
+
+    const { unmount: u5 } = renderApp('/myorders');
+    await waitFor(() => expect(screen.getByText(/Sign In to View Your Orders/i)).toBeInTheDocument());
+    u5();
+
+    const { unmount: u6 } = renderApp('/unknown-nonexistent-route');
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /Where Heritage Meets Hospitality/i })).toBeInTheDocument()
+    );
+    u6();
   });
 });

@@ -21,7 +21,7 @@ const run = async () => {
     'http://127.0.0.1:4173,http://127.0.0.1:4174,http://localhost:4173,http://localhost:4174,http://127.0.0.1:5173,http://127.0.0.1:5174,http://localhost:5173,http://localhost:5174';
 
   const mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  await mongoose.connect(mongoServer.getUri('utopia_resort_e2e_test'));
   await Promise.all([
     userModel.syncIndexes(),
     otpChallengeModel.syncIndexes(),

@@ -99,6 +99,22 @@ test.describe('Phase 2 & 3 — Real Browser Visual, Responsive & Performance QA'
     });
     console.log('PERF_METRICS_HOME_1440:', JSON.stringify(metrics));
 
+    // Verify nested route hard refresh, browser back/forward, and unknown route redirect
+    await page.goto('/stay', { waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { name: /Five Heritage Sanctuaries/i })).toBeVisible();
+    await page.goto('/dining', { waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByText(/Utopia Pure Vegetarian Restaurant/i).first()).toBeVisible();
+    await page.goBack({ waitUntil: 'networkidle' });
+    expect(page.url()).toContain('/stay');
+    await page.goForward({ waitUntil: 'networkidle' });
+    expect(page.url()).toContain('/dining');
+    await page.goto('/invalid-nonexistent-route-404', { waitUntil: 'networkidle' });
+    await expect(
+      page.getByRole('heading', { level: 1, name: /Where Heritage Meets Hospitality/i })
+    ).toBeVisible();
+
     // Verify mobile navigation drawer opens cleanly
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/', { waitUntil: 'networkidle' });
@@ -265,11 +281,13 @@ test.describe('Phase 4 — Full End-to-End Customer & Admin Workflows (Live Expr
     await page.getByRole('button', { name: /Send Message/i }).click();
     await expect(page.getByRole('heading', { name: /Message Received/i })).toBeVisible();
 
-    // 7. Gallery filtering + Lightbox keyboard navigation
+    // 7. Gallery filtering + Lightbox keyboard navigation (Next, Prev, Escape)
     await page.goto('/gallery', { waitUntil: 'networkidle' });
-    await page.getByRole('tab', { name: 'Pool' }).click();
-    await page.getByRole('button', { name: /View Resort Building & Swimming Pool/i }).click();
-    await expect(page.getByRole('dialog', { name: /Resort Building & Swimming Pool/i })).toBeVisible();
+    await page.getByRole('tab', { name: 'Resort' }).click();
+    await page.getByRole('button', { name: /View The Utopia Resort Palace Architecture/i }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).not.toBeVisible();
 
@@ -368,9 +386,12 @@ test.describe('Phase 4 — Full End-to-End Customer & Admin Workflows (Live Expr
     await page.getByRole('link', { name: 'Stay Inquiries' }).click();
     await expect(page.getByText('E2E Stay Guest')).toBeVisible();
 
-    // Verify Customers directory & status toggle
+    // Verify Customers directory, activity detail modal & status toggle
     await page.getByRole('link', { name: 'Customers' }).click();
     await expect(page.getByText('e2e-customer@example.com')).toBeVisible();
+    await page.getByRole('button', { name: /View activity for e2e-customer@example\.com/i }).click();
+    await expect(page.getByText(/Total Orders/i)).toBeVisible();
+    await page.getByRole('button', { name: /Close customer details/i }).click();
     const toggleBtn = page.getByRole('button', { name: /Toggle status for e2e-customer@example\.com/i });
     await toggleBtn.click();
     await expect(toggleBtn).toHaveText('Suspended');
