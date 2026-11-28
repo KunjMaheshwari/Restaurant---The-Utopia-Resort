@@ -81,7 +81,26 @@ export const buildDashboardMetrics = async ({ startDate, endDate } = {}) => {
                       {
                         $and: [
                           { $ne: ['$status', 'Cancelled'] },
-                          { $or: [{ $eq: ['$payment', true] }, { $eq: ['$paymentStatus', 'paid'] }] },
+                          {
+                            $or: [
+                              { $eq: ['$payment', true] },
+                              { $in: ['$paymentStatus', ['paid', 'verified']] },
+                            ],
+                          },
+                        ],
+                      },
+                      '$amount',
+                      0,
+                    ],
+                  },
+                },
+                upiRevenue: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $ne: ['$status', 'Cancelled'] },
+                          { $eq: ['$paymentMethod', 'UPI_QR'] },
                         ],
                       },
                       '$amount',
@@ -259,6 +278,7 @@ export const buildDashboardMetrics = async ({ startDate, endDate } = {}) => {
       totalSales: Number((summary.totalSales || 0).toFixed(2)),
       paidRevenue: Number((summary.paidRevenue || 0).toFixed(2)),
       codRevenue: Number((summary.codRevenue || 0).toFixed(2)),
+      upiRevenue: Number((summary.upiRevenue || 0).toFixed(2)),
       stripeRevenue: Number((summary.stripeRevenue || 0).toFixed(2)),
       todaysRevenue: Number((summary.todaysRevenue || 0).toFixed(2)),
       averageOrderValue:

@@ -9,6 +9,7 @@ import {
   processStripeWebhookEvent,
   VALID_ORDER_STATUSES,
   validateDeliveryAddress,
+  validateUtr,
 } from '../services/orderService.js';
 import { buildPaginationMeta, parsePagination } from '../utils/pagination.js';
 import { escapeRegex, parseDateRangeFilter } from '../utils/validators.js';
@@ -187,6 +188,390 @@ const placeOrderCod = async (req, res, next) => {
         return res.json({ success: true, message: 'Order already placed.', order: existing });
       }
     }
+    return next(error);
+  }
+};
+
+// Place Order via Direct UPI QR Code (manual admin verification — never auto-marked paid)
+const placeOrderUpi = async (req, res, next) => {
+  try {
+    const addressCheck = validateDeliveryAddress(req.body.address);
+    if (!addressCheck.valid) {
+      return res.status(400).json({ success: false, message: addressCheck.message });
+    }
+
+    const idempotencyKey = req.body.idempotencyKey ? String(req.body.idempotencyKey).trim() : undefined;
+    if (idempotencyKey) {
+      const existing = await orderModel.findOne({ userId: req.user.id, idempotencyKey });
+      if (existing) {
+        return res.json({ success: true, message: 'Order already placed.', order: existing });
+      }
+    }
+
+    let normalizedUtr = null;
+    if (req.body.upiTransactionReference !== undefined && String(req.body.upiTransactionReference).trim() !== '') {
+      const utrCheck = validateUtr(req.body.upiTransactionReference);
+      if (!utrCheck.valid) {
+        return res.status(400).json({ success: false, message: utrCheck.message });
+      }
+      normalizedUtr = utrCheck.value;
+    }
+
+    const { verifiedItems, subtotal, taxRate, taxAmount, deliveryCharge, totalAmount } =
+      await buildAuthoritativeOrderItems(req.body.items);
+
+    const now = new Date();
+    const initialPaymentStatus = normalizedUtr ? 'submitted' : 'pending';
+    const historyNote = normalizedUtr
+      ? `UPI UTR ${normalizedUtr} submitted for resort verification`
+      : 'UPI QR order created (awaiting UTR submission)';
+
+    const newOrder = new orderModel({
+      userId: req.user.id,
+      items: verifiedItems,
+      subtotal,
+      taxRate,
+      taxAmount,
+      deliveryCharge,
+      amount: totalAmount,
+      address: addressCheck.sanitized,
+      payment: false,
+      paymentMethod: 'UPI_QR',
+      paymentStatus: initialPaymentStatus,
+      upiTransactionReference: normalizedUtr,
+      paymentSubmittedAt: normalizedUtr ? now : null,
+      statusHistory: [
+        { status: 'Food Processing', updatedAt: now, updatedBy: req.user.id, note: historyNote },
+      ],
+      idempotencyKey,
+    });
+
+    await newOrder.save();
+    await userModel.findByIdAndUpdate(req.user.id, { cartData: {} });
+
+    await dispatchNotification({
+      type: 'upi_order_submitted',
+      recipient: addressCheck.sanitized.email,
+      subject: `UPI Order Received (#${String(newOrder._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
+      payload: {
+        orderId: newOrder._id,
+        amount: totalAmount,
+        paymentMethod: 'UPI_QR',
+        paymentStatus: initialPaymentStatus,
+      },
+    });
+
+    return res.status(201).json({
+      success: true,
+      prototypeMode: isPrototypeMode(),
+      message: isPrototypeMode()
+        ? 'Demo UPI QR order submitted successfully. Payment verification is simulated in Prototype Mode.'
+        : 'Order submitted. Your UPI payment will be verified by the resort.',
+      order: newOrder,
+    });
+  } catch (error) {
+    if (error?.code === 11000) {
+      if (error.keyPattern?.upiTransactionReference || String(error.message || '').includes('uniq_active_upi_utr')) {
+        return res.status(409).json({
+          success: false,
+          message: 'This UPI transaction reference (UTR) has already been submitted for another order.',
+        });
+      }
+      if (req.body.idempotencyKey) {
+        const existing = await orderModel.findOne({
+          userId: req.user.id,
+          idempotencyKey: String(req.body.idempotencyKey).trim(),
+        });
+        if (existing) {
+          return res.json({ success: true, message: 'Order already placed.', order: existing });
+        }
+      }
+    }
+    return next(error);
+  }
+};
+
+// Customer submits or resubmits (after rejection) UPI UTR for an existing UPI_QR order
+const submitUpiPayment = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid order ID.' });
+    }
+
+    const utrCheck = validateUtr(req.body.upiTransactionReference);
+    if (!utrCheck.valid) {
+      return res.status(400).json({ success: false, message: utrCheck.message });
+    }
+
+    const order = await orderModel.findById(id);
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+    if (order.userId !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'Not authorized to update payment for this order.' });
+    }
+    if (order.paymentMethod !== 'UPI_QR') {
+      return res.status(400).json({ success: false, message: 'This order does not use UPI QR payment.' });
+    }
+    if (order.status === 'Cancelled' || order.status === 'Delivered') {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot submit UPI payment for a ${order.status.toLowerCase()} order.`,
+      });
+    }
+    if (order.paymentStatus === 'verified' || order.paymentStatus === 'paid') {
+      return res.status(409).json({ success: false, message: 'Payment for this order is already verified.' });
+    }
+    if (order.paymentStatus === 'submitted') {
+      return res.status(409).json({
+        success: false,
+        message: 'A UPI transaction reference has already been submitted and is awaiting verification.',
+      });
+    }
+
+    const now = new Date();
+    const updated = await orderModel.findOneAndUpdate(
+      {
+        _id: id,
+        userId: req.user.id,
+        paymentMethod: 'UPI_QR',
+        paymentStatus: { $in: ['pending', 'rejected'] },
+        status: { $nin: ['Cancelled', 'Delivered'] },
+      },
+      {
+        $set: {
+          upiTransactionReference: utrCheck.value,
+          paymentStatus: 'submitted',
+          paymentSubmittedAt: now,
+          paymentRejectionReason: '',
+        },
+        $push: {
+          statusHistory: {
+            status: 'UPI Payment Submitted',
+            updatedAt: now,
+            updatedBy: req.user.id,
+            note: `UTR ${utrCheck.value} submitted for verification`,
+          },
+        },
+      },
+      { new: true }
+    );
+
+    if (!updated) {
+      return res.status(409).json({
+        success: false,
+        message: 'Order payment state changed concurrently. Please refresh and try again.',
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: isPrototypeMode()
+        ? 'Demo UPI transaction reference submitted for verification.'
+        : 'UPI transaction reference submitted. Your payment will be verified by the resort.',
+      data: updated,
+    });
+  } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'This UPI transaction reference (UTR) has already been submitted for another order.',
+      });
+    }
+    return next(error);
+  }
+};
+
+// Admin: List UPI QR orders awaiting or completed verification
+const listUpiPayments = async (req, res, next) => {
+  try {
+    const { paymentStatus = 'submitted', search } = req.query;
+    const filter = { paymentMethod: 'UPI_QR' };
+
+    if (paymentStatus && paymentStatus !== 'all' && ['pending', 'submitted', 'verified', 'rejected'].includes(paymentStatus)) {
+      filter.paymentStatus = paymentStatus;
+    }
+
+    if (search && String(search).trim()) {
+      const escaped = escapeRegex(String(search).trim());
+      const regex = { $regex: escaped, $options: 'i' };
+      filter.$or = [
+        { upiTransactionReference: regex },
+        { 'address.firstName': regex },
+        { 'address.lastName': regex },
+        { 'address.email': regex },
+        { 'address.phone': regex },
+      ];
+    }
+
+    const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 25, maxLimit: 100 });
+    const [orders, total] = await Promise.all([
+      orderModel.find(filter).sort({ paymentSubmittedAt: -1, createdAt: -1 }).skip(skip).limit(limit),
+      orderModel.countDocuments(filter),
+    ]);
+
+    return res.json({
+      success: true,
+      data: orders,
+      pagination: buildPaginationMeta({ page, limit, total }),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// Admin: Atomically verify a submitted UPI QR payment
+const verifyUpiPayment = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid order ID.' });
+    }
+
+    const existing = await orderModel.findById(id);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+    if (existing.paymentMethod !== 'UPI_QR') {
+      return res.status(400).json({ success: false, message: 'Order is not a UPI QR payment.' });
+    }
+    if (existing.status === 'Cancelled') {
+      return res.status(400).json({ success: false, message: 'Cannot verify payment for a cancelled order.' });
+    }
+    if (existing.paymentStatus !== 'submitted') {
+      return res.status(409).json({
+        success: false,
+        message: `Only submitted UPI payments can be verified (current status: ${existing.paymentStatus}).`,
+      });
+    }
+
+    const now = new Date();
+    const updated = await orderModel.findOneAndUpdate(
+      {
+        _id: id,
+        paymentMethod: 'UPI_QR',
+        paymentStatus: 'submitted',
+        status: { $ne: 'Cancelled' },
+      },
+      {
+        $set: {
+          payment: true,
+          paymentStatus: 'verified',
+          paymentVerifiedAt: now,
+          paymentVerifiedBy: req.user.id,
+          paymentVerifiedByEmail: req.user.email || null,
+          paymentRejectionReason: '',
+        },
+        $push: {
+          statusHistory: {
+            status: 'UPI Payment Verified',
+            updatedAt: now,
+            updatedBy: req.user.id,
+            note: `Verified UTR ${existing.upiTransactionReference}`,
+          },
+        },
+      },
+      { new: true }
+    );
+
+    if (!updated) {
+      return res.status(409).json({
+        success: false,
+        message: 'Payment was already processed concurrently.',
+      });
+    }
+
+    if (updated.address?.email) {
+      await dispatchNotification({
+        type: 'upi_payment_verified',
+        recipient: updated.address.email,
+        subject: `UPI Payment Verified (#${String(updated._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
+        payload: { orderId: updated._id, amount: updated.amount, utr: updated.upiTransactionReference },
+      });
+    }
+
+    return res.json({ success: true, message: 'UPI payment verified.', data: updated });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// Admin: Atomically reject a submitted UPI QR payment with mandatory reason
+const rejectUpiPayment = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const reason = String(req.body?.reason || '').trim();
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid order ID.' });
+    }
+    if (reason.length < 3 || reason.length > 300) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a clear rejection reason (3–300 characters).',
+      });
+    }
+
+    const existing = await orderModel.findById(id);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+    if (existing.paymentMethod !== 'UPI_QR') {
+      return res.status(400).json({ success: false, message: 'Order is not a UPI QR payment.' });
+    }
+    if (existing.paymentStatus !== 'submitted') {
+      return res.status(409).json({
+        success: false,
+        message: `Only submitted UPI payments can be rejected (current status: ${existing.paymentStatus}).`,
+      });
+    }
+
+    const now = new Date();
+    const updated = await orderModel.findOneAndUpdate(
+      {
+        _id: id,
+        paymentMethod: 'UPI_QR',
+        paymentStatus: 'submitted',
+      },
+      {
+        $set: {
+          payment: false,
+          paymentStatus: 'rejected',
+          paymentVerifiedAt: now,
+          paymentVerifiedBy: req.user.id,
+          paymentVerifiedByEmail: req.user.email || null,
+          paymentRejectionReason: reason,
+        },
+        $push: {
+          statusHistory: {
+            status: 'UPI Payment Rejected',
+            updatedAt: now,
+            updatedBy: req.user.id,
+            note: reason,
+          },
+        },
+      },
+      { new: true }
+    );
+
+    if (!updated) {
+      return res.status(409).json({
+        success: false,
+        message: 'Payment was already processed concurrently.',
+      });
+    }
+
+    if (updated.address?.email) {
+      await dispatchNotification({
+        type: 'upi_payment_rejected',
+        recipient: updated.address.email,
+        subject: `UPI Payment Needs Attention (#${String(updated._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
+        payload: { orderId: updated._id, reason },
+      });
+    }
+
+    return res.json({ success: true, message: 'UPI payment rejected.', data: updated });
+  } catch (error) {
     return next(error);
   }
 };
@@ -449,7 +834,7 @@ const listOrders = async (req, res, next) => {
     if (status && status !== 'All' && VALID_ORDER_STATUSES.includes(status)) {
       filter.status = status;
     }
-    if (paymentMethod && ['COD', 'Stripe'].includes(paymentMethod)) {
+    if (paymentMethod && ['COD', 'UPI_QR', 'Stripe'].includes(paymentMethod)) {
       filter.paymentMethod = paymentMethod;
     }
 
@@ -630,6 +1015,11 @@ const getOrderAnalytics = async (req, res, next) => {
 export {
   placeOrder,
   placeOrderCod,
+  placeOrderUpi,
+  submitUpiPayment,
+  listUpiPayments,
+  verifyUpiPayment,
+  rejectUpiPayment,
   verifyOrder,
   stripeWebhook,
   getOrderById,

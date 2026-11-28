@@ -37,7 +37,11 @@ export const getPrototypeConfig = () => {
         },
     payment: {
       mode: prototypeMode ? 'prototype_demo' : 'production',
-      allowLiveStripe: !prototypeMode,
+      supportedMethods: ['COD', 'UPI_QR'],
+      allowLiveStripe: false,
+      upiQrAssetPath: '/assets/upi/utopia-upi-qr.png',
+      realUpiCollectionEnabled: !prototypeMode,
+      upiDeepLinkEnabled: false,
     },
     notifications: {
       mode: prototypeMode ? 'prototype-preview' : 'smtp',

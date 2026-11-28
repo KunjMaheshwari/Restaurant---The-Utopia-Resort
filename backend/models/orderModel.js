@@ -29,13 +29,19 @@ const orderSchema = new mongoose.Schema(
     statusHistory: { type: [statusHistorySubSchema], default: [] },
     date: { type: Date, default: Date.now, index: true },
     payment: { type: Boolean, default: false },
-    paymentMethod: { type: String, enum: ['COD', 'Stripe'], default: 'COD' },
+    paymentMethod: { type: String, enum: ['COD', 'UPI_QR', 'Stripe'], default: 'COD', index: true },
     paymentStatus: {
       type: String,
-      enum: ['pending', 'paid', 'failed', 'cancelled'],
+      enum: ['pending', 'submitted', 'verified', 'rejected', 'paid', 'failed', 'cancelled'],
       default: 'pending',
       index: true,
     },
+    upiTransactionReference: { type: String, trim: true, uppercase: true, default: null },
+    paymentSubmittedAt: { type: Date, default: null },
+    paymentVerifiedAt: { type: Date, default: null },
+    paymentVerifiedBy: { type: String, default: null },
+    paymentVerifiedByEmail: { type: String, default: null },
+    paymentRejectionReason: { type: String, default: '', maxlength: 300 },
     stripeSessionId: { type: String, sparse: true },
     idempotencyKey: { type: String, sparse: true },
     cancelledAt: { type: Date, default: null },
@@ -47,7 +53,20 @@ const orderSchema = new mongoose.Schema(
 
 orderSchema.index({ userId: 1, date: -1 });
 orderSchema.index({ status: 1, date: -1 });
+orderSchema.index({ paymentMethod: 1, paymentStatus: 1, paymentSubmittedAt: -1 });
 orderSchema.index({ userId: 1, idempotencyKey: 1 }, { unique: true, sparse: true });
+// Atomic duplicate-UTR guard across all active/verified UPI submissions
+orderSchema.index(
+  { upiTransactionReference: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      upiTransactionReference: { $type: 'string' },
+      paymentStatus: { $in: ['submitted', 'verified'] },
+    },
+    name: 'uniq_active_upi_utr',
+  }
+);
 
 const orderModel = mongoose.models.order || mongoose.model('order', orderSchema);
 export default orderModel;

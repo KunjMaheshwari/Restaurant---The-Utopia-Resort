@@ -14,6 +14,26 @@ export const VALID_ORDER_STATUSES = [
   'Cancelled',
 ];
 
+// Standard UPI UTR / transaction reference: 12-22 uppercase alphanumeric characters (NPCI standard is 12 digits)
+export const UTR_REGEX = /^[A-Z0-9]{12,22}$/;
+
+export const normalizeUtr = (raw) =>
+  String(raw || '')
+    .replace(/\s+/g, '')
+    .trim()
+    .toUpperCase();
+
+export const validateUtr = (raw) => {
+  const normalized = normalizeUtr(raw);
+  if (!UTR_REGEX.test(normalized)) {
+    return {
+      valid: false,
+      message: 'Please enter a valid 12–22 character alphanumeric UPI Transaction Reference (UTR).',
+    };
+  }
+  return { valid: true, value: normalized };
+};
+
 const ALLOWED_TRANSITIONS = {
   'Food Processing': ['Food Processing', 'Out for delivery', 'Delivered', 'Cancelled'],
   'Out for delivery': ['Out for delivery', 'Delivered', 'Cancelled'],
