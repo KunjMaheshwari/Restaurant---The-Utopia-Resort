@@ -14,6 +14,7 @@ import eventRouter from './routes/eventRoute.js';
 import accommodationRouter from './routes/accommodationRoute.js';
 import adminRouter from './routes/adminRoute.js';
 import galleryRouter from './routes/galleryRoute.js';
+import contactRouter from './routes/contactRoute.js';
 import { stripeWebhook } from './controllers/orderController.js';
 import { getAllowedOrigins } from './config/env.js';
 import { apiLimiter } from './middleware/rateLimit.js';
@@ -140,6 +141,7 @@ export const createApp = () => {
   app.use('/api/accommodation', accommodationRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/gallery', galleryRouter);
+  app.use('/api/contact', contactRouter);
 
   app.get('/', (_req, res) => {
     res.json({ success: true, message: 'THE UTOPIA RESORT Sanchi API v2.1 is running.' });

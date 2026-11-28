@@ -2,8 +2,9 @@ import mongoose from 'mongoose';
 
 const stayInquirySchema = new mongoose.Schema(
   {
+    userId: { type: String, default: null, index: true },
     guestName: { type: String, required: true, trim: true, minlength: 2, maxlength: 80 },
-    email: { type: String, required: true, trim: true, lowercase: true },
+    email: { type: String, required: true, trim: true, lowercase: true, index: true },
     phone: { type: String, required: true, trim: true, maxlength: 20 },
     roomCategory: {
       type: String,
@@ -15,12 +16,16 @@ const stayInquirySchema = new mongoose.Schema(
         'Deluxe Room',
         'Interconnected Room',
       ],
+      index: true,
     },
     checkIn: { type: String, required: true, trim: true },
     checkOut: { type: String, required: true, trim: true },
+    nights: { type: Number, default: 1, min: 1, max: 90 },
     adults: { type: Number, default: 2, min: 1, max: 20 },
     children: { type: Number, default: 0, min: 0, max: 20 },
     specialRequests: { type: String, default: '', trim: true, maxlength: 600 },
+    adminNotes: { type: String, default: '', trim: true, maxlength: 600 },
+    bookingType: { type: String, default: 'inquiry_only', immutable: true },
     status: {
       type: String,
       enum: ['pending', 'contacted', 'confirmed', 'cancelled'],
@@ -32,6 +37,7 @@ const stayInquirySchema = new mongoose.Schema(
 );
 
 stayInquirySchema.index({ createdAt: -1 });
+stayInquirySchema.index({ roomCategory: 1, status: 1 });
 
 const stayInquiryModel =
   mongoose.models.stayInquiry || mongoose.model('stayInquiry', stayInquirySchema);
