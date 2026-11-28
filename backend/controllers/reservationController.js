@@ -1,6 +1,7 @@
 import validator from 'validator';
 import reservationModel from '../models/reservationModel.js';
 import { isValidObjectId } from '../middleware/errorHandler.js';
+import { dispatchNotification } from '../services/notificationService.js';
 
 const createReservation = async (req, res, next) => {
   try {
@@ -40,6 +41,12 @@ const createReservation = async (req, res, next) => {
     });
 
     await reservation.save();
+    await dispatchNotification({
+      type: 'table_reservation',
+      recipient: email,
+      subject: `Table Reservation Inquiry Received — THE UTOPIA RESORT`,
+      payload: { reservationId: reservation._id, date, time, guests },
+    });
     return res.status(201).json({
       success: true,
       message: 'Reservation inquiry received. Our team will confirm availability shortly.',

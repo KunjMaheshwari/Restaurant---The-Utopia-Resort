@@ -339,5 +339,12 @@ describe('Stage 2 Domain APIs: Events, Accommodation, Customers, Menu, Gallery &
     const docsRes = await request(app).get('/api/docs.json');
     expect(docsRes.status).toBe(200);
     expect(docsRes.body.openapi).toBe('3.0.3');
+
+    // Stripe webhook rejects unsigned/unconfigured requests cleanly
+    const webhookRes = await request(app)
+      .post('/api/order/webhook')
+      .set('Content-Type', 'application/json')
+      .send(JSON.stringify({ id: 'evt_test' }));
+    expect([400, 503]).toContain(webhookRes.status);
   });
 });

@@ -4,6 +4,7 @@ import userModel from '../models/userModel.js';
 import foodModel from '../models/foodModel.js';
 import { DELIVERY_CHARGE_INR } from '../config/env.js';
 import { isValidObjectId } from '../middleware/errorHandler.js';
+import { dispatchNotification } from '../services/notificationService.js';
 
 const CURRENCY = 'inr';
 const VALID_STATUSES = ['Food Processing', 'Out for delivery', 'Delivered', 'Cancelled'];
@@ -187,6 +188,15 @@ const placeOrderCod = async (req, res, next) => {
 
     await newOrder.save();
     await userModel.findByIdAndUpdate(req.user.id, { cartData: {} });
+
+    if (req.body.address?.email) {
+      await dispatchNotification({
+        type: 'order_confirmation',
+        recipient: req.body.address.email,
+        subject: `Order Confirmed (#${String(newOrder._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
+        payload: { orderId: newOrder._id, amount: totalAmount, paymentMethod: 'COD' },
+      });
+    }
 
     return res.status(201).json({ success: true, message: 'Order Placed', order: newOrder });
   } catch (error) {

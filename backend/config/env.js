@@ -5,9 +5,13 @@ export const getAllowedOrigins = () => {
     .map((o) => o.trim())
     .filter(Boolean);
 
-  if (configured.length > 0) return configured;
+  const explicitUrls = [process.env.FRONTEND_URL, process.env.ADMIN_URL]
+    .map((u) => (u || '').trim().replace(/\/$/, ''))
+    .filter(Boolean);
 
-  // Safe local defaults for development/testing
+  const combined = Array.from(new Set([...configured, ...explicitUrls]));
+  if (combined.length > 0) return combined;
+
   return [
     'http://localhost:5173',
     'http://localhost:5174',
@@ -24,6 +28,9 @@ export const validateEnv = () => {
   }
   if (missing.length > 0) {
     throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
+  }
+  if (process.env.NODE_ENV === 'production' && process.env.JWT_SECRET.length < 24) {
+    throw new Error('JWT_SECRET must be at least 24 characters in production.');
   }
 };
 
