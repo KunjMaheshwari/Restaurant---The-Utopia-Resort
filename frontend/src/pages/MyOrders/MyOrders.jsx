@@ -27,6 +27,7 @@ const MyOrders = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [reorderingId, setReorderingId] = useState(null);
+  const [cancellingId, setCancellingId] = useState(null);
   const { url, token, currency, quickReorder } = useContext(StoreContext);
   const navigate = useNavigate();
 
@@ -73,6 +74,27 @@ const MyOrders = () => {
       }
     } finally {
       setReorderingId(null);
+    }
+  };
+
+  const handleCancelOrder = async (orderId) => {
+    setCancellingId(orderId);
+    try {
+      const res = await axios.post(
+        `${url}/api/order/${orderId}/cancel`,
+        { reason: 'Cancelled by customer' },
+        { headers: { token } }
+      );
+      if (res.data?.success) {
+        toast.success('Order cancelled.');
+        await fetchOrders();
+      } else {
+        toast.error(res.data?.message || 'Unable to cancel order.');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Unable to cancel order.');
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -161,6 +183,16 @@ const MyOrders = () => {
                       </strong>
                     </div>
                     <div className="order-card__actions">
+                      {order.status === 'Food Processing' && (
+                        <HeritageButton
+                          variant="ghost"
+                          size="sm"
+                          disabled={cancellingId === order._id}
+                          onClick={() => handleCancelOrder(order._id)}
+                        >
+                          {cancellingId === order._id ? 'Cancelling...' : 'Cancel Order'}
+                        </HeritageButton>
+                      )}
                       <HeritageButton variant="secondary" size="sm" onClick={fetchOrders}>
                         <RefreshCw size={14} /> Track Status
                       </HeritageButton>

@@ -4,6 +4,9 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../app.js';
 import userModel from '../models/userModel.js';
 import foodModel from '../models/foodModel.js';
+import orderModel from '../models/orderModel.js';
+import reservationModel from '../models/reservationModel.js';
+import stayInquiryModel from '../models/stayInquiryModel.js';
 
 const PORT = Number(process.env.TEST_BACKEND_PORT || 4001);
 
@@ -12,10 +15,16 @@ const run = async () => {
   process.env.JWT_SECRET = 'utopia-e2e-isolated-secret-key-2026';
   process.env.DELIVERY_CHARGE_INR = '50';
   process.env.ALLOWED_ORIGINS =
-    'http://127.0.0.1:4173,http://127.0.0.1:4174,http://localhost:4173,http://localhost:4174';
+    'http://127.0.0.1:4173,http://127.0.0.1:4174,http://localhost:4173,http://localhost:4174,http://127.0.0.1:5173,http://127.0.0.1:5174,http://localhost:5173,http://localhost:5174';
 
   const mongoServer = await MongoMemoryServer.create();
   await mongoose.connect(mongoServer.getUri());
+  await Promise.all([
+    userModel.syncIndexes(),
+    orderModel.syncIndexes(),
+    reservationModel.syncIndexes(),
+    stayInquiryModel.syncIndexes(),
+  ]);
 
   const adminHash = await bcrypt.hash('UtopiaAdmin#2026', 10);
   await userModel.create({

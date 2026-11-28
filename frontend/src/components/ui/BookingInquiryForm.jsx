@@ -16,10 +16,16 @@ const TIME_SLOTS = [
   '09:30 PM',
 ];
 
-const getTodayISO = () => new Date().toISOString().split('T')[0];
+const getTodayISO = () => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
 
 const BookingInquiryForm = () => {
-  const { url } = useContext(StoreContext);
+  const { url, token } = useContext(StoreContext);
   const [form, setForm] = useState({
     name: '',
     phone: '',
@@ -73,15 +79,19 @@ const BookingInquiryForm = () => {
 
     try {
       setIsSubmitting(true);
-      const response = await axios.post(`${url}/api/reservations`, {
-        name: form.name.trim(),
-        phone: form.phone.trim(),
-        email: form.email.trim(),
-        date: form.date,
-        time: form.time,
-        guests: Number(form.guests),
-        specialRequests: form.specialRequests.trim(),
-      });
+      const response = await axios.post(
+        `${url}/api/reservations`,
+        {
+          name: form.name.trim(),
+          phone: form.phone.trim(),
+          email: form.email.trim(),
+          date: form.date,
+          time: form.time,
+          guests: Number(form.guests),
+          specialRequests: form.specialRequests.trim(),
+        },
+        token ? { headers: { token } } : undefined
+      );
 
       if (response.data?.success) {
         setSubmittedRef(response.data.data?._id || 'RECEIVED');

@@ -14,7 +14,7 @@ import { StoreContext } from '../../Context/StoreContext';
 import './StayPage.css';
 
 const StayPage = () => {
-  const { url } = useContext(StoreContext);
+  const { url, token } = useContext(StoreContext);
   const [inquiry, setInquiry] = useState({
     guestName: '',
     email: '',
@@ -34,11 +34,15 @@ const StayPage = () => {
     if (submitting) return;
     try {
       setSubmitting(true);
-      const res = await axios.post(`${url}/api/accommodation/inquiries`, {
-        ...inquiry,
-        adults: Number(inquiry.adults),
-        children: Number(inquiry.children),
-      });
+      const res = await axios.post(
+        `${url}/api/accommodation/inquiries`,
+        {
+          ...inquiry,
+          adults: Number(inquiry.adults),
+          children: Number(inquiry.children),
+        },
+        token ? { headers: { token } } : undefined
+      );
       if (res.data?.success) {
         setSubmitted(true);
         toast.success('Stay inquiry received! Our reservations desk will contact you.');

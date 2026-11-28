@@ -14,6 +14,7 @@ import Reservations from './pages/Reservations/Reservations';
 import Events from './pages/Events/Events';
 import StayInquiries from './pages/StayInquiries/StayInquiries';
 import Customers from './pages/Customers/Customers';
+import Contacts from './pages/Contacts/Contacts';
 
 const AdminRoutes = () => {
   const { isAuthenticated, checkingAuth } = useAdminAuth();
@@ -44,6 +45,7 @@ const AdminRoutes = () => {
             <Route path="/reservations" element={<Reservations />} />
             <Route path="/events" element={<Events />} />
             <Route path="/stays" element={<StayInquiries />} />
+            <Route path="/contacts" element={<Contacts />} />
             <Route path="/customers" element={<Customers />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

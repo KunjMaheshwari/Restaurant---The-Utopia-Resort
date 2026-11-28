@@ -179,7 +179,7 @@ const List = () => {
                     <div className="list-dish-cell">
                       <img
                         src={
-                          item.image?.startsWith('http')
+                          item.image?.startsWith('http') || item.image?.startsWith('/')
                             ? item.image
                             : `${url}/images/${item.image}`
                         }

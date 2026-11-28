@@ -4,6 +4,7 @@ import {
   BedDouble,
   CalendarDays,
   LayoutDashboard,
+  Mail,
   PlusCircle,
   ShoppingBag,
   Sparkles,
@@ -20,6 +21,7 @@ const LINKS = [
   { to: '/reservations', label: 'Table Reservations', icon: CalendarDays },
   { to: '/events', label: 'Weddings & Events', icon: Sparkles },
   { to: '/stays', label: 'Stay Inquiries', icon: BedDouble },
+  { to: '/contacts', label: 'Contact Desk', icon: Mail },
   { to: '/customers', label: 'Customers', icon: Users },
 ];
 

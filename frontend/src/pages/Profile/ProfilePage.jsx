@@ -1,7 +1,8 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { LogOut, ShoppingBag, UserCircle, UtensilsCrossed } from 'lucide-react';
+import { BedDouble, CalendarDays, LogOut, ShoppingBag, UserCircle, UtensilsCrossed } from 'lucide-react';
+import { toast } from 'react-toastify';
 import { StoreContext } from '../../Context/StoreContext';
 import HeritageButton from '../../components/ui/HeritageButton';
 import HeritageCard from '../../components/ui/HeritageCard';
@@ -10,68 +11,171 @@ import { EmptyState, LoadingState } from '../../components/ui/StateViews';
 const ProfilePage = () => {
   const { url, token, logout } = useContext(StoreContext);
   const [profile, setProfile] = useState(null);
+  const [history, setHistory] = useState({ reservations: [], stayInquiries: [] });
   const [loading, setLoading] = useState(Boolean(token));
+  const [cancellingId, setCancellingId] = useState(null);
   const navigate = useNavigate();
 
-  useEffect(() => {
+  const loadAccountData = useCallback(async () => {
     if (!token) return;
-    let active = true;
-    const load = async () => {
-      try {
-        setLoading(true);
-        const res = await axios.get(`${url}/api/user/me`, {
-          headers: { Authorization: `Bearer ${token}`, token },
+    try {
+      setLoading(true);
+      const headers = { Authorization: `Bearer ${token}`, token };
+      const [meRes, histRes] = await Promise.all([
+        axios.get(`${url}/api/user/me`, { headers }),
+        axios.get(`${url}/api/user/history`, { headers }).catch(() => ({ data: { success: false } })),
+      ]);
+      if (meRes.data?.success) setProfile(meRes.data.user);
+      if (histRes.data?.success && histRes.data.data) {
+        setHistory({
+          reservations: histRes.data.data.reservations || [],
+          stayInquiries: histRes.data.data.stayInquiries || [],
         });
-        if (active && res.data?.success) setProfile(res.data.user);
-      } catch {
-        // Handled by empty state
-      } finally {
-        if (active) setLoading(false);
       }
-    };
-    load();
-    return () => {
-      active = false;
-    };
+    } catch {
+      // Handled by empty state
+    } finally {
+      setLoading(false);
+    }
   }, [url, token]);
+
+  useEffect(() => {
+    loadAccountData();
+  }, [loadAccountData]);
+
+  const handleCancelReservation = async (id) => {
+    setCancellingId(id);
+    try {
+      const res = await axios.patch(
+        `${url}/api/reservations/${id}/cancel`,
+        {},
+        { headers: { Authorization: `Bearer ${token}`, token } }
+      );
+      if (res.data?.success) {
+        toast.success('Reservation cancelled.');
+        await loadAccountData();
+      } else {
+        toast.error(res.data?.message || 'Unable to cancel reservation.');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Unable to cancel reservation.');
+    } finally {
+      setCancellingId(null);
+    }
+  };
 
   return (
     <div className="heritage-section" style={{ paddingTop: 'calc(var(--nav-height) + 3rem)' }}>
-      <div className="heritage-container" style={{ maxWidth: '720px' }}>
+      <div className="heritage-container" style={{ maxWidth: '820px', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
         {!token ? (
           <EmptyState
             icon={UserCircle}
             title="Sign In to View Your Profile"
-            description="Access your saved account details, order history, and quick reorders."
+            description="Access your saved account details, order history, reservations, and stay inquiries."
             actionLabel="Return Home"
             actionTo="/"
           />
         ) : loading ? (
           <LoadingState count={2} label="Loading profile" />
         ) : (
-          <HeritageCard framed style={{ padding: '2.25rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <span className="editorial-kicker">Guest Account</span>
-            <h1 style={{ fontSize: '2.3rem' }}>{profile?.name || 'Valued Guest'}</h1>
-            <p style={{ color: 'var(--text-muted)' }}>{profile?.email}</p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', marginTop: '0.5rem' }}>
-              <HeritageButton variant="primary" size="md" to="/myorders">
-                <UtensilsCrossed size={16} /> My Orders
-              </HeritageButton>
-              <HeritageButton variant="secondary" size="md" to="/cart">
-                <ShoppingBag size={16} /> View Cart
-              </HeritageButton>
-              <HeritageButton
-                variant="ghost"
-                size="md"
-                onClick={() => {
-                  logout();
-                  navigate('/');
-                }}
-              >
-                <LogOut size={16} /> Sign Out
-              </HeritageButton>
-            </div>
-          </HeritageCard>
+          <>
+            <HeritageCard framed style={{ padding: '2.25rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              <span className="editorial-kicker">Guest Account</span>
+              <h1 style={{ fontSize: '2.3rem' }}>{profile?.name || 'Valued Guest'}</h1>
+              <p style={{ color: 'var(--text-muted)' }}>{profile?.email}</p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', marginTop: '0.5rem' }}>
+                <HeritageButton variant="primary" size="md" to="/myorders">
+                  <UtensilsCrossed size={16} /> My Orders
+                </HeritageButton>
+                <HeritageButton variant="secondary" size="md" to="/cart">
+                  <ShoppingBag size={16} /> View Cart
+                </HeritageButton>
+                <HeritageButton
+                  variant="ghost"
+                  size="md"
+                  onClick={() => {
+                    logout();
+                    navigate('/');
+                  }}
+                >
+                  <LogOut size={16} /> Sign Out
+                </HeritageButton>
+              </div>
+            </HeritageCard>
+
+            <HeritageCard style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <CalendarDays size={18} />
+                <h2 style={{ fontSize: '1.35rem', margin: 0 }}>My Table Reservations ({history.reservations.length})</h2>
+              </div>
+              {history.reservations.length === 0 ? (
+                <p style={{ color: 'var(--text-muted)', margin: 0 }}>No table reservations yet.</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  {history.reservations.map((r) => (
+                    <div
+                      key={r._id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '0.75rem',
+                        padding: '0.85rem 1rem',
+                        border: '1px solid var(--border-subtle, rgba(198,167,123,0.35))',
+                        borderRadius: '8px',
+                      }}
+                    >
+                      <div>
+                        <strong>{r.date} · {r.time}</strong>
+                        <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+                          {r.guests} guest(s) · Status: <strong>{r.status}</strong>
+                        </div>
+                      </div>
+                      {['pending', 'confirmed'].includes(r.status) && (
+                        <HeritageButton
+                          variant="ghost"
+                          size="sm"
+                          disabled={cancellingId === r._id}
+                          onClick={() => handleCancelReservation(r._id)}
+                        >
+                          {cancellingId === r._id ? 'Cancelling...' : 'Cancel Reservation'}
+                        </HeritageButton>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </HeritageCard>
+
+            <HeritageCard style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <BedDouble size={18} />
+                <h2 style={{ fontSize: '1.35rem', margin: 0 }}>My Stay Inquiries ({history.stayInquiries.length})</h2>
+              </div>
+              {history.stayInquiries.length === 0 ? (
+                <p style={{ color: 'var(--text-muted)', margin: 0 }}>No stay inquiries yet.</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  {history.stayInquiries.map((s) => (
+                    <div
+                      key={s._id}
+                      style={{
+                        padding: '0.85rem 1rem',
+                        border: '1px solid var(--border-subtle, rgba(198,167,123,0.35))',
+                        borderRadius: '8px',
+                      }}
+                    >
+                      <strong>{s.roomCategory}</strong> ({s.checkIn} → {s.checkOut})
+                      <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+                        Status: <strong>{s.status}</strong> · Inquiry only (confirmed via front desk / ResAvenue)
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </HeritageCard>
+          </>
         )}
       </div>
     </div>

@@ -18,7 +18,7 @@ const EVENT_TYPES = [
 ];
 
 const WeddingEvents = () => {
-  const { url } = useContext(StoreContext);
+  const { url, token } = useContext(StoreContext);
   const [form, setForm] = useState({
     name: '',
     phone: '',
@@ -36,15 +36,19 @@ const WeddingEvents = () => {
     if (submitting) return;
     try {
       setSubmitting(true);
-      const res = await axios.post(`${url}/api/events/inquiries`, {
-        name: form.name.trim(),
-        phone: form.phone.trim(),
-        email: form.email.trim(),
-        eventDate: form.date,
-        eventType: form.eventType,
-        guestCount: Number(form.guests) || 50,
-        requirements: form.notes.trim(),
-      });
+      const res = await axios.post(
+        `${url}/api/events/inquiries`,
+        {
+          name: form.name.trim(),
+          phone: form.phone.trim(),
+          email: form.email.trim(),
+          eventDate: form.date,
+          eventType: form.eventType,
+          guestCount: Number(form.guests) || 50,
+          requirements: form.notes.trim(),
+        },
+        token ? { headers: { token } } : undefined
+      );
       if (res.data?.success) {
         setSubmitted(true);
         toast.success('Event inquiry received! Our events desk will contact you.');

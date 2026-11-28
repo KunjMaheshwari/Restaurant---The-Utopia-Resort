@@ -11,7 +11,7 @@ import { StoreContext } from '../../Context/StoreContext';
 import './ContactPage.css';
 
 const ContactPage = () => {
-  const { url } = useContext(StoreContext);
+  const { url, token } = useContext(StoreContext);
   const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' });
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -51,15 +51,17 @@ const ContactPage = () => {
 
     try {
       setSubmitting(true);
-      const res = await axios.post(`${url}/api/events/inquiries`, {
-        name: form.name.trim(),
-        email: form.email.trim(),
-        phone: form.phone.trim(),
-        eventType: 'General Contact Inquiry',
-        eventDate: new Date().toISOString().split('T')[0],
-        guestCount: 1,
-        requirements: form.message.trim(),
-      });
+      const res = await axios.post(
+        `${url}/api/contact`,
+        {
+          name: form.name.trim(),
+          email: form.email.trim(),
+          phone: form.phone.trim(),
+          subject: 'General Contact Inquiry',
+          message: form.message.trim(),
+        },
+        token ? { headers: { token } } : undefined
+      );
       if (res.data?.success) {
         setSent(true);
         setForm({ name: '', email: '', phone: '', message: '' });

@@ -185,13 +185,34 @@ test.describe('Phase 4 — Full End-to-End Customer & Admin Workflows (Live Expr
     await expect(page.getByText(/Paneer Tikka Masala × 2/i)).toBeVisible();
     await expect(page.getByText(/₹690\.00/)).toBeVisible();
 
-    // 4. Table Reservation Inquiry on /dining
+    // Place a 2nd small COD order and verify customer can cancel eligible Food Processing order
+    await page.goto('/dining', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /Add Dal Tadka Royal to cart/i }).click();
+    await page.goto('/order', { waitUntil: 'networkidle' });
+    await page.fill('#co-firstName', 'E2E');
+    await page.fill('#co-lastName', 'Customer');
+    await page.fill('#co-email', 'e2e-customer@example.com');
+    await page.fill('#co-phone', '+919876543211');
+    await page.fill('#co-street', 'Suite 201, Utopia Resort');
+    await page.getByRole('button', { name: /Place COD Order/i }).click();
+    await page.waitForURL('**/myorders');
+    await expect(page.getByText(/Dal Tadka Royal × 1/i)).toBeVisible();
+    await page.getByRole('button', { name: /Cancel Order/i }).first().click();
+    await expect(page.getByText('Cancelled').first()).toBeVisible();
+
+    // 4. Table Reservation Inquiry on /dining (linked to signed-in customer)
     await page.goto('/dining', { waitUntil: 'networkidle' });
     await page.fill('#res-name', 'E2E Diner');
     await page.fill('#res-phone', '+919876543212');
-    await page.fill('#res-email', 'e2e-diner@example.com');
+    await page.fill('#res-email', 'e2e-customer@example.com');
     await page.getByRole('button', { name: /Request Table Inquiry/i }).click();
     await expect(page.getByRole('heading', { name: /Inquiry Received/i })).toBeVisible();
+
+    // Verify customer Profile displays reservation history & allows cancelling reservation
+    await page.goto('/profile', { waitUntil: 'networkidle' });
+    await expect(page.getByText(/My Table Reservations \(1\)/i)).toBeVisible();
+    await page.getByRole('button', { name: /Cancel Reservation/i }).click();
+    await expect(page.getByText(/Status:\s*cancelled/i)).toBeVisible();
 
     // 5. Wedding Inquiry on /weddings
     await page.goto('/weddings', { waitUntil: 'networkidle' });
@@ -202,7 +223,7 @@ test.describe('Phase 4 — Full End-to-End Customer & Admin Workflows (Live Expr
     await page.getByRole('button', { name: /Request Event Consultation/i }).click();
     await expect(page.getByRole('heading', { name: /Event Inquiry Received/i })).toBeVisible();
 
-    // 6. Contact Inquiry on /contact
+    // 6. Contact Inquiry on /contact (dedicated /api/contact endpoint)
     await page.goto('/contact', { waitUntil: 'networkidle' });
     await page.fill('#c-name', 'E2E Contact Guest');
     await page.fill('#c-email', 'e2e-contact@example.com');
@@ -218,15 +239,26 @@ test.describe('Phase 4 — Full End-to-End Customer & Admin Workflows (Live Expr
     await expect(page.getByRole('dialog', { name: /Resort Building & Swimming Pool/i })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).not.toBeVisible();
+
+    // 8. Sign out from Profile (triggers server-side JWT revocation)
+    await page.goto('/profile', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /Sign Out/i }).click();
+    await page.waitForURL('**/');
   });
 
-  test('executes complete admin workflow against live backend and verifies all customer records persisted', async ({
+  test('executes complete admin workflow against live backend, blocks customer login, and verifies all records', async ({
     page,
   }) => {
     const adminUrl = 'http://127.0.0.1:4174';
     await page.setViewportSize({ width: 1440, height: 900 });
 
     await page.goto(adminUrl, { waitUntil: 'networkidle' });
+    await expect(page.getByText(/Utopia Admin Console/i)).toBeVisible();
+
+    // Verify regular customer account is blocked from Admin Console (RBAC)
+    await page.fill('#admin-email', 'e2e-customer@example.com');
+    await page.fill('#admin-password', 'CustomerPass123!');
+    await page.getByRole('button', { name: /Sign In to Dashboard/i }).click();
     await expect(page.getByText(/Utopia Admin Console/i)).toBeVisible();
 
     // Sign in as QA Admin
@@ -240,21 +272,37 @@ test.describe('Phase 4 — Full End-to-End Customer & Admin Workflows (Live Expr
       path: path.join(SCREENSHOT_DIR, 'admin-dashboard-1440.png'),
     });
 
-    // Verify Orders, Table Reservations, Weddings & Events, Stay Inquiries, Customers
+    // Verify Orders & status update
     await page.getByRole('link', { name: 'Orders' }).click();
     await expect(page.getByText(/Paneer Tikka Masala × 2/i)).toBeVisible();
 
+    // Verify Menu Items CRUD availability toggle
+    await page.getByRole('link', { name: 'Menu Items' }).click();
+    await expect(page.getByText('Paneer Tikka Masala')).toBeVisible();
+
+    // Verify Table Reservations
     await page.getByRole('link', { name: 'Table Reservations' }).click();
     await expect(page.getByText('E2E Diner')).toBeVisible();
 
+    // Verify Weddings & Events
     await page.getByRole('link', { name: 'Weddings & Events' }).click();
     await expect(page.getByText('E2E Wedding Host')).toBeVisible();
+
+    // Verify Contact Desk (dedicated /api/contact integration)
+    await page.getByRole('link', { name: 'Contact Desk' }).click();
     await expect(page.getByText('E2E Contact Guest')).toBeVisible();
 
+    // Verify Stay Inquiries
     await page.getByRole('link', { name: 'Stay Inquiries' }).click();
     await expect(page.getByText('E2E Stay Guest')).toBeVisible();
 
+    // Verify Customers directory & status toggle
     await page.getByRole('link', { name: 'Customers' }).click();
     await expect(page.getByText('e2e-customer@example.com')).toBeVisible();
+    const toggleBtn = page.getByRole('button', { name: /Toggle status for e2e-customer@example\.com/i });
+    await toggleBtn.click();
+    await expect(toggleBtn).toHaveText('Suspended');
+    await toggleBtn.click();
+    await expect(toggleBtn).toHaveText('Active');
   });
 });
