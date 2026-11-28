@@ -87,3 +87,25 @@ textarea {
 .fade-in {
   animation: fadeIn var(--duration-slow) var(--ease-heritage) both;
 }
+
+.heritage-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 620ms var(--ease-heritage), transform 620ms var(--ease-heritage);
+}
+
+.heritage-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
