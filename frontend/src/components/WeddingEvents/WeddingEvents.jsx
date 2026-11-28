@@ -3,7 +3,6 @@ import axios from 'axios';
 import { CheckCircle2, Sparkles } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { resortMedia } from '../../assets/assets';
-import { RESORT_INFO } from '../../config/resortInfo';
 import { StoreContext } from '../../Context/StoreContext';
 import HeritageButton from '../ui/HeritageButton';
 import HeritageCard from '../ui/HeritageCard';

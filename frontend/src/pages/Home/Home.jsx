@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ExternalLink, Mail, MapPin, MessageCircle, Phone, Waves } from 'lucide-react';
+import { ArrowRight, Mail, MapPin, MessageCircle, Phone, Waves } from 'lucide-react';
 import Header from '../../components/Header/Header';
 import StayBookingBar from '../../components/BookingBar/StayBookingBar';
 import HeritageButton from '../../components/ui/HeritageButton';

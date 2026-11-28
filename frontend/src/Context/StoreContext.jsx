@@ -162,7 +162,11 @@ const StoreContextProvider = ({ children }) => {
     }
 
     const previousQuantity = cartItems[itemId] || 0;
-    setCartItems((prev) => ({ ...prev, [itemId]: (prev[itemId] || 0) + 1 }));
+    if (previousQuantity >= 50) {
+      toast.info('Maximum quantity per dish is 50.');
+      return;
+    }
+    setCartItems((prev) => ({ ...prev, [itemId]: Math.min(50, (prev[itemId] || 0) + 1) }));
 
     if (token) {
       try {

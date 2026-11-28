@@ -31,10 +31,15 @@ const ImageGallery = ({ images = [] }) => {
 
   useEffect(() => {
     if (activeIndex === null) return undefined;
+    const len = visibleImages.length;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') close();
-      if (e.key === 'ArrowLeft') showPrev();
-      if (e.key === 'ArrowRight') showNext();
+      if (e.key === 'Escape') setActiveIndex(null);
+      if (e.key === 'ArrowLeft') {
+        setActiveIndex((idx) => (idx === null ? null : (idx - 1 + len) % len));
+      }
+      if (e.key === 'ArrowRight') {
+        setActiveIndex((idx) => (idx === null ? null : (idx + 1) % len));
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     document.body.style.overflow = 'hidden';

@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, ExternalLink, Waves } from 'lucide-react';
+import { CheckCircle2, Waves } from 'lucide-react';
 import PageHero from '../../components/ui/PageHero';
 import HeritageButton from '../../components/ui/HeritageButton';
 import OrnamentalDivider from '../../components/ui/OrnamentalDivider';

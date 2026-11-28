@@ -77,7 +77,7 @@ const Cart = ({ setShowLogin }) => {
             <EmptyState
               icon={ShoppingBag}
               title="Your Cart is Currently Empty"
-              description="Explore our freshly prepared dishes from The Second Wife restaurant and add your favorites to begin an order."
+              description="Explore our freshly prepared pure vegetarian dishes from Utopia Pure Vegetarian Restaurant and add your favorites to begin an order."
               actionLabel="Browse Menu"
               actionTo="/dining"
             />

@@ -1,6 +1,6 @@
 import React, { useContext, useState } from 'react';
 import axios from 'axios';
-import { Check, CheckCircle2, ExternalLink, Phone } from 'lucide-react';
+import { Check, CheckCircle2, Phone } from 'lucide-react';
 import { toast } from 'react-toastify';
 import PageHero from '../../components/ui/PageHero';
 import StayBookingBar from '../../components/BookingBar/StayBookingBar';

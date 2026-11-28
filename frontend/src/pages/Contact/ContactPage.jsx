@@ -1,6 +1,6 @@
 import React, { useContext, useState } from 'react';
 import axios from 'axios';
-import { CheckCircle2, ExternalLink, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { CheckCircle2, Mail, MapPin, Phone } from 'lucide-react';
 import { toast } from 'react-toastify';
 import PageHero from '../../components/ui/PageHero';
 import HeritageButton from '../../components/ui/HeritageButton';
@@ -12,7 +12,7 @@ import './ContactPage.css';
 
 const ContactPage = () => {
   const { url, token } = useContext(StoreContext);
-  const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', message: '', website: '' });
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
@@ -59,12 +59,13 @@ const ContactPage = () => {
           phone: form.phone.trim(),
           subject: 'General Contact Inquiry',
           message: form.message.trim(),
+          website: form.website,
         },
         token ? { headers: { token } } : undefined
       );
       if (res.data?.success) {
         setSent(true);
-        setForm({ name: '', email: '', phone: '', message: '' });
+        setForm({ name: '', email: '', phone: '', message: '', website: '' });
         toast.success('Message received! Our resort team will get back to you shortly.');
       } else {
         toast.error(res.data?.message || 'Unable to send message.');
@@ -81,9 +82,9 @@ const ContactPage = () => {
       <PageHero
         image={resortMedia.heroResort}
         imageAlt="Complete exterior view of THE UTOPIA RESORT in Sanchi"
-        eyebrow="Direct Concierge"
+        eyebrow="Direct Concierge · Prototype Demo"
         title="Contact THE UTOPIA RESORT"
-        subtitle="Located along Bhopal Vidisha Highway in Sanchi, District Raisen, Madhya Pradesh. Reach our hospitality desk directly by phone, email, WhatsApp, or message."
+        subtitle="Explore sample contact details and send a demonstration concierge inquiry below. In Prototype Mode, external phone and messaging links are disabled."
         orientation="portrait"
       />
 
@@ -168,6 +169,16 @@ const ContactPage = () => {
                 </div>
               ) : (
                 <form className="heritage-form" onSubmit={handleSubmit} noValidate>
+                  <input
+                    type="text"
+                    name="website"
+                    value={form.website}
+                    onChange={(e) => handleChange('website', e.target.value)}
+                    tabIndex={-1}
+                    autoComplete="off"
+                    aria-hidden="true"
+                    style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', opacity: 0 }}
+                  />
                   <div className="heritage-field">
                     <label htmlFor="c-name">Full Name *</label>
                     <input

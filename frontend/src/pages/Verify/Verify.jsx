@@ -13,7 +13,7 @@ const Verify = () => {
   const orderId = searchParams.get('orderId');
   const sessionId = searchParams.get('session_id');
   const [status, setStatus] = useState('verifying');
-  const [message, setMessage] = useState('Confirming your payment with Stripe...');
+  const [message, setMessage] = useState('Checking your order payment status...');
   const navigate = useNavigate();
 
   useEffect(() => {
