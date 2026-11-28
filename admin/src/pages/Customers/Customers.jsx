@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { RefreshCw } from 'lucide-react';
+import { Eye, RefreshCw, Search, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { currency, url } from '../../assets/assets';
 import { useAdminAuth } from '../../context/AdminAuthContext';
@@ -9,18 +9,27 @@ const Customers = () => {
   const { authHeaders, adminUser } = useAdminAuth();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [selectedDetail, setSelectedDetail] = useState(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
 
   const fetchUsers = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await axios.get(`${url}/api/admin/customers`, { headers: authHeaders });
-      if (res.data?.success && Array.isArray(res.data.data)) setUsers(res.data.data);
+      const params = {};
+      if (search.trim()) params.search = search.trim();
+      const res = await axios.get(`${url}/api/admin/customers`, { headers: authHeaders, params });
+      if (res.data?.success && Array.isArray(res.data.data)) {
+        setUsers(res.data.data);
+      } else {
+        setUsers([]);
+      }
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to load customer directory.');
     } finally {
       setLoading(false);
     }
-  }, [authHeaders]);
+  }, [authHeaders, search]);
 
   useEffect(() => {
     fetchUsers();
@@ -43,6 +52,22 @@ const Customers = () => {
     }
   };
 
+  const openCustomerDetail = async (userId) => {
+    try {
+      setLoadingDetail(true);
+      const res = await axios.get(`${url}/api/admin/customers/${userId}`, { headers: authHeaders });
+      if (res.data?.success && res.data.data) {
+        setSelectedDetail(res.data.data);
+      } else {
+        toast.error('Unable to load customer details.');
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to load customer details.');
+    } finally {
+      setLoadingDetail(false);
+    }
+  };
+
   return (
     <div>
       <div className="admin-page-header">
@@ -55,11 +80,23 @@ const Customers = () => {
         </button>
       </div>
 
+      <div className="admin-toolbar">
+        <div className="admin-search">
+          <Search size={16} />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search customer by name, email, or phone..."
+          />
+        </div>
+      </div>
+
       <div className="admin-card list-table-wrap">
         {loading ? (
           <div className="admin-empty">Loading customers...</div>
         ) : users.length === 0 ? (
-          <div className="admin-empty">No registered customers yet.</div>
+          <div className="admin-empty">No customers matching this search.</div>
         ) : (
           <table className="list-table">
             <thead>
@@ -70,6 +107,7 @@ const Customers = () => {
                 <th>Orders / Spend</th>
                 <th>Status</th>
                 <th>Joined</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -106,6 +144,17 @@ const Customers = () => {
                       </button>
                     </td>
                     <td>{u.createdAt ? new Date(u.createdAt).toLocaleDateString('en-IN') : '—'}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="admin-btn admin-btn--secondary"
+                        disabled={loadingDetail}
+                        onClick={() => openCustomerDetail(u._id)}
+                        aria-label={`View activity for ${u.email}`}
+                      >
+                        <Eye size={14} /> Activity
+                      </button>
+                    </td>
                   </tr>
                 );
               })}
@@ -113,6 +162,55 @@ const Customers = () => {
           </table>
         )}
       </div>
+
+      {selectedDetail && (
+        <div className="admin-modal-backdrop" role="dialog" aria-modal="true">
+          <div className="admin-modal" style={{ maxWidth: '600px' }}>
+            <div className="edit-modal__head">
+              <h2>{selectedDetail.user?.name || 'Customer Profile'}</h2>
+              <button
+                type="button"
+                className="edit-modal__close"
+                onClick={() => setSelectedDetail(null)}
+                aria-label="Close customer details"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.88rem', marginTop: '0.75rem' }}>
+              <div>
+                <strong>Email:</strong> {selectedDetail.user?.email} ·{' '}
+                <strong>Verified:</strong> {selectedDetail.user?.emailVerified ? 'Yes' : 'No'} ·{' '}
+                <strong>Phone:</strong> {selectedDetail.user?.phone || '—'}
+              </div>
+              <div>
+                <strong>Total Orders ({(selectedDetail.orders || []).length}):</strong>{' '}
+                {currency}
+                {(selectedDetail.orders || [])
+                  .filter((o) => o.status !== 'Cancelled')
+                  .reduce((acc, o) => acc + Number(o.amount || 0), 0)
+                  .toLocaleString('en-IN')}{' '}
+                spent
+              </div>
+              {(selectedDetail.orders || []).length > 0 && (
+                <ul style={{ margin: '0 0 0 1.1rem' }}>
+                  {selectedDetail.orders.slice(0, 5).map((ord) => (
+                    <li key={ord._id}>
+                      Order #{String(ord._id).slice(-6).toUpperCase()} — {currency}
+                      {ord.amount} ({ord.status} · {ord.paymentMethod})
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div>
+                <strong>Reservations:</strong> {(selectedDetail.reservations || []).length} ·{' '}
+                <strong>Stay Inquiries:</strong> {(selectedDetail.stayInquiries || []).length} ·{' '}
+                <strong>Event Inquiries:</strong> {(selectedDetail.eventInquiries || []).length}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Search } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { url } from '../../assets/assets';
 import { useAdminAuth } from '../../context/AdminAuthContext';
@@ -9,20 +9,27 @@ const Reservations = () => {
   const { authHeaders } = useAdminAuth();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [search, setSearch] = useState('');
 
   const fetchReservations = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await axios.get(`${url}/api/reservations`, { headers: authHeaders });
+      const params = {};
+      if (statusFilter !== 'All') params.status = statusFilter;
+      if (search.trim()) params.search = search.trim();
+      const res = await axios.get(`${url}/api/reservations`, { headers: authHeaders, params });
       if (res.data?.success && Array.isArray(res.data.data)) {
         setItems(res.data.data);
+      } else {
+        setItems([]);
       }
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to load reservation inquiries.');
     } finally {
       setLoading(false);
     }
-  }, [authHeaders]);
+  }, [authHeaders, statusFilter, search]);
 
   useEffect(() => {
     fetchReservations();
@@ -56,11 +63,36 @@ const Reservations = () => {
         </button>
       </div>
 
+      <div className="admin-toolbar">
+        <div className="admin-search">
+          <Search size={16} />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search guest name, email, or phone..."
+          />
+        </div>
+        <select
+          className="admin-select"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          aria-label="Filter reservations by status"
+        >
+          <option value="All">All Statuses</option>
+          <option value="pending">Pending</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="rejected">Rejected</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="completed">Completed</option>
+        </select>
+      </div>
+
       <div className="admin-card list-table-wrap">
         {loading ? (
           <div className="admin-empty">Loading inquiries...</div>
         ) : items.length === 0 ? (
-          <div className="admin-empty">No table reservation inquiries yet.</div>
+          <div className="admin-empty">No table reservation inquiries matching this filter.</div>
         ) : (
           <table className="list-table">
             <thead>
@@ -93,7 +125,9 @@ const Reservations = () => {
                     >
                       <option value="pending">Pending</option>
                       <option value="confirmed">Confirmed</option>
+                      <option value="rejected">Rejected</option>
                       <option value="cancelled">Cancelled</option>
+                      <option value="completed">Completed</option>
                     </select>
                   </td>
                 </tr>

@@ -1,12 +1,31 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, RefreshCw, Search, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { currency, url } from '../../assets/assets';
 import { useAdminAuth } from '../../context/AdminAuthContext';
 import './Orders.css';
 
 const STATUS_OPTIONS = ['Food Processing', 'Out for delivery', 'Delivered', 'Cancelled'];
+
+const getOrderPaymentBadge = (order) => {
+  if (order.paymentMethod === 'UPI_QR') {
+    if (order.paymentStatus === 'verified' || order.payment) {
+      return { label: 'UPI Verified', cls: 'admin-badge--success' };
+    }
+    if (order.paymentStatus === 'submitted') {
+      return { label: 'UPI Submitted', cls: 'admin-badge--info' };
+    }
+    if (order.paymentStatus === 'rejected') {
+      return { label: 'UPI Rejected', cls: 'admin-badge--danger' };
+    }
+    return { label: 'UPI Pending UTR', cls: 'admin-badge--warning' };
+  }
+  if (order.payment || order.paymentStatus === 'paid') {
+    return { label: 'Paid', cls: 'admin-badge--success' };
+  }
+  return { label: 'COD Pending', cls: 'admin-badge--warning' };
+};
 
 const Orders = () => {
   const { authHeaders } = useAdminAuth();
@@ -18,6 +37,7 @@ const Orders = () => {
   const [startDate, setStartDate] = useState('');
   const [page, setPage] = useState(1);
   const [pendingChange, setPendingChange] = useState(null);
+  const [detailOrder, setDetailOrder] = useState(null);
 
   const fetchAllOrders = useCallback(async () => {
     try {
@@ -130,73 +150,83 @@ const Orders = () => {
         <div className="admin-card admin-empty">No matching orders found.</div>
       ) : (
         <div className="orders-cards">
-          {orders.map((order) => (
-            <div key={order._id} className="admin-card order-admin-card">
-              <div className="order-admin-card__head">
-                <div>
-                  <strong>Order #{String(order._id).slice(-8).toUpperCase()}</strong>
-                  <span className="order-admin-date">
-                    {order.date ? new Date(order.date).toLocaleString('en-IN') : '—'}
-                  </span>
-                </div>
-                <div className="order-admin-badges">
-                  <span
-                    className={`admin-badge ${
-                      order.payment ? 'admin-badge--success' : 'admin-badge--warning'
-                    }`}
-                  >
-                    {order.payment ? 'Paid' : order.paymentMethod || 'COD Pending'}
-                  </span>
-                  <strong className="order-admin-amount">
-                    {currency}
-                    {order.amount}
-                  </strong>
-                </div>
-              </div>
-
-              <div className="order-admin-card__body">
-                <div>
-                  <p className="order-admin-items">
-                    {(order.items || [])
-                      .map((item) => `${item.name} × ${item.quantity}`)
-                      .join(', ')}
-                  </p>
-                  <p className="order-admin-customer">
-                    {`${order.address?.firstName || ''} ${order.address?.lastName || ''}`.trim()} ·{' '}
-                    {order.address?.phone || 'No phone'}
-                  </p>
-                  <p className="order-admin-address">
-                    {[
-                      order.address?.street,
-                      order.address?.city,
-                      order.address?.state,
-                      order.address?.zipcode,
-                    ]
-                      .filter(Boolean)
-                      .join(', ')}
-                  </p>
+          {orders.map((order) => {
+            const payBadge = getOrderPaymentBadge(order);
+            return (
+              <div key={order._id} className="admin-card order-admin-card">
+                <div className="order-admin-card__head">
+                  <div>
+                    <strong>Order #{String(order._id).slice(-8).toUpperCase()}</strong>
+                    <span className="order-admin-date">
+                      {order.date ? new Date(order.date).toLocaleString('en-IN') : '—'}
+                    </span>
+                  </div>
+                  <div className="order-admin-badges">
+                    <span className={`admin-badge ${payBadge.cls}`}>{payBadge.label}</span>
+                    <strong className="order-admin-amount">
+                      {currency}
+                      {order.amount}
+                    </strong>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary"
+                      onClick={() => setDetailOrder(order)}
+                      aria-label={`View details for order ${order._id}`}
+                    >
+                      <Eye size={14} /> Details
+                    </button>
+                  </div>
                 </div>
 
-                <div className="order-admin-status-wrap">
-                  <label htmlFor={`status-${order._id}`}>Status</label>
-                  <select
-                    id={`status-${order._id}`}
-                    className="admin-select"
-                    value={order.status}
-                    onChange={(e) =>
-                      setPendingChange({ orderId: order._id, status: e.target.value })
-                    }
-                  >
-                    {STATUS_OPTIONS.map((st) => (
-                      <option key={st} value={st}>
-                        {st}
-                      </option>
-                    ))}
-                  </select>
+                <div className="order-admin-card__body">
+                  <div>
+                    <p className="order-admin-items">
+                      {(order.items || [])
+                        .map((item) => `${item.name} × ${item.quantity}`)
+                        .join(', ')}
+                    </p>
+                    <p className="order-admin-customer">
+                      {`${order.address?.firstName || ''} ${order.address?.lastName || ''}`.trim()} ·{' '}
+                      {order.address?.phone || 'No phone'}
+                    </p>
+                    <p className="order-admin-address">
+                      {[
+                        order.address?.street,
+                        order.address?.city,
+                        order.address?.state,
+                        order.address?.zipcode,
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </p>
+                    {order.upiTransactionReference && (
+                      <p className="order-admin-address">
+                        UTR: <code>{order.upiTransactionReference}</code>
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="order-admin-status-wrap">
+                    <label htmlFor={`status-${order._id}`}>Status</label>
+                    <select
+                      id={`status-${order._id}`}
+                      className="admin-select"
+                      value={order.status}
+                      onChange={(e) =>
+                        setPendingChange({ orderId: order._id, status: e.target.value })
+                      }
+                    >
+                      {STATUS_OPTIONS.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -247,6 +277,56 @@ const Orders = () => {
               >
                 Confirm Update
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {detailOrder && (
+        <div className="admin-modal-backdrop" role="dialog" aria-modal="true">
+          <div className="admin-modal">
+            <div className="edit-modal__head">
+              <h2>Order #{String(detailOrder._id).slice(-8).toUpperCase()}</h2>
+              <button
+                type="button"
+                className="edit-modal__close"
+                onClick={() => setDetailOrder(null)}
+                aria-label="Close order details"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', fontSize: '0.9rem', marginTop: '0.75rem' }}>
+              <div>
+                <strong>Customer:</strong>{' '}
+                {`${detailOrder.address?.firstName || ''} ${detailOrder.address?.lastName || ''}`.trim()} (
+                {detailOrder.address?.email} · {detailOrder.address?.phone})
+              </div>
+              <div>
+                <strong>Payment:</strong> {detailOrder.paymentMethod || 'COD'} · Status:{' '}
+                <strong>{detailOrder.paymentStatus || (detailOrder.payment ? 'paid' : 'pending')}</strong>
+                {detailOrder.upiTransactionReference ? ` · UTR: ${detailOrder.upiTransactionReference}` : ''}
+              </div>
+              {detailOrder.paymentRejectionReason && (
+                <div style={{ color: '#9b2c2c' }}>
+                  <strong>Rejection Reason:</strong> {detailOrder.paymentRejectionReason}
+                </div>
+              )}
+              <div>
+                <strong>Items:</strong>
+                <ul style={{ margin: '0.35rem 0 0 1.1rem' }}>
+                  {(detailOrder.items || []).map((it, idx) => (
+                    <li key={`${detailOrder._id}-it-${idx}`}>
+                      {it.name} × {it.quantity} — {currency}
+                      {Number(it.price || 0) * Number(it.quantity || 1)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <strong>Total Amount:</strong> {currency}
+                {Number(detailOrder.amount || 0).toFixed(2)}
+              </div>
             </div>
           </div>
         </div>

@@ -13,9 +13,14 @@ module.exports = {
   plugins: ['react-refresh'],
   rules: {
     'react/jsx-no-target-blank': 'off',
-    'react-refresh/only-export-components': [
-      'warn',
-      { allowConstantExport: true },
-    ],
+    'react/prop-types': 'off',
+    'no-unused-vars': ['error', { varsIgnorePattern: '^React$', argsIgnorePattern: '^_' }],
+    'react-refresh/only-export-components': 'off',
   },
+  overrides: [
+    {
+      files: ['vite.config.js', 'src/tests/**/*.js', 'src/tests/**/*.jsx'],
+      env: { node: true, browser: true },
+    },
+  ],
 }

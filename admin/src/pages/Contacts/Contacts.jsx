@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Search } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { url } from '../../assets/assets';
 import { useAdminAuth } from '../../context/AdminAuthContext';
@@ -9,20 +9,27 @@ const Contacts = () => {
   const { authHeaders } = useAdminAuth();
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [search, setSearch] = useState('');
 
   const fetchContacts = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await axios.get(`${url}/api/contact`, { headers: authHeaders });
+      const params = {};
+      if (statusFilter !== 'All') params.status = statusFilter;
+      if (search.trim()) params.search = search.trim();
+      const res = await axios.get(`${url}/api/contact`, { headers: authHeaders, params });
       if (res.data?.success && Array.isArray(res.data.data)) {
         setMessages(res.data.data);
+      } else {
+        setMessages([]);
       }
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to load contact messages.');
     } finally {
       setLoading(false);
     }
-  }, [authHeaders]);
+  }, [authHeaders, statusFilter, search]);
 
   useEffect(() => {
     fetchContacts();
@@ -56,11 +63,35 @@ const Contacts = () => {
         </button>
       </div>
 
+      <div className="admin-toolbar">
+        <div className="admin-search">
+          <Search size={16} />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search guest, email, subject, or message..."
+          />
+        </div>
+        <select
+          className="admin-select"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          aria-label="Filter contact messages by status"
+        >
+          <option value="All">All Statuses</option>
+          <option value="new">New</option>
+          <option value="in_progress">In Progress</option>
+          <option value="resolved">Resolved</option>
+          <option value="spam">Spam</option>
+        </select>
+      </div>
+
       <div className="admin-card list-table-wrap">
         {loading ? (
           <div className="admin-empty">Loading contact messages...</div>
         ) : messages.length === 0 ? (
-          <div className="admin-empty">No contact messages yet.</div>
+          <div className="admin-empty">No contact messages matching this filter.</div>
         ) : (
           <table className="list-table">
             <thead>
