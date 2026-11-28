@@ -1,14 +1,101 @@
-.food-display{
-    margin-top: 30px;
+.food-display {
+  padding-top: 1.25rem;
+  padding-bottom: clamp(3.5rem, 6vw, 5.5rem);
+  background: var(--bg-surface-alt);
+  border-bottom: 1px solid var(--border-subtle);
 }
-.food-display h2{
-    font-size: max(2vw,24px);
-    font-weight: 600;
+
+.food-display__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 2rem;
 }
-.food-display-list{
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    margin-top: 30px;
-    gap: 30px;
-    row-gap: 50px;
+
+.food-search {
+  position: relative;
+  flex: 1;
+  min-width: 240px;
+  max-width: 440px;
+}
+
+.food-search__icon {
+  position: absolute;
+  left: 0.95rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+}
+
+.food-search input {
+  width: 100%;
+  padding: 0.72rem 2.4rem 0.72rem 2.6rem;
+  border: 1px solid var(--border-sandstone);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--color-charcoal);
+  font-size: var(--text-sm);
+}
+
+.food-search input:focus {
+  outline: none;
+  border-color: var(--color-royal-brown);
+  box-shadow: 0 0 0 3px rgba(198, 167, 123, 0.28);
+}
+
+.food-search__clear {
+  position: absolute;
+  right: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  padding: 0.2rem;
+}
+
+.food-display__controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.food-display__count {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.food-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--border-sandstone);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--color-royal-brown);
+}
+
+.food-sort select {
+  border: none;
+  background: transparent;
+  color: var(--color-charcoal);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.food-sort select:focus {
+  outline: none;
+}
+
+.food-display-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 1.5rem;
 }

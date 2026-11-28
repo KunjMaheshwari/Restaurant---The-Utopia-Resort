@@ -1,34 +1,101 @@
-import React, { useContext } from 'react'
-import './FoodItem.css'
-import { assets } from '../../assets/assets'
+import React, { useContext } from 'react';
+import { Minus, Plus, Sparkles } from 'lucide-react';
 import { StoreContext } from '../../Context/StoreContext';
+import './FoodItem.css';
 
-const FoodItem = ({ image, name, price, desc , id }) => {
+const FoodItem = ({
+  id,
+  image,
+  name,
+  price,
+  desc,
+  category,
+  available = true,
+  featured = false,
+}) => {
+  const { cartItems, addToCart, removeFromCart, url, currency } = useContext(StoreContext);
+  const quantity = cartItems[id] || 0;
+  const imageSrc =
+    image && (image.startsWith('http://') || image.startsWith('https://'))
+      ? image
+      : `${url}/images/${image}`;
 
-    const {cartItems,addToCart,removeFromCart,url,currency} = useContext(StoreContext);
-
-    return (
-        <div className='food-item'>
-            <div className='food-item-img-container'>
-                <img className='food-item-image' src={url+"/images/"+image} alt="" />
-                {!cartItems[id]
-                ?<img className='add' onClick={() => addToCart(id)} src={assets.add_icon_white} alt="" />
-                :<div className="food-item-counter">
-                        <img src={assets.remove_icon_red} onClick={()=>removeFromCart(id)} alt="" />
-                        <p>{cartItems[id]}</p>
-                        <img src={assets.add_icon_green} onClick={()=>addToCart(id)} alt="" />
-                    </div>
-                }
-            </div>
-            <div className="food-item-info">
-                <div className="food-item-name-rating">
-                    <p>{name}</p> <img src={assets.rating_starts} alt="" />
-                </div>
-                <p className="food-item-desc">{desc}</p>
-                <p className="food-item-price">{currency}{price}</p>
-            </div>
+  return (
+    <article className={`food-card ${!available ? 'food-card--unavailable' : ''}`}>
+      <div className="food-card__media">
+        <img
+          className="food-card__img"
+          src={imageSrc}
+          alt={name}
+          loading="lazy"
+        />
+        <div className="food-card__badges">
+          {category && <span className="food-card__category">{category}</span>}
+          {featured && (
+            <span className="food-card__featured">
+              <Sparkles size={11} /> Chef&apos;s Pick
+            </span>
+          )}
         </div>
-    )
-}
+        {!available && (
+          <div className="food-card__soldout">Currently Unavailable</div>
+        )}
+      </div>
 
-export default FoodItem
+      <div className="food-card__body">
+        <div className="food-card__top">
+          <h3 className="food-card__name">{name}</h3>
+          <span className="food-card__price">
+            {currency}
+            {price}
+          </span>
+        </div>
+
+        <p className="food-card__desc">{desc}</p>
+
+        <div className="food-card__footer">
+          <span className={`food-card__status ${available ? 'is-available' : 'is-unavailable'}`}>
+            {available ? 'Freshly Prepared' : 'Unavailable'}
+          </span>
+
+          {available ? (
+            quantity === 0 ? (
+              <button
+                type="button"
+                className="food-card__add-btn"
+                onClick={() => addToCart(id)}
+                aria-label={`Add ${name} to cart`}
+              >
+                <Plus size={15} /> Add
+              </button>
+            ) : (
+              <div className="food-card__stepper" aria-label={`Quantity controls for ${name}`}>
+                <button
+                  type="button"
+                  onClick={() => removeFromCart(id)}
+                  aria-label={`Decrease quantity of ${name}`}
+                >
+                  <Minus size={14} />
+                </button>
+                <span aria-live="polite">{quantity}</span>
+                <button
+                  type="button"
+                  onClick={() => addToCart(id)}
+                  aria-label={`Increase quantity of ${name}`}
+                >
+                  <Plus size={14} />
+                </button>
+              </div>
+            )
+          ) : (
+            <button type="button" className="food-card__add-btn" disabled>
+              Unavailable
+            </button>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+};
+
+export default FoodItem;

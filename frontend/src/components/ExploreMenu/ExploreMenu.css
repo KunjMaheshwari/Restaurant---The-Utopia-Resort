@@ -1,55 +1,61 @@
-.explore-menu{
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    font-size: 20px;
+.explore-menu {
+  padding-top: clamp(3rem, 5vw, 4.5rem);
+  padding-bottom: 1.5rem;
+  background: var(--bg-surface-alt);
+  border-top: 1px solid var(--border-subtle);
 }
-.explore-menu h1{
-    color: #262626;
-    font-weight: 500;
+
+.explore-menu__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
 }
-.explore-menu-text{
-    max-width: 60%;
-    color: #808080;
+
+.explore-menu__header .section-heading {
+  margin-bottom: 0;
 }
-.explore-menu-list{
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 30px;
-    text-align: center;
-    margin: 20px 0px;
-    overflow-x: scroll;
+
+.explore-menu__pills {
+  display: flex;
+  gap: 0.7rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  scrollbar-width: thin;
 }
-.explore-menu-list::-webkit-scrollbar{
-    display: none;
+
+.menu-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 1.05rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-sandstone);
+  background: var(--bg-surface);
+  color: var(--color-royal-brown);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--duration-fast), color var(--duration-fast), border-color var(--duration-fast);
 }
-.explore-menu-list-item img{
-    width: 7.5vw;
-    min-width: 80px;
-    cursor: pointer;
-    border-radius: 50%;
-    transition: 0.2s;
+
+.menu-pill:hover {
+  border-color: var(--color-royal-brown);
+  background: var(--color-ivory);
 }
-.explore-menu-list-item .active{
-    border: 4px solid tomato;
-    padding: 2px;
+
+.menu-pill--active {
+  background: var(--color-royal-brown);
+  color: var(--color-ivory);
+  border-color: var(--color-royal-brown);
 }
-.explore-menu-list-item p{
-    margin-top: 10px;
-    color: #747474;
-    font-size: max(1.4vw,16px);
-    cursor: pointer;
-}
-.explore-menu hr{
-    margin: 10px 0px;
-    height: 2px;
-    background-color: #E2E2E2;
-    border: none;
-}
-@media (max-width:1050px) {
-    .explore-menu-text{
-        max-width: 100%;
-        font-size: 14px;
-    }
+
+.menu-pill__thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
 }
