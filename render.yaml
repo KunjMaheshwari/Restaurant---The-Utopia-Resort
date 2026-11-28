@@ -31,14 +31,20 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS
         sync: false
-      - key: STRIPE_SECRET_KEY
-        sync: false
-      - key: STRIPE_WEBHOOK_SECRET
-        sync: false
       - key: DELIVERY_CHARGE_INR
         value: 50
       - key: TAX_RATE_PERCENT
         value: 0
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        value: "THE UTOPIA RESORT <onboarding@resend.dev>"
+      - key: OTP_EXPIRY_MINUTES
+        value: 5
+      - key: OTP_MAX_ATTEMPTS
+        value: 5
+      - key: OTP_RESEND_COOLDOWN_SECONDS
+        value: 60
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT

@@ -128,7 +128,7 @@ export const buildDashboardMetrics = async ({ startDate, endDate } = {}) => {
                       {
                         $and: [
                           { $ne: ['$status', 'Cancelled'] },
-                          { $ne: ['$paymentMethod', 'Stripe'] },
+                          { $eq: ['$paymentMethod', 'COD'] },
                         ],
                       },
                       '$amount',
@@ -219,6 +219,7 @@ export const buildDashboardMetrics = async ({ startDate, endDate } = {}) => {
     cancelled: 0,
     totalSales: 0,
     paidRevenue: 0,
+    upiRevenue: 0,
     stripeRevenue: 0,
     codRevenue: 0,
     todaysRevenue: 0,

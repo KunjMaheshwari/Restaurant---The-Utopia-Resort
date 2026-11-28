@@ -81,12 +81,12 @@ const createEventInquiry = async (req, res, next) => {
   }
 };
 
-// Authenticated customer's own event inquiries
+// Authenticated customer's own event inquiries (never matches records owned by another userId)
 const listMyEventInquiries = async (req, res, next) => {
   try {
-    const match = {
-      $or: [{ userId: req.user.id }, ...(req.user.email ? [{ email: req.user.email }] : [])],
-    };
+    const match = req.user.email
+      ? { $or: [{ userId: req.user.id }, { userId: null, email: req.user.email }] }
+      : { userId: req.user.id };
     const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 20, maxLimit: 100 });
     const [items, total] = await Promise.all([
       eventInquiryModel.find(match).sort({ createdAt: -1 }).skip(skip).limit(limit),

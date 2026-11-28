@@ -98,12 +98,12 @@ const createReservation = async (req, res, next) => {
   }
 };
 
-// Authenticated customer's own reservations
+// Authenticated customer's own reservations (never matches records owned by another userId)
 const listMyReservations = async (req, res, next) => {
   try {
-    const match = {
-      $or: [{ userId: req.user.id }, ...(req.user.email ? [{ email: req.user.email }] : [])],
-    };
+    const match = req.user.email
+      ? { $or: [{ userId: req.user.id }, { userId: null, email: req.user.email }] }
+      : { userId: req.user.id };
     const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 20, maxLimit: 100 });
     const [reservations, total] = await Promise.all([
       reservationModel.find(match).sort({ createdAt: -1 }).skip(skip).limit(limit),
@@ -133,7 +133,7 @@ const cancelMyReservation = async (req, res, next) => {
 
     const ownsRecord =
       reservation.userId === req.user.id ||
-      (req.user.email && reservation.email === req.user.email);
+      (!reservation.userId && req.user.email && reservation.email === req.user.email);
     if (!ownsRecord && req.user.role !== 'admin') {
       return res.status(403).json({ success: false, message: 'Not authorized to cancel this reservation.' });
     }
