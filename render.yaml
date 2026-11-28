@@ -3,7 +3,7 @@ services:
     name: utopia-resort-api
     runtime: node
     rootDir: backend
-    plan: starter
+    plan: free
     buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /api/health

@@ -27,6 +27,7 @@ import {
 } from '../utils/validators.js';
 import foodModel from '../models/foodModel.js';
 import orderModel from '../models/orderModel.js';
+import { seedPrototypeDataset } from '../scripts/seedPrototypeDemo.js';
 
 let mongoServer;
 
@@ -232,5 +233,25 @@ describe('Unit: Order Service & Stripe Webhook Fixtures', () => {
     const expiredDoc = await orderModel.findById(unpaidOrder._id);
     expect(expiredDoc.paymentStatus).toBe('failed');
     expect(expiredDoc.status).toBe('Cancelled');
+  });
+
+  it('seeds synthetic prototype demo data idempotently and refuses to run when PROTOTYPE_MODE=false', async () => {
+    delete process.env.PROTOTYPE_MODE; // Default must be prototype mode = true
+    const run1 = await seedPrototypeDataset();
+    expect(run1.foods).toBe(10);
+    expect(run1.orders).toBe(4);
+    expect(run1.reservations).toBe(3);
+    expect(run1.stayInquiries).toBe(3);
+    expect(run1.eventInquiries).toBe(2);
+    expect(run1.contacts).toBe(2);
+
+    // Running twice must create zero duplicate records
+    const run2 = await seedPrototypeDataset();
+    expect(run2).toEqual(run1);
+
+    // Must refuse when PROTOTYPE_MODE=false
+    process.env.PROTOTYPE_MODE = 'false';
+    await expect(seedPrototypeDataset()).rejects.toThrow(/PROTOTYPE_MODE=false/i);
+    delete process.env.PROTOTYPE_MODE;
   });
 });
