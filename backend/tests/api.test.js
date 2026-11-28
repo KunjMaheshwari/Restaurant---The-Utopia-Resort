@@ -262,3 +262,82 @@ describe('Reservation Inquiries API', () => {
     expect(adminList.body.data.length).toBe(1);
   });
 });
+
+describe('Stage 2 Domain APIs: Events, Accommodation, Customers, Menu, Gallery & Docs', () => {
+  it('persists wedding/event inquiries and restricts listing & updates to admin', async () => {
+    const createRes = await request(app).post('/api/events/inquiries').send({
+      name: 'Rohan Malhotra',
+      email: 'rohan@example.com',
+      phone: '+91 9826012345',
+      eventType: 'Royal / Mahal Wedding',
+      eventDate: '2026-12-22',
+      guestCount: 250,
+      requirements: 'Mahal hall with lawn dinner',
+    });
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.data.status).toBe('new');
+
+    const unauth = await request(app).get('/api/events/inquiries');
+    expect(unauth.status).toBe(401);
+
+    const listRes = await request(app)
+      .get('/api/events/inquiries')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.data.length).toBe(1);
+
+    const patchRes = await request(app)
+      .patch(`/api/events/inquiries/${createRes.body.data._id}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'contacted' });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.data.status).toBe('contacted');
+  });
+
+  it('serves all 5 verified rooms and persists pending stay inquiries', async () => {
+    const roomsRes = await request(app).get('/api/accommodation/rooms');
+    expect(roomsRes.status).toBe(200);
+    expect(roomsRes.body.data.length).toBe(5);
+    expect(roomsRes.body.bookingBoundary.liveInventoryProvider).toBe('ResAvenue');
+
+    const stayRes = await request(app).post('/api/accommodation/inquiries').send({
+      guestName: 'Meera Joshi',
+      email: 'meera@example.com',
+      phone: '+91 9876501234',
+      roomCategory: 'Suite Room',
+      checkIn: '2026-12-10',
+      checkOut: '2026-12-12',
+      adults: 2,
+      children: 1,
+    });
+    expect(stayRes.status).toBe(201);
+    expect(stayRes.body.data.status).toBe('pending');
+
+    const adminStays = await request(app)
+      .get('/api/accommodation/inquiries')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminStays.status).toBe(200);
+    expect(adminStays.body.data.length).toBe(1);
+  });
+
+  it('serves RESTful /api/menu, admin customer directory without password hashes, gallery, and OpenAPI docs', async () => {
+    const menuRes = await request(app).get('/api/menu');
+    expect(menuRes.status).toBe(200);
+    expect(menuRes.body.data.length).toBe(1);
+
+    const singleRes = await request(app).get(`/api/menu/${sampleFood._id}`);
+    expect(singleRes.status).toBe(200);
+    expect(singleRes.body.data.name).toBe('Paneer Tikka Masala');
+
+    const custRes = await request(app)
+      .get('/api/admin/customers')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(custRes.status).toBe(200);
+    expect(custRes.body.data.length).toBeGreaterThanOrEqual(2);
+    expect(custRes.body.data[0].password).toBeUndefined();
+
+    const docsRes = await request(app).get('/api/docs.json');
+    expect(docsRes.status).toBe(200);
+    expect(docsRes.body.openapi).toBe('3.0.3');
+  });
+});

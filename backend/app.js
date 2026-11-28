@@ -9,6 +9,10 @@ import foodRouter from './routes/foodRoute.js';
 import cartRouter from './routes/cartRoute.js';
 import orderRouter from './routes/orderRoute.js';
 import reservationRouter from './routes/reservationRoute.js';
+import eventRouter from './routes/eventRoute.js';
+import accommodationRouter from './routes/accommodationRoute.js';
+import adminRouter from './routes/adminRoute.js';
+import galleryRouter from './routes/galleryRoute.js';
 import { stripeWebhook } from './controllers/orderController.js';
 import { getAllowedOrigins } from './config/env.js';
 import { apiLimiter } from './middleware/rateLimit.js';
@@ -19,14 +23,12 @@ export const createApp = () => {
   const app = express();
   app.set('trust proxy', 1);
 
-  // Security headers (allow cross-origin images for frontend/admin)
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     })
   );
 
-  // Restricted CORS allowlist
   const allowedOrigins = getAllowedOrigins();
   app.use(
     cors({
@@ -53,7 +55,6 @@ export const createApp = () => {
 
   app.use('/api', apiLimiter);
 
-  // Static uploaded images with cache headers
   app.use(
     '/images',
     express.static(UPLOAD_DIR, {
@@ -62,7 +63,6 @@ export const createApp = () => {
     })
   );
 
-  // Health endpoint
   app.get('/api/health', (_req, res) => {
     const dbConnected = mongoose.connection.readyState === 1;
     res.status(dbConnected ? 200 : 503).json({
@@ -73,15 +73,52 @@ export const createApp = () => {
     });
   });
 
-  // API Routes
+  // OpenAPI 3.0 summary endpoint
+  app.get('/api/docs.json', (_req, res) => {
+    res.json({
+      openapi: '3.0.3',
+      info: {
+        title: 'THE UTOPIA RESORT Sanchi API',
+        version: '2.0.0',
+        description:
+          'Independently managed REST API for restaurant ordering, table reservations, wedding/event inquiries, stay inquiries, gallery, and RBAC administration.',
+      },
+      paths: {
+        '/api/health': { get: { summary: 'Health & DB status' } },
+        '/api/user/register': { post: { summary: 'Customer registration' } },
+        '/api/user/login': { post: { summary: 'Customer login' } },
+        '/api/user/admin/login': { post: { summary: 'Administrator login (RBAC)' } },
+        '/api/user/me': { get: { summary: 'Current user profile' } },
+        '/api/menu': { get: { summary: 'List menu items' }, post: { summary: 'Add menu item (Admin)' } },
+        '/api/cart/get': { post: { summary: 'Get authenticated cart' } },
+        '/api/order/placecod': { post: { summary: 'Place COD order with server-side pricing' } },
+        '/api/order/place': { post: { summary: 'Initiate Stripe checkout with server-side pricing' } },
+        '/api/order/webhook': { post: { summary: 'Signed Stripe webhook handler' } },
+        '/api/order/analytics': { get: { summary: 'Live dashboard analytics (Admin)' } },
+        '/api/reservations': { post: { summary: 'Submit table reservation inquiry' }, get: { summary: 'List reservations (Admin)' } },
+        '/api/events/inquiries': { post: { summary: 'Submit wedding/event/contact inquiry' }, get: { summary: 'List event inquiries (Admin)' } },
+        '/api/accommodation/rooms': { get: { summary: 'List verified room categories' } },
+        '/api/accommodation/inquiries': { post: { summary: 'Submit stay inquiry' }, get: { summary: 'List stay inquiries (Admin)' } },
+        '/api/gallery': { get: { summary: 'List published gallery photos' } },
+        '/api/admin/customers': { get: { summary: 'List registered customers (Admin)' } },
+      },
+    });
+  });
+
+  // Domain API Routes
   app.use('/api/user', userRouter);
   app.use('/api/food', foodRouter);
+  app.use('/api/menu', foodRouter);
   app.use('/api/cart', cartRouter);
   app.use('/api/order', orderRouter);
   app.use('/api/reservations', reservationRouter);
+  app.use('/api/events', eventRouter);
+  app.use('/api/accommodation', accommodationRouter);
+  app.use('/api/admin', adminRouter);
+  app.use('/api/gallery', galleryRouter);
 
   app.get('/', (_req, res) => {
-    res.json({ success: true, message: 'The Utopia Resort & Restaurant API is running.' });
+    res.json({ success: true, message: 'THE UTOPIA RESORT Sanchi API v2.0 is running.' });
   });
 
   app.use(notFoundHandler);
