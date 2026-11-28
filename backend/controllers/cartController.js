@@ -1,64 +1,75 @@
-import userModel from "../models/userModel.js"
+import userModel from '../models/userModel.js';
+import { isValidObjectId } from '../middleware/errorHandler.js';
 
-// add to user cart  
-const addToCart = async (req, res) => {
-   try {
-      let userData = await userModel.findOne({_id:req.body.userId});
-      if (!userData) {
-         return res.status(404).json({ success: false, message: "User not found" });
-      }
-      let cartData = userData.cartData || {};
-      if (!cartData[req.body.itemId]) {
-         cartData[req.body.itemId] = 1;
-      }
-      else {
-         cartData[req.body.itemId] += 1;
-      }
-      await userModel.findByIdAndUpdate(req.body.userId, {cartData});
-      res.json({ success: true, message: "Added To Cart" });
-   } catch (error) {
-      console.log(error);
-      res.status(500).json({ success: false, message: "Error" })
-   }
-}
+const addToCart = async (req, res, next) => {
+  try {
+    const { itemId } = req.body;
+    if (!itemId || !isValidObjectId(itemId)) {
+      return res.status(400).json({ success: false, message: 'Valid itemId is required.' });
+    }
 
-// remove food from user cart
-const removeFromCart = async (req, res) => {
-   try {
-      let userData = await userModel.findById(req.body.userId);
-      if (!userData) {
-         return res.status(404).json({ success: false, message: "User not found" });
-      }
-      let cartData = userData.cartData || {};
-      if (cartData[req.body.itemId] > 0) {
-         cartData[req.body.itemId] -= 1;
-      }
-      if (cartData[req.body.itemId] <= 0) {
-         delete cartData[req.body.itemId];
-      }
-      await userModel.findByIdAndUpdate(req.body.userId, {cartData});
-      res.json({ success: true, message: "Removed From Cart" });
-   } catch (error) {
-      console.log(error);
-      res.status(500).json({ success: false, message: "Error" })
-   }
+    const userData = await userModel.findById(req.user.id);
+    if (!userData) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
 
-}
+    const cartData = { ...(userData.cartData || {}) };
+    cartData[itemId] = Math.min(50, (cartData[itemId] || 0) + 1);
 
-// get user cart
-const getCart = async (req, res) => {
-   try {
-      let userData = await userModel.findById(req.body.userId);
-      if (!userData) {
-         return res.status(404).json({ success: false, message: "User not found" });
-      }
-      let cartData = userData.cartData || {};
-      res.json({ success: true, cartData:cartData });
-   } catch (error) {
-      console.log(error);
-      res.status(500).json({ success: false, message: "Error" })
-   }
-}
+    await userModel.findByIdAndUpdate(req.user.id, { cartData });
+    return res.json({ success: true, message: 'Added To Cart', cartData });
+  } catch (error) {
+    return next(error);
+  }
+};
 
+const removeFromCart = async (req, res, next) => {
+  try {
+    const { itemId, removeAll } = req.body;
+    if (!itemId || !isValidObjectId(itemId)) {
+      return res.status(400).json({ success: false, message: 'Valid itemId is required.' });
+    }
 
-export { addToCart, removeFromCart, getCart }
+    const userData = await userModel.findById(req.user.id);
+    if (!userData) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    const cartData = { ...(userData.cartData || {}) };
+    if (removeAll) {
+      delete cartData[itemId];
+    } else if (cartData[itemId] > 1) {
+      cartData[itemId] -= 1;
+    } else {
+      delete cartData[itemId];
+    }
+
+    await userModel.findByIdAndUpdate(req.user.id, { cartData });
+    return res.json({ success: true, message: 'Removed From Cart', cartData });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const clearCart = async (req, res, next) => {
+  try {
+    await userModel.findByIdAndUpdate(req.user.id, { cartData: {} });
+    return res.json({ success: true, message: 'Cart Cleared', cartData: {} });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const getCart = async (req, res, next) => {
+  try {
+    const userData = await userModel.findById(req.user.id);
+    if (!userData) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+    return res.json({ success: true, cartData: userData.cartData || {} });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export { addToCart, removeFromCart, clearCart, getCart };

@@ -1,12 +1,16 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
-export const  connectDB = async () =>{
-
-    const mongoUri = process.env.MONGODB_URI || 'mongodb+srv://kunjm:test123@cluster0.tfpan.mongodb.net/';
-    await mongoose.connect(mongoUri).then(()=>console.log("DB Connected"));
-   
-}
-
-
-// add your mongoDB connection string above.
-// Do not use '@' symbol in your databse user's password else it will show an error.
+export const connectDB = async (uriOverride) => {
+  const mongoUri = uriOverride || process.env.MONGODB_URI;
+  if (!mongoUri) {
+    throw new Error(
+      'MONGODB_URI environment variable is required. Refusing to start without database configuration.'
+    );
+  }
+  await mongoose.connect(mongoUri, {
+    serverSelectionTimeoutMS: 10000,
+  });
+  if (process.env.NODE_ENV !== 'test') {
+    console.log('MongoDB connected successfully');
+  }
+};

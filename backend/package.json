@@ -5,7 +5,10 @@
   "type": "module",
   "main": "server.js",
   "scripts": {
-    "server": "nodemon server.js"
+    "start": "node server.js",
+    "server": "nodemon server.js",
+    "seed:admin": "node scripts/seedAdmin.js",
+    "test": "vitest run"
   },
   "author": "",
   "license": "ISC",
