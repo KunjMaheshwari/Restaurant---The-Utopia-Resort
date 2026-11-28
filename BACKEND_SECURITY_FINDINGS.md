@@ -1,25 +1,19 @@
 # BACKEND SECURITY FINDINGS — THE UTOPIA RESORT & RESTAURANT
 
-**Phase**: Phase 2 — Security Validation & Hardening  
+**Phases Covered**: Phase 2 & Phase 3 Security Audits  
 **Date**: November 2026
 
 ---
 
 ## Findings & Remediation Matrix
 
-| ID | Severity | Category | Finding | Status | Verification |
-|---|---|---|---|---|---|
-| SEC-01 | **High** | File Upload | Multer only checked client-supplied `Content-Type` header (`file.mimetype`), allowing spoofed HTML/JS payloads named `.jpg` to be saved and served from `/images`. | **Fixed** | Added `verifyUploadedImage` magic-byte verification (`FF D8 FF`, `89 50 4E 47 0D 0A 1A 0A`, `RIFF....WEBP`) + immediate unlink on mismatch + `X-Content-Type-Options: nosniff`. Tested in `reliability.test.js`. |
-| SEC-02 | **High** | Data Exposure / PII | `notificationService.js` logged raw `recipient` emails and raw `payload` objects (including `resetUrl` / `verifyUrl` tokens) in `mock-log` mode and admin alerts. | **Fixed** | Masked recipient emails (`a***@domain.com`), routed through structured `logger`, excluded `password_reset`/`email_verification` from admin alerts, and stripped `resetUrl`/`verifyUrl` from alert payloads. |
-| SEC-03 | **High** | Auth / Session | Refresh token rotation was non-atomic, allowing concurrent replay of a single refresh token to mint multiple active sessions. | **Fixed** | Converted `refreshAccessToken` to atomic `findOneAndUpdate` `$pull` so a token can strictly be redeemed once. Verified with 4 concurrent requests (`1×200`, `3×401`). |
-| SEC-04 | **Medium** | Session Revocation | Frontend (`StoreContext.jsx`) and Admin (`AdminAuthContext.jsx`) `logout()` only cleared `localStorage` without calling `POST /api/user/logout`, leaving logged-out JWTs valid until natural expiry. | **Fixed** | Wired both `logout()` handlers to call `POST /api/user/logout` with the active token before clearing local storage. |
-| SEC-05 | **Medium** | Supply Chain | `npm audit --omit=dev` flagged a build-time transitive `tar` advisory via `@mapbox/node-pre-gyp` in `bcrypt@5.1.1` (10 other runtime advisories in `mongoose`, `express`, `proxy-addr`, `validator`, etc. were already patched in Phase 1). | **Open (Accepted for now)** | Not executed in Express runtime. Recommended future maintenance: upgrade to `bcrypt@6` or `bcryptjs`. |
-| SEC-06 | **Low** | Token Storage (Client) | Customer and admin SPAs store JWTs in `localStorage` (standard for current cross-origin Vercel→Render SPA architecture). | **Informational** | Mitigated by strict CSP/XSS hygiene, `helmet`, `nosniff`, and server-side JWT `jti` revocation on logout. Migrating to `HttpOnly` SameSite cookies requires custom shared parent domain. |
-
----
-
-## Verified Security Controls
-- **Access Control & Tenant Isolation**: Verified in `auth.test.js` and `reliability.test.js` that Customer B receives `403` when attempting to read or cancel Customer A's orders or reservations, and `GET /api/user/history` / `/my` endpoints return strictly scoped data.
-- **Token Expiration & Revocation**: Verified expired JWT (`401`), expired password reset token (`400`), expired email verification token (`400`), single-session logout `jti` revocation (`401`), `logout-all` `tokenVersion` revocation (`401`), and suspended account blocking (`403`).
-- **Privilege Escalation Prevention**: Verified `POST /api/user/register` ignores client `role: 'admin'`, customer login to `/api/user/admin/login` returns `403`, and customer calls to `/api/admin/*` return `403`.
-- **Injection & Transport Hardening**: Verified recursive NoSQL (`$ne`, `.`) and prototype-pollution (`__proto__`) sanitization, CORS disallowed origin `403`, and sanitized `500` error responses without stack leaks.
+| ID | Severity | Component | Evidence | Security Impact | Fix Applied / Recommended | Verification |
+|---|---|---|---|---|---|---|
+| SEC-01 | **High** | `backend/middleware/upload.js`, `foodRoute.js`, `app.js` | Multer checked only client `Content-Type` header (`file.mimetype`). | Spoofed HTML/JS files named `.jpg` could be uploaded and served under `/images`. | Added binary magic-byte validation (`verifyUploadedImage`) for JPEG/PNG/WebP + immediate unlink + `X-Content-Type-Options: nosniff`. | `tests/reliability.test.js` |
+| SEC-02 | **High** | `backend/services/notificationService.js` | Raw recipient emails and `payload` (containing `resetUrl`/`verifyUrl`) were logged in `mock-log` and admin alerts. | Exposure of PII and account-takeover reset/verification tokens in logs/admin email. | Masked recipient emails (`a***@domain.com`), routed through redacting `logger`, excluded reset/verify types from admin alerts, and stripped token URLs. | `tests/reliability.test.js` + code audit |
+| SEC-03 | **High** | `backend/controllers/userController.js` | Non-atomic refresh-token rotation allowed concurrent replay of a single token. | Stolen/replayed refresh token could mint multiple concurrent access sessions. | Replaced with atomic `findOneAndUpdate` `$pull` on `{ tokenHash, expiresAt }`. | `tests/reliability.test.js` (4 concurrent requests → `1×200`, `3×401`) |
+| SEC-04 | **High** | `backend/services/orderService.js`, `orderController.js` | Stripe `/verify` and webhook handler did not verify `session.amount_total` or `session.currency`, and `/verify` used non-atomic `.save()`. | Amount/currency mismatch could falsely mark orders paid; race with webhook could trigger duplicate receipts. | Added strict `amount_total` and `currency` checks in both handlers + atomic `findOneAndUpdate` in `verifyOrder`. | `tests/reliability.test.js` |
+| SEC-05 | **High** | `backend/services/notificationService.js` | `renderHeritageEmail` interpolated user-controlled `subject`/`eventType` and `payload` directly into HTML. | HTML/XSS injection in outgoing customer and admin emails. | Added `escapeHtml()` and escaped all dynamic values in email templates. | `tests/reliability.test.js` |
+| SEC-06 | **Medium** | `frontend/StoreContext.jsx`, `admin/AdminAuthContext.jsx` | Client `logout()` only cleared `localStorage` without calling `POST /api/user/logout`. | Logged-out JWTs remained accepted by the backend until natural expiry. | Wired both `logout()` handlers to invoke `POST /api/user/logout` before clearing local storage. | `frontend`/`admin` tests + `auth.test.js` |
+| SEC-07 | **Medium** | `backend/package.json` (`bcrypt@5.1.1`) | `npm audit --omit=dev` reports build-time transitive `tar` advisory via `@mapbox/node-pre-gyp` (10 runtime advisories already patched). | Build-time native addon installer advisory (unused at runtime). | Open (documented). Recommended future maintenance: upgrade to `bcrypt@6` or `bcryptjs`. | `npm audit --omit=dev` |
+| SEC-08 | **Low** | `frontend/`, `admin/` | JWTs stored in `localStorage` for cross-origin Vercel → Render SPA architecture. | Standard SPA trade-off if XSS occurs. | Mitigated via `helmet`, `nosniff`, React auto-escaping, and server-side JWT `jti` revocation. | Code review |
