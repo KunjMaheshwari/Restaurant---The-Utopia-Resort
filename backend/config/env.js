@@ -2,7 +2,7 @@ export const getAllowedOrigins = () => {
   const raw = process.env.ALLOWED_ORIGINS || '';
   const configured = raw
     .split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/$/, ''))
     .filter(Boolean);
 
   const explicitUrls = [process.env.FRONTEND_URL, process.env.ADMIN_URL]
@@ -34,5 +34,17 @@ export const validateEnv = () => {
   }
 };
 
-export const DELIVERY_CHARGE_INR = Number(process.env.DELIVERY_CHARGE_INR || 50);
+export const getDeliveryChargeInr = () => {
+  const val = Number(process.env.DELIVERY_CHARGE_INR ?? 50);
+  return Number.isFinite(val) && val >= 0 ? val : 50;
+};
+
+export const getTaxRatePercent = () => {
+  const val = Number(process.env.TAX_RATE_PERCENT ?? 0);
+  return Number.isFinite(val) && val >= 0 && val <= 50 ? val : 0;
+};
+
+export const DELIVERY_CHARGE_INR = getDeliveryChargeInr();
 export const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
+export const JWT_REFRESH_DAYS = Math.max(1, Number(process.env.JWT_REFRESH_DAYS || 30));
+export const PASSWORD_RESET_MINUTES = Math.max(5, Number(process.env.PASSWORD_RESET_MINUTES || 15));

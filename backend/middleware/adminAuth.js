@@ -8,8 +8,8 @@ const adminAuth = async (req, res, next) => {
     if (req.user.role !== 'admin') {
       return res.status(403).json({ success: false, message: 'Administrator privileges required.' });
     }
-    const user = await userModel.findById(req.user.id).select('role');
-    if (!user || user.role !== 'admin') {
+    const user = await userModel.findById(req.user.id).select('role isActive');
+    if (!user || user.role !== 'admin' || user.isActive === false) {
       return res.status(403).json({ success: false, message: 'Administrator privileges required.' });
     }
     return next();

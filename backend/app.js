@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -17,11 +18,22 @@ import { stripeWebhook } from './controllers/orderController.js';
 import { getAllowedOrigins } from './config/env.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 import { UPLOAD_DIR } from './middleware/upload.js';
+import { sanitizeRequest } from './middleware/sanitize.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { forbidden } from './utils/AppError.js';
 
 export const createApp = () => {
   const app = express();
   app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+
+  // Request correlation ID
+  app.use((req, res, next) => {
+    const reqId = req.headers['x-request-id'] || crypto.randomUUID();
+    req.requestId = String(reqId);
+    res.setHeader('X-Request-Id', req.requestId);
+    next();
+  });
 
   app.use(
     helmet({
@@ -36,7 +48,7 @@ export const createApp = () => {
         if (!origin || allowedOrigins.includes(origin)) {
           return callback(null, true);
         }
-        return callback(new Error('Origin not allowed by CORS'));
+        return callback(forbidden('Origin not allowed by CORS'));
       },
       credentials: true,
     })
@@ -52,6 +64,9 @@ export const createApp = () => {
 
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+  // Global NoSQL injection & prototype pollution sanitization
+  app.use(sanitizeRequest);
 
   app.use('/api', apiLimiter);
 
@@ -69,6 +84,7 @@ export const createApp = () => {
       success: dbConnected,
       status: dbConnected ? 'ok' : 'degraded',
       database: dbConnected ? 'connected' : 'disconnected',
+      uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
     });
   });
@@ -79,24 +95,32 @@ export const createApp = () => {
       openapi: '3.0.3',
       info: {
         title: 'THE UTOPIA RESORT Sanchi API',
-        version: '2.0.0',
+        version: '2.1.0',
         description:
-          'Independently managed REST API for restaurant ordering, table reservations, wedding/event inquiries, stay inquiries, gallery, and RBAC administration.',
+          'Production REST API for restaurant ordering, table reservations, wedding/event inquiries, stay inquiries, contact desk, gallery, and RBAC administration.',
       },
       paths: {
         '/api/health': { get: { summary: 'Health & DB status' } },
         '/api/user/register': { post: { summary: 'Customer registration' } },
         '/api/user/login': { post: { summary: 'Customer login' } },
         '/api/user/admin/login': { post: { summary: 'Administrator login (RBAC)' } },
-        '/api/user/me': { get: { summary: 'Current user profile' } },
+        '/api/user/refresh': { post: { summary: 'Rotate refresh token & issue new access token' } },
+        '/api/user/logout': { post: { summary: 'Invalidate current JWT & refresh token' } },
+        '/api/user/logout-all': { post: { summary: 'Revoke all active sessions' } },
+        '/api/user/forgot-password': { post: { summary: 'Request password reset link' } },
+        '/api/user/reset-password': { post: { summary: 'Reset password using token' } },
+        '/api/user/verify-email': { post: { summary: 'Verify email address' } },
+        '/api/user/me': { get: { summary: 'Current user profile' }, patch: { summary: 'Update profile' } },
+        '/api/user/change-password': { post: { summary: 'Change password' } },
+        '/api/user/history': { get: { summary: 'Unified customer history' } },
         '/api/menu': { get: { summary: 'List menu items' }, post: { summary: 'Add menu item (Admin)' } },
         '/api/cart/get': { post: { summary: 'Get authenticated cart' } },
         '/api/order/placecod': { post: { summary: 'Place COD order with server-side pricing' } },
         '/api/order/place': { post: { summary: 'Initiate Stripe checkout with server-side pricing' } },
         '/api/order/webhook': { post: { summary: 'Signed Stripe webhook handler' } },
-        '/api/order/analytics': { get: { summary: 'Live dashboard analytics (Admin)' } },
+        '/api/order/analytics': { get: { summary: 'Live order analytics (Admin)' } },
         '/api/reservations': { post: { summary: 'Submit table reservation inquiry' }, get: { summary: 'List reservations (Admin)' } },
-        '/api/events/inquiries': { post: { summary: 'Submit wedding/event/contact inquiry' }, get: { summary: 'List event inquiries (Admin)' } },
+        '/api/events/inquiries': { post: { summary: 'Submit wedding/event inquiry' }, get: { summary: 'List event inquiries (Admin)' } },
         '/api/accommodation/rooms': { get: { summary: 'List verified room categories' } },
         '/api/accommodation/inquiries': { post: { summary: 'Submit stay inquiry' }, get: { summary: 'List stay inquiries (Admin)' } },
         '/api/gallery': { get: { summary: 'List published gallery photos' } },
@@ -118,7 +142,7 @@ export const createApp = () => {
   app.use('/api/gallery', galleryRouter);
 
   app.get('/', (_req, res) => {
-    res.json({ success: true, message: 'THE UTOPIA RESORT Sanchi API v2.0 is running.' });
+    res.json({ success: true, message: 'THE UTOPIA RESORT Sanchi API v2.1 is running.' });
   });
 
   app.use(notFoundHandler);
