@@ -1,15 +1,19 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { Banknote, CreditCard, ShieldCheck } from 'lucide-react';
+import { Banknote, QrCode, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { StoreContext } from '../../Context/StoreContext';
 import HeritageButton from '../../components/ui/HeritageButton';
 import HeritageCard from '../../components/ui/HeritageCard';
+import UpiQrPanel from '../../components/ui/UpiQrPanel';
 import './PlaceOrder.css';
+
+const UTR_REGEX = /^[A-Z0-9]{12,22}$/;
 
 const PlaceOrder = () => {
   const [payment, setPayment] = useState('cod');
+  const [utr, setUtr] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
   const orderPlacedRef = useRef(false);
@@ -91,6 +95,12 @@ const PlaceOrder = () => {
     if (!/^\+?[0-9]{10,15}$/.test(cleanPhone)) {
       next.phone = 'Enter a valid 10–15 digit phone number.';
     }
+    if (payment === 'upi_qr') {
+      const normalizedUtr = utr.replace(/\s+/g, '').trim().toUpperCase();
+      if (!UTR_REGEX.test(normalizedUtr)) {
+        next.utr = 'Enter a valid 12–22 character alphanumeric UPI UTR.';
+      }
+    }
     return next;
   };
 
@@ -124,15 +134,24 @@ const PlaceOrder = () => {
     };
 
     try {
-      if (payment === 'stripe') {
-        const response = await axios.post(`${url}/api/order/place`, orderData, {
+      if (payment === 'upi_qr') {
+        const upiPayload = {
+          ...orderData,
+          upiTransactionReference: utr.replace(/\s+/g, '').trim().toUpperCase(),
+        };
+        const response = await axios.post(`${url}/api/order/placeupi`, upiPayload, {
           headers: { token },
         });
-        if (response.data?.success && response.data.session_url) {
-          window.location.replace(response.data.session_url);
-          return;
+        if (response.data?.success) {
+          orderPlacedRef.current = true;
+          setCartItems({});
+          toast.success(
+            response.data.message || 'UPI order submitted. Payment will be verified by the resort.'
+          );
+          navigate('/myorders');
+        } else {
+          toast.error(response.data?.message || 'Unable to submit UPI order.');
         }
-        toast.error(response.data?.message || 'Unable to initiate online payment.');
       } else {
         const response = await axios.post(`${url}/api/order/placecod`, orderData, {
           headers: { token },
@@ -349,17 +368,30 @@ const PlaceOrder = () => {
                 <button
                   type="button"
                   role="radio"
-                  aria-checked={payment === 'stripe'}
-                  className={`payment-choice ${payment === 'stripe' ? 'is-selected' : ''}`}
-                  onClick={() => setPayment('stripe')}
+                  aria-checked={payment === 'upi_qr'}
+                  className={`payment-choice ${payment === 'upi_qr' ? 'is-selected' : ''}`}
+                  onClick={() => setPayment('upi_qr')}
                 >
-                  <CreditCard size={20} />
+                  <QrCode size={20} />
                   <div>
-                    <strong>Online Card Payment (Stripe)</strong>
-                    <span>Encrypted card checkout with verified receipt</span>
+                    <strong>UPI QR Payment</strong>
+                    <span>Scan resort UPI QR (GPay, PhonePe, Paytm, BHIM) &amp; enter UTR</span>
                   </div>
                 </button>
               </div>
+
+              {payment === 'upi_qr' && (
+                <UpiQrPanel
+                  amount={total}
+                  currency={currency}
+                  utr={utr}
+                  onUtrChange={(val) => {
+                    setUtr(val);
+                    if (errors.utr) setErrors((prev) => ({ ...prev, utr: '' }));
+                  }}
+                  utrError={errors.utr}
+                />
+              )}
 
               <p className="checkout-security-note">
                 <ShieldCheck size={15} /> All prices are verified directly against our restaurant
@@ -377,7 +409,7 @@ const PlaceOrder = () => {
                   ? 'Processing Order...'
                   : payment === 'cod'
                   ? `Place COD Order (${currency}${total})`
-                  : `Proceed to Stripe (${currency}${total})`}
+                  : `Submit UPI Order & UTR (${currency}${total})`}
               </HeritageButton>
             </HeritageCard>
           </div>

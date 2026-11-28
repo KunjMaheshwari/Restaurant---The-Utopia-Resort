@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Mail,
   PlusCircle,
+  QrCode,
   ShoppingBag,
   Sparkles,
   Users,
@@ -16,6 +17,7 @@ import './Sidebar.css';
 const LINKS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/orders', label: 'Orders', icon: ShoppingBag },
+  { to: '/payments', label: 'UPI Payments', icon: QrCode },
   { to: '/list', label: 'Menu Items', icon: UtensilsCrossed },
   { to: '/add', label: 'Add Dish', icon: PlusCircle },
   { to: '/reservations', label: 'Table Reservations', icon: CalendarDays },

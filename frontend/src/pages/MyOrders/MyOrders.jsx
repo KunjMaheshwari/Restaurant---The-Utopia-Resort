@@ -22,12 +22,32 @@ const formatDate = (dateValue) => {
   });
 };
 
+const getPaymentBadge = (order) => {
+  if (order.paymentMethod === 'UPI_QR') {
+    if (order.paymentStatus === 'verified' || order.payment) {
+      return { label: 'UPI Verified', cls: 'order-badge--paid' };
+    }
+    if (order.paymentStatus === 'submitted') {
+      return { label: 'UPI Submitted · Pending Verification', cls: 'order-badge--pending' };
+    }
+    if (order.paymentStatus === 'rejected') {
+      return { label: 'UPI Payment Rejected', cls: 'order-badge--pending' };
+    }
+    return { label: 'UPI Pending UTR', cls: 'order-badge--pending' };
+  }
+  if (order.payment) return { label: 'Paid', cls: 'order-badge--paid' };
+  if (order.paymentMethod === 'COD') return { label: 'Cash on Delivery', cls: 'order-badge--pending' };
+  return { label: 'Payment Pending', cls: 'order-badge--pending' };
+};
+
 const MyOrders = () => {
   const [orders, setOrders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [reorderingId, setReorderingId] = useState(null);
   const [cancellingId, setCancellingId] = useState(null);
+  const [utrInputs, setUtrInputs] = useState({});
+  const [submittingUtrId, setSubmittingUtrId] = useState(null);
   const { url, token, currency, quickReorder } = useContext(StoreContext);
   const navigate = useNavigate();
 
@@ -98,6 +118,33 @@ const MyOrders = () => {
     }
   };
 
+  const handleResubmitUtr = async (orderId) => {
+    const rawUtr = String(utrInputs[orderId] || '').replace(/\s+/g, '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{12,22}$/.test(rawUtr)) {
+      toast.error('Please enter a valid 12–22 character alphanumeric UPI UTR.');
+      return;
+    }
+    setSubmittingUtrId(orderId);
+    try {
+      const res = await axios.post(
+        `${url}/api/order/${orderId}/upi-payment`,
+        { upiTransactionReference: rawUtr },
+        { headers: { token } }
+      );
+      if (res.data?.success) {
+        toast.success(res.data.message || 'Corrected UTR submitted for verification.');
+        setUtrInputs((prev) => ({ ...prev, [orderId]: '' }));
+        await fetchOrders();
+      } else {
+        toast.error(res.data?.message || 'Unable to submit UTR.');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Unable to submit UTR.');
+    } finally {
+      setSubmittingUtrId(null);
+    }
+  };
+
   return (
     <div className="heritage-section orders-page">
       <div className="heritage-container">
@@ -117,7 +164,7 @@ const MyOrders = () => {
           <EmptyState
             icon={Package}
             title="Sign In to View Your Orders"
-            description="Sign in to track live preparation status and reorder your favorite dishes from The Second Wife."
+            description="Sign in to track live preparation status and reorder your favorite dishes."
             actionLabel="Return Home"
             actionTo="/"
           />
@@ -131,17 +178,17 @@ const MyOrders = () => {
             title="No Orders Placed Yet"
             description="Once you place an order from our menu, you can track its status and reorder here."
             actionLabel="Explore Menu"
-            actionTo="/#explore-menu"
+            actionTo="/dining"
           />
         ) : (
           <div className="orders-list">
             {orders.map((order) => {
               const items = Array.isArray(order.items) ? order.items : [];
-              const paymentLabel = order.payment
-                ? 'Paid'
-                : order.paymentMethod === 'COD'
-                ? 'Cash on Delivery'
-                : 'Payment Pending';
+              const badge = getPaymentBadge(order);
+              const canSubmitUtr =
+                order.paymentMethod === 'UPI_QR' &&
+                ['pending', 'rejected'].includes(order.paymentStatus) &&
+                !['Cancelled', 'Delivered'].includes(order.status);
 
               return (
                 <HeritageCard key={order._id} className="order-card">
@@ -153,15 +200,11 @@ const MyOrders = () => {
                       <span className="order-card__date">{formatDate(order.date || order.createdAt)}</span>
                     </div>
                     <div className="order-card__badges">
-                      <span className={`order-badge order-badge--status`}>
+                      <span className="order-badge order-badge--status">
                         {order.status || 'Food Processing'}
                       </span>
-                      <span
-                        className={`order-badge ${
-                          order.payment ? 'order-badge--paid' : 'order-badge--pending'
-                        }`}
-                      >
-                        {paymentLabel}
+                      <span className={`order-badge ${badge.cls}`}>
+                        {badge.label}
                       </span>
                     </div>
                   </div>
@@ -173,6 +216,65 @@ const MyOrders = () => {
                       </span>
                     ))}
                   </div>
+
+                  {order.paymentMethod === 'UPI_QR' && (
+                    <div
+                      style={{
+                        fontSize: '0.84rem',
+                        color: 'var(--text-muted)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.35rem',
+                        padding: '0.65rem 0.85rem',
+                        background: 'rgba(198, 167, 123, 0.1)',
+                        borderRadius: '6px',
+                      }}
+                    >
+                      <div>
+                        <strong>Payment Method:</strong> Direct UPI QR ·{' '}
+                        <strong>Status:</strong> {order.paymentStatus}
+                        {order.upiTransactionReference && (
+                          <>
+                            {' · '}
+                            <strong>UTR:</strong> <code>{order.upiTransactionReference}</code>
+                          </>
+                        )}
+                      </div>
+                      {order.paymentStatus === 'rejected' && order.paymentRejectionReason && (
+                        <div style={{ color: '#9b2c2c' }}>
+                          <strong>Rejection Reason:</strong> {order.paymentRejectionReason}
+                        </div>
+                      )}
+                      {canSubmitUtr && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.35rem' }}>
+                          <input
+                            type="text"
+                            aria-label={`Submit corrected UTR for order ${order._id}`}
+                            placeholder="Enter corrected 12-22 char UTR"
+                            value={utrInputs[order._id] || ''}
+                            onChange={(e) =>
+                              setUtrInputs((prev) => ({ ...prev, [order._id]: e.target.value }))
+                            }
+                            style={{
+                              flex: '1 1 200px',
+                              padding: '0.45rem 0.65rem',
+                              border: '1px solid rgba(73,54,43,0.3)',
+                              borderRadius: '6px',
+                              textTransform: 'uppercase',
+                            }}
+                          />
+                          <HeritageButton
+                            variant="primary"
+                            size="sm"
+                            disabled={submittingUtrId === order._id}
+                            onClick={() => handleResubmitUtr(order._id)}
+                          >
+                            {submittingUtrId === order._id ? 'Submitting...' : 'Submit UTR'}
+                          </HeritageButton>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div className="order-card__bottom">
                     <div className="order-card__total">

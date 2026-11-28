@@ -204,6 +204,32 @@ test.describe('Phase 4 — Full End-to-End Customer & Admin Workflows (Live Expr
     await page.getByRole('button', { name: /Cancel Order/i }).first().click();
     await expect(page.getByText('Cancelled').first()).toBeVisible();
 
+    // Place a 3rd order via Direct UPI QR Payment & submit synthetic UTR
+    await page.goto('/dining', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /Add Dal Tadka Royal to cart/i }).click();
+    await expect(page.getByLabel(/View cart, 1 items/i)).toBeVisible();
+    await page.getByLabel(/View cart, 1 items/i).click();
+    await page.waitForURL('**/cart');
+    await page.getByRole('button', { name: /Proceed to Checkout/i }).click();
+    await page.waitForURL('**/order');
+    await page.fill('#co-firstName', 'E2E');
+    await page.fill('#co-lastName', 'Customer');
+    await page.fill('#co-email', 'e2e-customer@example.com');
+    await page.fill('#co-phone', '+919876543211');
+    await page.fill('#co-street', 'Suite 201, Utopia Resort');
+    await page.getByRole('radio', { name: /UPI QR Payment/i }).click();
+    await expect(page.getByText(/DEMO UPI QR PLACEHOLDER/i)).toBeVisible();
+    await expect(
+      page.getByText(
+        /After completing your payment, enter your UPI transaction reference number to submit your order\. Your payment will be verified by the resort\./i
+      )
+    ).toBeVisible();
+    await page.fill('#co-upi-utr', '412345678901');
+    await page.getByRole('button', { name: /Submit UPI Order & UTR/i }).click();
+    await page.waitForURL('**/myorders');
+    await expect(page.getByText('UPI Submitted · Pending Verification')).toBeVisible();
+    await expect(page.getByText('412345678901')).toBeVisible();
+
     // 4. Table Reservation Inquiry on /dining (linked to signed-in customer)
     await page.goto('/dining', { waitUntil: 'networkidle' });
     await page.fill('#res-name', 'E2E Diner');
@@ -212,8 +238,10 @@ test.describe('Phase 4 — Full End-to-End Customer & Admin Workflows (Live Expr
     await page.getByRole('button', { name: /Request Table Inquiry/i }).click();
     await expect(page.getByRole('heading', { name: /Inquiry Received/i })).toBeVisible();
 
-    // Verify customer Profile displays reservation history & allows cancelling reservation
+    // Verify customer Profile displays orders with UPI UTR & reservation history
     await page.goto('/profile', { waitUntil: 'networkidle' });
+    await expect(page.getByText(/My Recent Orders & Payments/i)).toBeVisible();
+    await expect(page.getByText('412345678901')).toBeVisible();
     await expect(page.getByText(/My Table Reservations \(1\)/i)).toBeVisible();
     await page.getByRole('button', { name: /Cancel Reservation/i }).click();
     await expect(page.getByText(/Status:\s*cancelled/i)).toBeVisible();
@@ -223,6 +251,7 @@ test.describe('Phase 4 — Full End-to-End Customer & Admin Workflows (Live Expr
     await page.fill('#ev-name', 'E2E Wedding Host');
     await page.fill('#ev-phone', '+919876543213');
     await page.fill('#ev-email', 'e2e-wedding@example.com');
+    await page.fill('#ev-date', '2026-12-25');
     await page.fill('#ev-notes', 'Two-day Mahal wedding celebration');
     await page.getByRole('button', { name: /Request Event Consultation/i }).click();
     await expect(page.getByRole('heading', { name: /Event Inquiry Received/i })).toBeVisible();
@@ -280,6 +309,19 @@ test.describe('Phase 4 — Full End-to-End Customer & Admin Workflows (Live Expr
     // Verify Orders & status update
     await page.getByRole('link', { name: 'Orders' }).click();
     await expect(page.getByText(/Paneer Tikka Masala × 2/i)).toBeVisible();
+
+    // Verify Direct UPI Payment Verification queue & verify submitted UTR
+    await page.getByRole('link', { name: 'UPI Payments' }).click();
+    await expect(page.getByRole('heading', { name: /UPI Payment Verification/i })).toBeVisible();
+    await expect(page.getByText('412345678901')).toBeVisible();
+    await Promise.all([
+      page.waitForResponse((res) => res.url().includes('/upi/verify') && res.status() === 200),
+      page.getByRole('button', { name: /^Verify$/i }).first().click(),
+    ]);
+    await expect(page.getByText(/No UPI orders matching this filter/i)).toBeVisible();
+    await page.getByLabel('Filter UPI payment status').selectOption('verified');
+    await expect(page.getByText('412345678901')).toBeVisible();
+    await expect(page.getByText(/By qa-admin@theutopiaresort\.example\.com/i)).toBeVisible();
 
     // Verify Menu Items CRUD availability toggle
     await page.getByRole('link', { name: 'Menu Items' }).click();

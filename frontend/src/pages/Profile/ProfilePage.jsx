@@ -11,7 +11,7 @@ import { EmptyState, LoadingState } from '../../components/ui/StateViews';
 const ProfilePage = () => {
   const { url, token, logout } = useContext(StoreContext);
   const [profile, setProfile] = useState(null);
-  const [history, setHistory] = useState({ reservations: [], stayInquiries: [] });
+  const [history, setHistory] = useState({ orders: [], reservations: [], stayInquiries: [] });
   const [loading, setLoading] = useState(Boolean(token));
   const [cancellingId, setCancellingId] = useState(null);
   const navigate = useNavigate();
@@ -28,6 +28,7 @@ const ProfilePage = () => {
       if (meRes.data?.success) setProfile(meRes.data.user);
       if (histRes.data?.success && histRes.data.data) {
         setHistory({
+          orders: histRes.data.data.orders || [],
           reservations: histRes.data.data.reservations || [],
           stayInquiries: histRes.data.data.stayInquiries || [],
         });
@@ -104,6 +105,72 @@ const ProfilePage = () => {
             </HeritageCard>
 
             <HeritageCard style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <UtensilsCrossed size={18} />
+                  <h2 style={{ fontSize: '1.35rem', margin: 0 }}>My Recent Orders &amp; Payments ({history.orders.length})</h2>
+                </div>
+                {history.orders.length > 0 && (
+                  <HeritageButton variant="ghost" size="sm" to="/myorders">
+                    Manage All Orders
+                  </HeritageButton>
+                )}
+              </div>
+              {history.orders.length === 0 ? (
+                <p style={{ color: 'var(--text-muted)', margin: 0 }}>No dining orders yet.</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  {history.orders.slice(0, 5).map((o) => {
+                    const isUpi = o.paymentMethod === 'UPI_QR';
+                    const payStatusLabel = isUpi
+                      ? o.paymentStatus === 'verified'
+                        ? 'UPI Verified'
+                        : o.paymentStatus === 'submitted'
+                          ? 'UPI Submitted · Pending Verification'
+                          : o.paymentStatus === 'rejected'
+                            ? 'UPI Payment Rejected'
+                            : 'UPI Pending UTR'
+                      : o.paymentStatus === 'paid'
+                        ? 'COD Paid'
+                        : 'Cash on Delivery (Pending)';
+
+                    return (
+                      <div
+                        key={o._id}
+                        style={{
+                          padding: '0.85rem 1rem',
+                          border: '1px solid var(--border-subtle, rgba(198,167,123,0.35))',
+                          borderRadius: '8px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.3rem',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+                          <strong>Order #{String(o._id).slice(-6).toUpperCase()} · ₹{Number(o.amount || 0).toFixed(2)}</strong>
+                          <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{o.status}</span>
+                        </div>
+                        <div style={{ fontSize: '0.86rem', color: 'var(--text-muted)' }}>
+                          Payment: <strong>{isUpi ? 'UPI QR' : 'COD'}</strong> · Status: <strong>{payStatusLabel}</strong>
+                        </div>
+                        {isUpi && o.upiTransactionReference && (
+                          <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                            Submitted UTR: <code style={{ fontWeight: 600 }}>{o.upiTransactionReference}</code>
+                          </div>
+                        )}
+                        {isUpi && o.paymentStatus === 'rejected' && o.paymentRejectionReason && (
+                          <div style={{ fontSize: '0.84rem', color: '#991b1b' }}>
+                            Rejection reason: {o.paymentRejectionReason} — visit <strong>My Orders</strong> to resubmit a corrected UTR.
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </HeritageCard>
+
+            <HeritageCard style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <CalendarDays size={18} />
                 <h2 style={{ fontSize: '1.35rem', margin: 0 }}>My Table Reservations ({history.reservations.length})</h2>
@@ -168,7 +235,7 @@ const ProfilePage = () => {
                     >
                       <strong>{s.roomCategory}</strong> ({s.checkIn} → {s.checkOut})
                       <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-                        Status: <strong>{s.status}</strong> · Inquiry only (confirmed via front desk / ResAvenue)
+                        Status: <strong>{s.status}</strong> · Inquiry only (confirmed via resort front desk)
                       </div>
                     </div>
                   ))}

@@ -15,6 +15,7 @@ import Events from './pages/Events/Events';
 import StayInquiries from './pages/StayInquiries/StayInquiries';
 import Customers from './pages/Customers/Customers';
 import Contacts from './pages/Contacts/Contacts';
+import Payments from './pages/Payments/Payments';
 import { ADMIN_PROTOTYPE_CONFIG } from './config/prototypeConfig';
 
 const AdminPrototypeBanner = () => {
@@ -70,6 +71,7 @@ const AdminRoutes = () => {
             <Route path="/add" element={<Add />} />
             <Route path="/list" element={<List />} />
             <Route path="/orders" element={<Orders />} />
+            <Route path="/payments" element={<Payments />} />
             <Route path="/reservations" element={<Reservations />} />
             <Route path="/events" element={<Events />} />
             <Route path="/stays" element={<StayInquiries />} />
