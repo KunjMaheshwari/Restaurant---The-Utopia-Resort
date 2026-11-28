@@ -16,7 +16,7 @@ const FoodItem = ({
   const { cartItems, addToCart, removeFromCart, url, currency } = useContext(StoreContext);
   const quantity = cartItems[id] || 0;
   const imageSrc =
-    image && (image.startsWith('http://') || image.startsWith('https://'))
+    image && (image.startsWith('http://') || image.startsWith('https://') || image.startsWith('/'))
       ? image
       : `${url}/images/${image}`;
 

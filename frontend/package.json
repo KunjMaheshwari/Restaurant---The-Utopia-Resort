@@ -11,7 +11,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@stripe/stripe-js": "^3.0.3",
     "axios": "^1.6.7",
     "lucide-react": "^1.83.0",
     "motion": "^14.14.0",
@@ -21,6 +20,7 @@
     "react-toastify": "^10.0.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",

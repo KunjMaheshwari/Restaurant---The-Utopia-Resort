@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Banknote, CreditCard, ShieldCheck } from 'lucide-react';
@@ -12,6 +12,7 @@ const PlaceOrder = () => {
   const [payment, setPayment] = useState('cod');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
+  const orderPlacedRef = useRef(false);
   const [data, setData] = useState({
     firstName: '',
     lastName: '',
@@ -56,6 +57,7 @@ const PlaceOrder = () => {
   const total = subtotal === 0 ? 0 : subtotal + deliveryCharge;
 
   useEffect(() => {
+    if (orderPlacedRef.current) return;
     if (!token) {
       toast.error('Please sign in first to place an order.');
       navigate('/cart');
@@ -136,6 +138,7 @@ const PlaceOrder = () => {
           headers: { token },
         });
         if (response.data?.success) {
+          orderPlacedRef.current = true;
           setCartItems({});
           toast.success(response.data.message || 'Order placed successfully!');
           navigate('/myorders');

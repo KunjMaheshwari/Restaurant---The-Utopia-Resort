@@ -69,7 +69,7 @@ const ExperiencesPage = () => (
               href={RESORT_INFO.links.salonBrochurePdf}
               target="_blank"
             >
-              View Official Utopia Salon Brochure (PDF) <ExternalLink size={15} />
+              View Salon Brochure (PDF) <ExternalLink size={15} />
             </HeritageButton>
           </div>
           <figure className="stay-room-spread__media">

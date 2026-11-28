@@ -41,7 +41,7 @@
   gap: 0.45rem;
 }
 
-.metric-card--highlight {
+.admin-card.metric-card--highlight {
   background: var(--color-royal-brown);
   color: var(--color-ivory);
   border-color: var(--color-gold);

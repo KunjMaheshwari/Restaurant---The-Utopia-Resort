@@ -58,7 +58,7 @@ const Cart = ({ setShowLogin }) => {
       <div className="heritage-container">
         <div className="cart-page__header">
           <div>
-            <span className="cart-page__eyebrow">The Second Wife · Order Bag</span>
+            <span className="cart-page__eyebrow">Utopia Pure Vegetarian Restaurant · Order Bag</span>
             <h1>Your Dining Cart</h1>
           </div>
           {activeItems.length > 0 && (
@@ -89,7 +89,7 @@ const Cart = ({ setShowLogin }) => {
                     <HeritageCard key={item._id} className="cart-rec-card">
                       <img
                         src={
-                          item.image?.startsWith('http')
+                          item.image?.startsWith('http') || item.image?.startsWith('/')
                             ? item.image
                             : `${url}/images/${item.image}`
                         }
@@ -121,9 +121,10 @@ const Cart = ({ setShowLogin }) => {
             <HeritageCard className="cart-list">
               {activeItems.map((item) => {
                 const qty = cartItems[item._id];
-                const imgSrc = item.image?.startsWith('http')
-                  ? item.image
-                  : `${url}/images/${item.image}`;
+                const imgSrc =
+                  item.image?.startsWith('http') || item.image?.startsWith('/')
+                    ? item.image
+                    : `${url}/images/${item.image}`;
                 return (
                   <div key={item._id} className="cart-row">
                     <img src={imgSrc} alt={item.name} className="cart-row__img" loading="lazy" />
