@@ -341,13 +341,13 @@
   background: var(--color-charcoal);
   cursor: pointer;
   padding: 0;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 4 / 5;
   grid-column: span 4;
 }
 
-.heritage-gallery-item--featured {
-  grid-column: span 8;
-  aspect-ratio: 16 / 9;
+.heritage-gallery-item--landscape {
+  aspect-ratio: 3 / 2;
+  grid-column: span 6;
 }
 
 .heritage-gallery-item img {

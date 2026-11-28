@@ -98,7 +98,7 @@ const ImageGallery = ({ images = [] }) => {
             type="button"
             key={`${item.src}-${idx}`}
             className={`heritage-gallery-item ${
-              item.featured && selectedCategory === 'All' ? 'heritage-gallery-item--featured' : ''
+              item.orientation === 'landscape' ? 'heritage-gallery-item--landscape' : ''
             }`}
             onClick={() => setActiveIndex(idx)}
             aria-label={`View ${item.title}`}

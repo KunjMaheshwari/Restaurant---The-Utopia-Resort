@@ -7,12 +7,12 @@ import { gallery_images } from '../../assets/assets';
 const GalleryPage = () => (
   <div className="gallery-page">
     <PageHero
-      image="/assets/gallery/gallery-courtyard.webp"
-      imageAlt="Courtyard and heritage architecture at THE UTOPIA RESORT"
+      image="/assets/resort/resort-grounds-3.webp"
+      imageAlt="The Utopia Resort signage and carved sandstone chhatris in Sanchi"
       eyebrow="Official Photography"
       title="The Utopia Gallery"
       subtitle="Explore verified photographs of our resort architecture, five room categories, pure vegetarian restaurant, swimming pool, and royal wedding venues."
-      compact
+      orientation="portrait"
     />
     <section className="heritage-section">
       <div className="heritage-container">

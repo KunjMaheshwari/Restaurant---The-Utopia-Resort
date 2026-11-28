@@ -59,6 +59,7 @@ const StayPage = () => {
         eyebrow="Accommodations · Sanchi"
         title="Five Heritage Sanctuaries of Rest"
         subtitle="Spread over two buildings and three floors, our rooms offer bay windows or balconies, tasteful interiors, and modern comforts."
+        orientation="landscape"
       >
         <HeritageButton
           variant="gold"

@@ -96,8 +96,19 @@ describe('THE UTOPIA RESORT — Royal Heritage Modernism Frontend', () => {
     });
 
     await user.click(screen.getByRole('tab', { name: 'Pool' }));
-    await user.click(screen.getByRole('button', { name: /View Outdoor Swimming Pool/i }));
-    expect(screen.getByRole('dialog', { name: /Outdoor Swimming Pool/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /View Resort Building & Swimming Pool/i }));
+    expect(screen.getByRole('dialog', { name: /Resort Building & Swimming Pool/i })).toBeInTheDocument();
+  });
+
+  it('renders dedicated /contact page with structured info, action buttons, and accessible form', async () => {
+    renderApp('/contact');
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Visit or Reach Our Desk/i })).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText(/Full Name/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Email Address/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Phone Number/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Your Message/i)).toBeInTheDocument();
   });
 
   it('renders dedicated /stay page with ResAvenue booking bar and stay inquiry form', async () => {
