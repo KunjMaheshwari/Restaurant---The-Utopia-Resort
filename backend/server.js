@@ -1,9 +1,15 @@
 import 'dotenv/config';
+import dotenv from 'dotenv';
+import fs from 'fs';
 import mongoose from 'mongoose';
 import { createApp } from './app.js';
 import { connectDB } from './config/db.js';
 import { validateEnv } from './config/env.js';
 import { logger } from './utils/logger.js';
+
+if (fs.existsSync('.env.local')) {
+  dotenv.config({ path: '.env.local', override: true });
+}
 
 const port = Number(process.env.PORT) || 4000;
 

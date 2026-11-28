@@ -16,8 +16,10 @@ export const hashPassword = async (plainPassword) => {
   return bcrypt.hash(plainPassword, salt);
 };
 
-export const verifyPassword = async (plainPassword, hashedPassword) =>
-  bcrypt.compare(plainPassword, hashedPassword);
+export const verifyPassword = async (plainPassword, hashedPassword) => {
+  if (!plainPassword || !hashedPassword) return false;
+  return bcrypt.compare(plainPassword, hashedPassword);
+};
 
 export const validatePasswordStrength = (password) => {
   const value = String(password || '');
@@ -73,12 +75,15 @@ export const createEmailVerificationToken = (user) => {
 
 export const sanitizeUser = (user) => ({
   id: user._id,
+  customerId: user._id,
   name: user.name,
   email: user.email,
   phone: user.phone || '',
   address: user.address || {},
   role: user.role || 'customer',
   isActive: user.isActive !== false,
+  status: user.isActive !== false ? 'active' : 'suspended',
   emailVerified: Boolean(user.emailVerified),
   createdAt: user.createdAt,
+  lastLoginAt: user.lastLoginAt || null,
 });

@@ -1,5 +1,7 @@
+import mongoose from 'mongoose';
 import validator from 'validator';
 import userModel from '../models/userModel.js';
+import otpChallengeModel from '../models/otpChallengeModel.js';
 import revokedTokenModel from '../models/revokedTokenModel.js';
 import orderModel from '../models/orderModel.js';
 import reservationModel from '../models/reservationModel.js';
@@ -17,6 +19,17 @@ import {
   verifyPassword,
 } from '../services/authService.js';
 import { dispatchNotification } from '../services/notificationService.js';
+import { getLastMockOtpForDev, sendOtpEmail } from '../services/emailService.js';
+import {
+  deriveCustomerNameFromEmail,
+  generateSixDigitOtp,
+  getOtpConfig,
+  hashOtp,
+  normalizeEmail,
+  OTP_REGEX,
+  verifyOtpHash,
+} from '../services/otpService.js';
+import { isPrototypeMode } from '../config/prototypeConfig.js';
 import { PHONE_REGEX } from '../utils/validators.js';
 
 // Login user (customer or admin)
@@ -489,19 +502,21 @@ const changePassword = async (req, res, next) => {
   }
 };
 
-// Unified customer history (orders, table reservations, stay inquiries, event inquiries)
+// Unified customer history (strictly scoped to authenticated customer's MongoDB ID;
+// includes unclaimed guest inquiries with userId: null matching the customer's verified email)
 const getCustomerHistory = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const email = req.user.email;
-
-    const matchOwner = { $or: [{ userId }, ...(email ? [{ email }] : [])] };
+    const inquiryOwnerFilter = email
+      ? { $or: [{ userId }, { userId: null, email }] }
+      : { userId };
 
     const [orders, reservations, stayInquiries, eventInquiries] = await Promise.all([
       orderModel.find({ userId }).sort({ date: -1, createdAt: -1 }).limit(50),
-      reservationModel.find(matchOwner).sort({ createdAt: -1 }).limit(50),
-      stayInquiryModel.find(matchOwner).sort({ createdAt: -1 }).limit(50),
-      eventInquiryModel.find(matchOwner).sort({ createdAt: -1 }).limit(50),
+      reservationModel.find(inquiryOwnerFilter).sort({ createdAt: -1 }).limit(50),
+      stayInquiryModel.find(inquiryOwnerFilter).sort({ createdAt: -1 }).limit(50),
+      eventInquiryModel.find(inquiryOwnerFilter).sort({ createdAt: -1 }).limit(50),
     ]);
 
     return res.json({
@@ -513,6 +528,373 @@ const getCustomerHistory = async (req, res, next) => {
         eventInquiries,
       },
     });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// Request Email OTP (POST /api/user/request-otp)
+const requestEmailOtp = async (req, res, next) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    if (!validator.isEmail(email)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid email address.',
+      });
+    }
+
+    const { expiryMinutes, maxAttempts, resendCooldownSeconds } = getOtpConfig();
+    const now = new Date();
+
+    // Enforce resend cooldown per normalized email
+    if (resendCooldownSeconds > 0) {
+      const latestChallenge = await otpChallengeModel
+        .findOne({ email })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      if (latestChallenge?.createdAt) {
+        const elapsedMs = now.getTime() - new Date(latestChallenge.createdAt).getTime();
+        const cooldownMs = resendCooldownSeconds * 1000;
+        if (elapsedMs < cooldownMs) {
+          const retryAfterSeconds = Math.max(1, Math.ceil((cooldownMs - elapsedMs) / 1000));
+          return res.status(429).json({
+            success: false,
+            retryAfterSeconds,
+            message: `Please wait ${retryAfterSeconds} seconds before requesting another verification code.`,
+          });
+        }
+      }
+    }
+
+    const genericResponse = {
+      success: true,
+      prototypeMode: isPrototypeMode(),
+      expiresInMinutes: expiryMinutes,
+      cooldownSeconds: resendCooldownSeconds,
+      message:
+        'If this email is eligible, a 6-digit verification code has been sent. Please check your inbox.',
+    };
+
+    // Never allow OTP login for admin accounts or deactivated accounts,
+    // and never reveal account status in the response (anti-enumeration).
+    const existingUser = await userModel.findOne({ email }).select('role isActive').lean();
+    if (existingUser && (existingUser.role === 'admin' || existingUser.isActive === false)) {
+      return res.status(200).json(genericResponse);
+    }
+
+    // Invalidate any prior active challenge for this email so only one active challenge exists
+    await otpChallengeModel.updateMany(
+      { email, consumedAt: null, invalidatedAt: null },
+      { $set: { invalidatedAt: now } }
+    );
+
+    const otp = generateSixDigitOtp();
+    const otpHash = hashOtp(email, otp);
+    const expiresAt = new Date(now.getTime() + expiryMinutes * 60 * 1000);
+
+    const challenge = await otpChallengeModel.create({
+      email,
+      otpHash,
+      expiresAt,
+      attempts: 0,
+      maxAttempts,
+      consumedAt: null,
+      invalidatedAt: null,
+      requestIp: String(req.ip || '').slice(0, 100),
+      createdAt: now,
+    });
+
+    try {
+      await sendOtpEmail({ to: email, otp, expiryMinutes });
+    } catch {
+      // Remove failed challenge so the customer can retry once provider recovers
+      await otpChallengeModel.deleteOne({ _id: challenge._id }).catch(() => {});
+      return res.status(503).json({
+        success: false,
+        message: 'Unable to send verification email right now. Please try again shortly.',
+      });
+    }
+
+    return res.status(200).json(genericResponse);
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// Verify Email OTP and issue JWT session (POST /api/user/verify-otp)
+const verifyEmailOtp = async (req, res, next) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    const otp = String(req.body?.otp || '').trim();
+
+    if (!validator.isEmail(email) || !OTP_REGEX.test(otp)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid email address and 6-digit verification code are required.',
+      });
+    }
+
+    const now = new Date();
+    const challenge = await otpChallengeModel
+      .findOne({ email, consumedAt: null, invalidatedAt: null })
+      .sort({ createdAt: -1 });
+
+    if (!challenge) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid or expired verification code. Please request a new code.',
+      });
+    }
+
+    if (challenge.expiresAt <= now) {
+      await otpChallengeModel.updateOne(
+        { _id: challenge._id, consumedAt: null, invalidatedAt: null },
+        { $set: { invalidatedAt: now } }
+      );
+      return res.status(400).json({
+        success: false,
+        message: 'Verification code has expired. Please request a new code.',
+      });
+    }
+
+    const maxAttempts = challenge.maxAttempts || getOtpConfig().maxAttempts;
+    if (challenge.attempts >= maxAttempts) {
+      await otpChallengeModel.updateOne(
+        { _id: challenge._id, consumedAt: null, invalidatedAt: null },
+        { $set: { invalidatedAt: now } }
+      );
+      return res.status(429).json({
+        success: false,
+        message: 'Maximum verification attempts exceeded. Please request a new code.',
+      });
+    }
+
+    const isMatch = verifyOtpHash(email, otp, challenge.otpHash);
+    if (!isMatch) {
+      const updatedChallenge = await otpChallengeModel.findOneAndUpdate(
+        { _id: challenge._id, consumedAt: null, invalidatedAt: null },
+        { $inc: { attempts: 1 } },
+        { new: true }
+      );
+
+      if (updatedChallenge && updatedChallenge.attempts >= maxAttempts) {
+        await otpChallengeModel.updateOne(
+          { _id: challenge._id, consumedAt: null, invalidatedAt: null },
+          { $set: { invalidatedAt: now } }
+        );
+        return res.status(429).json({
+          success: false,
+          attemptsRemaining: 0,
+          message: 'Maximum verification attempts exceeded. Please request a new code.',
+        });
+      }
+
+      const remaining = updatedChallenge
+        ? Math.max(0, maxAttempts - updatedChallenge.attempts)
+        : 0;
+      return res.status(400).json({
+        success: false,
+        attemptsRemaining: remaining,
+        message: 'Invalid verification code. Please try again.',
+      });
+    }
+
+    // Atomically consume the OTP challenge so concurrent verification requests cannot reuse it
+    const consumed = await otpChallengeModel.findOneAndUpdate(
+      {
+        _id: challenge._id,
+        consumedAt: null,
+        invalidatedAt: null,
+        expiresAt: { $gt: now },
+        attempts: { $lt: maxAttempts },
+      },
+      { $set: { consumedAt: now } },
+      { new: true }
+    );
+
+    if (!consumed) {
+      return res.status(400).json({
+        success: false,
+        message: 'Verification code has already been used or expired.',
+      });
+    }
+
+    let isNewUser = false;
+    let user = await userModel.findOne({ email }).select('+refreshTokens');
+
+    if (user) {
+      // Never grant customer or admin sessions to admin accounts via Email OTP, and never downgrade role
+      if (user.role === 'admin') {
+        return res.status(403).json({
+          success: false,
+          message: 'Administrator accounts must sign in using the Admin Console.',
+        });
+      }
+      if (user.isActive === false) {
+        return res.status(403).json({
+          success: false,
+          message: 'This account has been deactivated. Please contact resort support.',
+        });
+      }
+
+      user.emailVerified = true;
+      user.lastLoginAt = now;
+      if (user.authProvider === 'password') {
+        user.authProvider = 'hybrid';
+      }
+    } else {
+      const requestedName = String(req.body?.name || '').trim();
+      const safeName =
+        requestedName.length >= 2 && requestedName.length <= 80
+          ? requestedName
+          : deriveCustomerNameFromEmail(email);
+
+      try {
+        user = new userModel({
+          name: safeName,
+          email,
+          password: null,
+          authProvider: 'email_otp',
+          role: 'customer',
+          isActive: true,
+          emailVerified: true,
+          lastLoginAt: now,
+        });
+        isNewUser = true;
+      } catch (createErr) {
+        return next(createErr);
+      }
+    }
+
+    const token = createAccessToken(user);
+    const refreshToken = issueRefreshToken(user);
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      isNewUser,
+      token,
+      refreshToken,
+      user: sanitizeUser(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// Local development / prototype test helper ONLY (strictly disabled in production)
+const getDevLastOtp = async (req, res) => {
+  if (
+    process.env.NODE_ENV === 'production' ||
+    !isPrototypeMode() ||
+    process.env.ENABLE_LOCAL_DEV_OTP_RETRIEVAL !== 'true'
+  ) {
+    return res.status(404).json({ success: false, message: 'Not found.' });
+  }
+
+  const email = normalizeEmail(req.query?.email);
+  if (!validator.isEmail(email)) {
+    return res.status(400).json({ success: false, message: 'Valid email query parameter required.' });
+  }
+
+  const record = getLastMockOtpForDev(email);
+  if (!record) {
+    return res.status(404).json({ success: false, message: 'No mock OTP found for this email.' });
+  }
+
+  return res.json({
+    success: true,
+    mode: record.mode,
+    email: record.email,
+    otp: record.otp,
+    deliveredAt: record.deliveredAt,
+  });
+};
+
+// GET /api/user/profile — Logged-in customer profile
+const getCustomerProfile = async (req, res, next) => {
+  try {
+    const user = await userModel.findById(req.user.id).select('-password');
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+    const sanitized = sanitizeUser(user);
+    return res.json({
+      success: true,
+      profile: sanitized,
+      user: sanitized,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// GET /api/user/orders — Logged-in customer's own orders
+const getCustomerOrders = async (req, res, next) => {
+  try {
+    const orders = await orderModel
+      .find({ userId: req.user.id })
+      .sort({ date: -1, createdAt: -1 })
+      .limit(50);
+    return res.json({ success: true, data: orders });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// GET /api/user/orders/:id — Logged-in customer's own single order (strict ownership)
+const getCustomerOrderById = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid order ID.' });
+    }
+    const order = await orderModel.findOne({ _id: id, userId: req.user.id });
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+    return res.json({ success: true, data: order });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// GET /api/user/reservations — Logged-in customer's own table reservations
+const getCustomerReservations = async (req, res, next) => {
+  try {
+    const reservations = await reservationModel
+      .find({ userId: req.user.id })
+      .sort({ createdAt: -1 })
+      .limit(50);
+    return res.json({ success: true, data: reservations });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// GET /api/user/stay-inquiries — Logged-in customer's own stay inquiries
+const getCustomerStayInquiries = async (req, res, next) => {
+  try {
+    const stayInquiries = await stayInquiryModel
+      .find({ userId: req.user.id })
+      .sort({ createdAt: -1 })
+      .limit(50);
+    return res.json({ success: true, data: stayInquiries });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// GET /api/user/event-inquiries — Logged-in customer's own wedding/event inquiries
+const getCustomerEventInquiries = async (req, res, next) => {
+  try {
+    const eventInquiries = await eventInquiryModel
+      .find({ userId: req.user.id })
+      .sort({ createdAt: -1 })
+      .limit(50);
+    return res.json({ success: true, data: eventInquiries });
   } catch (error) {
     return next(error);
   }
@@ -530,7 +912,16 @@ export {
   verifyEmail,
   resendVerification,
   getCurrentUser,
+  getCustomerProfile,
   updateCurrentUser,
   changePassword,
   getCustomerHistory,
+  getCustomerOrders,
+  getCustomerOrderById,
+  getCustomerReservations,
+  getCustomerStayInquiries,
+  getCustomerEventInquiries,
+  requestEmailOtp,
+  verifyEmailOtp,
+  getDevLastOtp,
 };

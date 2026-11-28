@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../app.js';
 import userModel from '../models/userModel.js';
+import otpChallengeModel from '../models/otpChallengeModel.js';
 import foodModel from '../models/foodModel.js';
 import orderModel from '../models/orderModel.js';
 import reservationModel from '../models/reservationModel.js';
@@ -12,6 +13,8 @@ const PORT = Number(process.env.TEST_BACKEND_PORT || 4001);
 
 const run = async () => {
   process.env.NODE_ENV = 'test';
+  process.env.PROTOTYPE_MODE = 'true';
+  process.env.ENABLE_LOCAL_DEV_OTP_RETRIEVAL = 'true';
   process.env.JWT_SECRET = 'utopia-e2e-isolated-secret-key-2026';
   process.env.DELIVERY_CHARGE_INR = '50';
   process.env.ALLOWED_ORIGINS =
@@ -21,6 +24,7 @@ const run = async () => {
   await mongoose.connect(mongoServer.getUri());
   await Promise.all([
     userModel.syncIndexes(),
+    otpChallengeModel.syncIndexes(),
     orderModel.syncIndexes(),
     reservationModel.syncIndexes(),
     stayInquiryModel.syncIndexes(),

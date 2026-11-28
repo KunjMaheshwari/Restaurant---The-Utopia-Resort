@@ -47,5 +47,10 @@ export const getPrototypeConfig = () => {
       mode: prototypeMode ? 'prototype-preview' : 'smtp',
       allowLiveSmtp: !prototypeMode,
     },
+    emailOtp: {
+      enabled: true,
+      deliveryMode: prototypeMode ? 'prototype-mock' : 'resend',
+      allowLiveResend: !prototypeMode,
+    },
   };
 };

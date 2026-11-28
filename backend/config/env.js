@@ -48,3 +48,18 @@ export const DELIVERY_CHARGE_INR = getDeliveryChargeInr();
 export const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 export const JWT_REFRESH_DAYS = Math.max(1, Number(process.env.JWT_REFRESH_DAYS || 30));
 export const PASSWORD_RESET_MINUTES = Math.max(5, Number(process.env.PASSWORD_RESET_MINUTES || 15));
+
+export const getOtpExpiryMinutes = () => {
+  const val = Number(process.env.OTP_EXPIRY_MINUTES ?? 5);
+  return Number.isFinite(val) && val >= 1 && val <= 30 ? val : 5;
+};
+
+export const getOtpMaxAttempts = () => {
+  const val = Number(process.env.OTP_MAX_ATTEMPTS ?? 5);
+  return Number.isFinite(val) && val >= 1 && val <= 10 ? Math.floor(val) : 5;
+};
+
+export const getOtpResendCooldownSeconds = () => {
+  const val = Number(process.env.OTP_RESEND_COOLDOWN_SECONDS ?? 60);
+  return Number.isFinite(val) && val >= 0 && val <= 600 ? Math.floor(val) : 60;
+};
