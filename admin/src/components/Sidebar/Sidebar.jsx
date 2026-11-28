@@ -1,27 +1,36 @@
-import React from 'react'
-import  './Sidebar.css'
-import { assets } from '../../assets/assets'
-import { NavLink } from 'react-router-dom'
+import React from 'react';
+import { NavLink } from 'react-router-dom';
+import { CalendarDays, LayoutDashboard, PlusCircle, ShoppingBag, UtensilsCrossed } from 'lucide-react';
+import './Sidebar.css';
+
+const LINKS = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/orders', label: 'Orders', icon: ShoppingBag },
+  { to: '/list', label: 'Menu Items', icon: UtensilsCrossed },
+  { to: '/add', label: 'Add Dish', icon: PlusCircle },
+  { to: '/reservations', label: 'Reservations', icon: CalendarDays },
+];
 
 const Sidebar = () => {
   return (
-    <div className='sidebar'>
-      <div className="sidebar-options">
-        <NavLink to='/add' className="sidebar-option">
-            <img src={assets.add_icon} alt="" />
-            <p>Add Items</p>
-        </NavLink>
-        <NavLink to='/list' className="sidebar-option">
-            <img src={assets.order_icon} alt="" />
-            <p>List Items</p>
-        </NavLink>
-        <NavLink to='/orders' className="sidebar-option">
-            <img src={assets.order_icon} alt="" />
-            <p>Orders</p>
-        </NavLink>
-      </div>
-    </div>
-  )
-}
+    <aside className="admin-sidebar" aria-label="Admin navigation">
+      <nav className="admin-sidebar__nav">
+        {LINKS.map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              `admin-sidebar__link ${isActive ? 'is-active' : ''}`
+            }
+          >
+            <Icon size={18} />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </nav>
+    </aside>
+  );
+};
 
-export default Sidebar
+export default Sidebar;

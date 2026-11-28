@@ -1,94 +1,258 @@
-import React, { useEffect, useState } from 'react'
-import './Orders.css'
-import { toast } from 'react-toastify';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { assets, url, currency } from '../../assets/assets';
+import { ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react';
+import { toast } from 'react-toastify';
+import { currency, url } from '../../assets/assets';
+import { useAdminAuth } from '../../context/AdminAuthContext';
+import './Orders.css';
 
-const Order = () => {
+const STATUS_OPTIONS = ['Food Processing', 'Out for delivery', 'Delivered', 'Cancelled'];
 
+const Orders = () => {
+  const { authHeaders } = useAdminAuth();
   const [orders, setOrders] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
+  const [isLoading, setIsLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [startDate, setStartDate] = useState('');
+  const [page, setPage] = useState(1);
+  const [pendingChange, setPendingChange] = useState(null);
 
-  const fetchAllOrders = async () => {
+  const fetchAllOrders = useCallback(async () => {
     try {
       setIsLoading(true);
-      const response = await axios.get(`${url}/api/order/list`)
-      if (response.data.success && Array.isArray(response.data.data)) {
-        setOrders([...response.data.data].reverse());
-      }
-      else {
-        toast.error(response.data.message || "Error")
+      const params = { page, limit: 15 };
+      if (statusFilter !== 'All') params.status = statusFilter;
+      if (search.trim()) params.search = search.trim();
+      if (startDate) params.startDate = startDate;
+
+      const response = await axios.get(`${url}/api/order/list`, {
+        headers: authHeaders,
+        params,
+      });
+      if (response.data?.success && Array.isArray(response.data.data)) {
+        setOrders(response.data.data);
+        if (response.data.pagination) setPagination(response.data.pagination);
+      } else {
         setOrders([]);
       }
     } catch (error) {
-      console.error("Failed to fetch orders", error);
-      toast.error(error.response?.data?.message || "Error")
+      toast.error(error.response?.data?.message || 'Failed to load orders.');
       setOrders([]);
     } finally {
       setIsLoading(false);
     }
-  }
-
-  const statusHandler = async (event, orderId) => {
-    try {
-      const response = await axios.post(`${url}/api/order/status`, {
-        orderId,
-        status: event.target.value
-      })
-      if (response.data.success) {
-        await fetchAllOrders();
-      } else {
-        toast.error(response.data.message || "Error")
-      }
-    } catch (error) {
-      console.error("Failed to update order status", error);
-      toast.error(error.response?.data?.message || "Error")
-    }
-  }
-
+  }, [authHeaders, page, statusFilter, search, startDate]);
 
   useEffect(() => {
     fetchAllOrders();
-  }, [])
+  }, [fetchAllOrders]);
+
+  const confirmStatusUpdate = async () => {
+    if (!pendingChange) return;
+    try {
+      const response = await axios.post(
+        `${url}/api/order/status`,
+        { orderId: pendingChange.orderId, status: pendingChange.status },
+        { headers: authHeaders }
+      );
+      if (response.data?.success) {
+        toast.success(`Order updated to "${pendingChange.status}".`);
+        setPendingChange(null);
+        await fetchAllOrders();
+      } else {
+        toast.error(response.data?.message || 'Status update failed.');
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Status update failed.');
+    }
+  };
 
   return (
-    <div className='order add'>
-      <h3>Order Page</h3>
-      <div className="order-list">
-        {isLoading && <p>Loading orders...</p>}
-        {orders.map((order, index) => (
-          <div key={order._id || index} className='order-item'>
-            <img src={assets.parcel_icon} alt="" />
-            <div>
-              <p className='order-item-food'>
-                {(order.items || []).map((item, index) => {
-                  if (index === (order.items || []).length - 1) {
-                    return item.name + " x " + item.quantity
-                  }
-                  else {
-                    return item.name + " x " + item.quantity + ", "
-                  }
-                })}
-              </p>
-              <p className='order-item-name'>{(order.address?.firstName || "") + " " + (order.address?.lastName || "")}</p>
-              <div className='order-item-address'>
-                <p>{order.address?.street ? order.address.street + "," : ""}</p>
-                <p>{[order.address?.city, order.address?.state, order.address?.country, order.address?.zipcode].filter(Boolean).join(", ")}</p>
-              </div>
-              <p className='order-item-phone'>{order.address?.phone || ""}</p>
-            </div>
-            <p>Items : {(order.items || []).length}</p>
-            <p>{currency}{order.amount}</p>
-            <select onChange={(e) => statusHandler(e, order._id)} value={order.status} name="" id="">
-              <option value="Food Processing">Food Processing</option>
-              <option value="Out for delivery">Out for delivery</option>
-              <option value="Delivered">Delivered</option>
-            </select>
-          </div>
-        ))}
+    <div className="admin-orders-page">
+      <div className="admin-page-header">
+        <div>
+          <span className="admin-page-eyebrow">Fulfillment</span>
+          <h1>Order Management ({pagination.total})</h1>
+        </div>
+        <button type="button" className="admin-btn admin-btn--secondary" onClick={fetchAllOrders}>
+          <RefreshCw size={15} /> Refresh
+        </button>
       </div>
-    </div>
-  )
-}
 
-export default Order
+      <div className="admin-toolbar">
+        <div className="admin-search">
+          <Search size={16} />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setPage(1);
+              setSearch(e.target.value);
+            }}
+            placeholder="Search customer, phone, or dish..."
+          />
+        </div>
+
+        <select
+          className="admin-select"
+          value={statusFilter}
+          onChange={(e) => {
+            setPage(1);
+            setStatusFilter(e.target.value);
+          }}
+          aria-label="Filter orders by status"
+        >
+          <option value="All">All Statuses</option>
+          {STATUS_OPTIONS.map((st) => (
+            <option key={st} value={st}>
+              {st}
+            </option>
+          ))}
+        </select>
+
+        <input
+          type="date"
+          className="admin-select"
+          value={startDate}
+          onChange={(e) => {
+            setPage(1);
+            setStartDate(e.target.value);
+          }}
+          aria-label="Filter from date"
+        />
+      </div>
+
+      {isLoading ? (
+        <div className="admin-card admin-empty">Loading orders...</div>
+      ) : orders.length === 0 ? (
+        <div className="admin-card admin-empty">No matching orders found.</div>
+      ) : (
+        <div className="orders-cards">
+          {orders.map((order) => (
+            <div key={order._id} className="admin-card order-admin-card">
+              <div className="order-admin-card__head">
+                <div>
+                  <strong>Order #{String(order._id).slice(-8).toUpperCase()}</strong>
+                  <span className="order-admin-date">
+                    {order.date ? new Date(order.date).toLocaleString('en-IN') : '—'}
+                  </span>
+                </div>
+                <div className="order-admin-badges">
+                  <span
+                    className={`admin-badge ${
+                      order.payment ? 'admin-badge--success' : 'admin-badge--warning'
+                    }`}
+                  >
+                    {order.payment ? 'Paid' : order.paymentMethod || 'COD Pending'}
+                  </span>
+                  <strong className="order-admin-amount">
+                    {currency}
+                    {order.amount}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="order-admin-card__body">
+                <div>
+                  <p className="order-admin-items">
+                    {(order.items || [])
+                      .map((item) => `${item.name} × ${item.quantity}`)
+                      .join(', ')}
+                  </p>
+                  <p className="order-admin-customer">
+                    {`${order.address?.firstName || ''} ${order.address?.lastName || ''}`.trim()} ·{' '}
+                    {order.address?.phone || 'No phone'}
+                  </p>
+                  <p className="order-admin-address">
+                    {[
+                      order.address?.street,
+                      order.address?.city,
+                      order.address?.state,
+                      order.address?.zipcode,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </p>
+                </div>
+
+                <div className="order-admin-status-wrap">
+                  <label htmlFor={`status-${order._id}`}>Status</label>
+                  <select
+                    id={`status-${order._id}`}
+                    className="admin-select"
+                    value={order.status}
+                    onChange={(e) =>
+                      setPendingChange({ orderId: order._id, status: e.target.value })
+                    }
+                  >
+                    {STATUS_OPTIONS.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {pagination.totalPages > 1 && (
+        <div className="admin-pagination">
+          <button
+            type="button"
+            className="admin-btn admin-btn--secondary"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            <ChevronLeft size={16} /> Previous
+          </button>
+          <span>
+            Page {pagination.page} of {pagination.totalPages}
+          </span>
+          <button
+            type="button"
+            className="admin-btn admin-btn--secondary"
+            disabled={page >= pagination.totalPages}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            Next <ChevronRight size={16} />
+          </button>
+        </div>
+      )}
+
+      {pendingChange && (
+        <div className="admin-modal-backdrop" role="dialog" aria-modal="true">
+          <div className="admin-modal">
+            <h2>Confirm Status Update</h2>
+            <p style={{ margin: '0.75rem 0 1.5rem', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+              Change order #{String(pendingChange.orderId).slice(-8).toUpperCase()} status to{' '}
+              <strong>{pendingChange.status}</strong>?
+            </p>
+            <div className="edit-modal__actions">
+              <button
+                type="button"
+                className="admin-btn admin-btn--secondary"
+                onClick={() => setPendingChange(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="admin-btn admin-btn--primary"
+                onClick={confirmStatusUpdate}
+              >
+                Confirm Update
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default Orders;

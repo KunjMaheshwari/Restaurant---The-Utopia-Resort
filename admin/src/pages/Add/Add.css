@@ -1,35 +1,86 @@
-.add{
-    width: 70%;
-    margin-left: max(5vw,25px);
-    margin-top: 50px;
-    color: #6D6D6D;
-    font-size: 16px;
+.add-form {
+  max-width: 760px;
+  padding: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
 }
-.add form{
-   gap: 20px;
+
+.add-upload__box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  border: 2px dashed var(--border-sandstone);
+  border-radius: var(--radius-md);
+  background: var(--color-ivory);
+  cursor: pointer;
+  overflow: hidden;
 }
-.add-img-upload img{
-    width: 120px;
+
+.add-upload__placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  padding: 1.5rem;
+  text-align: center;
 }
-.add-product-name, .add-product-description{
-    width: max(40%,280px);
+
+.add-upload__preview {
+  max-height: 240px;
+  width: 100%;
+  object-fit: cover;
 }
-.add-product-name input ,.add-product-description textarea{
-    padding: 10px 10px;
+
+.add-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 0.8fr;
+  gap: 1rem;
 }
-.add-category-price{
-    display: flex;
-    gap: 30px;
+
+.add-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
 }
-.add-category-price select,.add-category-price input{
-    max-width: 120px;
-    padding: 10px;
+
+.add-field label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-royal-brown);
 }
-.add-btn{
-    max-width: 120px;
-    border: none;
-    padding: 10px;
-    background-color: black;
-    color: white;
-    cursor: pointer;
+
+.add-field input,
+.add-field select,
+.add-field textarea {
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border-sandstone);
+  border-radius: var(--radius-sm);
+  background: var(--color-ivory);
+  font-size: 0.9rem;
+}
+
+.add-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+.add-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+@media (max-width: 700px) {
+  .add-grid {
+    grid-template-columns: 1fr;
+  }
 }

@@ -1,0 +1,94 @@
+.admin-login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: linear-gradient(155deg, var(--color-charcoal) 0%, var(--color-royal-brown) 100%);
+}
+
+.admin-login-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--color-ivory-elevated);
+  border: 1px solid var(--color-gold);
+  border-radius: var(--radius-lg);
+  padding: 2.25rem 2rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.admin-login-header {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.admin-login-logo {
+  height: 54px;
+  width: auto;
+  border-radius: 6px;
+  background: var(--color-charcoal);
+  padding: 4px 10px;
+  margin-bottom: 0.25rem;
+}
+
+.admin-login-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--color-terracotta);
+}
+
+.admin-login-header h1 {
+  font-size: 2rem;
+  color: var(--color-charcoal);
+}
+
+.admin-login-header p {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.admin-login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.admin-login-field label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-royal-brown);
+}
+
+.admin-login-field input {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border-sandstone);
+  border-radius: var(--radius-sm);
+  background: var(--color-ivory);
+  font-size: 0.9rem;
+}
+
+.admin-login-field input:focus {
+  outline: none;
+  border-color: var(--color-royal-brown);
+  box-shadow: 0 0 0 3px rgba(198, 167, 123, 0.25);
+}
+
+.admin-login-submit {
+  width: 100%;
+  padding: 0.85rem;
+  margin-top: 0.25rem;
+}
