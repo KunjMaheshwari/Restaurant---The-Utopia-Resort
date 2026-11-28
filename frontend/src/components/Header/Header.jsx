@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, ChevronDown } from 'lucide-react';
+import { ArrowRight, ExternalLink, MapPin } from 'lucide-react';
 import { resortMedia } from '../../assets/assets';
 import { RESORT_INFO } from '../../config/resortInfo';
 import HeritageButton from '../ui/HeritageButton';
@@ -12,49 +12,68 @@ const Header = () => {
   };
 
   return (
-    <section id="top" className="cinematic-hero" aria-label="THE UTOPIA RESORT Hero">
-      <div className="cinematic-hero__media" aria-hidden="true">
-        <img
-          src={resortMedia.heroResort}
-          alt="THE UTOPIA RESORT sandstone heritage exterior on Bhopal Vidisha Highway, Sanchi"
-          className="cinematic-hero__img"
-        />
-        <div className="cinematic-hero__scrim" />
-      </div>
+    <section id="top" className="royal-hero" aria-label="THE UTOPIA RESORT Hero">
+      <div className="royal-hero__backdrop" aria-hidden="true" />
 
-      <div className="cinematic-hero__frame" aria-hidden="true" />
+      <div className="heritage-container royal-hero__grid">
+        <div className="royal-hero__copy fade-in">
+          <span className="royal-hero__eyebrow">
+            <MapPin size={13} />
+            <span>BHOPAL VIDISHA HIGHWAY · SANCHI · MADHYA PRADESH</span>
+          </span>
 
-      <div className="heritage-container cinematic-hero__content fade-in">
-        <span className="cinematic-hero__eyebrow">
-          {RESORT_INFO.address.line1} · Sanchi · Madhya Pradesh
-        </span>
+          <h1 className="royal-hero__title">Where Heritage Meets Hospitality</h1>
 
-        <h1 className="cinematic-hero__title">Where Heritage Meets Hospitality</h1>
+          <p className="royal-hero__subtitle">
+            Discover a timeless escape at Utopia Resort, Sanchi — an experience shaped by warm
+            hospitality, elegant surroundings and memorable moments.
+          </p>
 
-        <p className="cinematic-hero__subtitle">
-          Discover a timeless escape at Utopia Resort, Sanchi — an experience shaped by warm
-          hospitality, elegant surroundings and memorable moments.
-        </p>
+          <div className="royal-hero__actions">
+            <HeritageButton variant="gold" size="lg" onClick={scrollToStory}>
+              Discover Utopia
+            </HeritageButton>
+            <HeritageButton variant="outline-light" size="lg" to="/stay">
+              Explore Your Stay <ArrowRight size={17} />
+            </HeritageButton>
+          </div>
 
-        <div className="cinematic-hero__actions">
-          <HeritageButton variant="gold" size="lg" onClick={scrollToStory}>
-            Discover Utopia
-          </HeritageButton>
-          <HeritageButton variant="outline-light" size="lg" to="/stay">
-            Explore Your Stay <ArrowRight size={17} />
-          </HeritageButton>
+          <div className="royal-hero__pillars">
+            <div>
+              <span>Architecture</span>
+              <strong>Mahal-Style Heritage</strong>
+            </div>
+            <div>
+              <span>Dining</span>
+              <strong>Pure Vegetarian Kitchen</strong>
+            </div>
+            <div>
+              <span>Reservations</span>
+              <a
+                href={RESORT_INFO.booking.resAvenueSearchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Book via ResAvenue <ExternalLink size={12} />
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div className="royal-hero__showcase fade-in">
+          <figure className="royal-hero__building-frame">
+            <img
+              src={resortMedia.heroResort}
+              alt="Complete exterior view of The Utopia Resort sandstone heritage palace building in Sanchi"
+              className="royal-hero__building-img"
+            />
+            <figcaption className="royal-hero__caption">
+              <span>THE UTOPIA RESORT</span>
+              <span>Sanchi · Madhya Pradesh</span>
+            </figcaption>
+          </figure>
         </div>
       </div>
-
-      <button
-        type="button"
-        className="cinematic-hero__scroll"
-        onClick={scrollToStory}
-        aria-label="Scroll to discover Utopia Resort"
-      >
-        <span>Scroll</span>
-        <ChevronDown size={16} />
-      </button>
     </section>
   );
 };
