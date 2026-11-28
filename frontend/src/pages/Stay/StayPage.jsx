@@ -8,6 +8,7 @@ import HeritageButton from '../../components/ui/HeritageButton';
 import OrnamentalDivider from '../../components/ui/OrnamentalDivider';
 import Reveal from '../../components/ui/Reveal';
 import SectionHeading from '../../components/ui/SectionHeading';
+import Tilt3D from '../../components/ui/Tilt3D';
 import { RESORT_INFO } from '../../config/resortInfo';
 import { StoreContext } from '../../Context/StoreContext';
 import './StayPage.css';
@@ -80,10 +81,12 @@ const StayPage = () => {
               key={room.id}
               className={`stay-room-spread ${idx % 2 === 1 ? 'stay-room-spread--reverse' : ''}`}
             >
-              <figure className="stay-room-spread__media">
-                <img src={room.image} alt={room.alt} loading="lazy" />
-                <span className="stay-room-spread__badge">{room.badge}</span>
-              </figure>
+              <Tilt3D maxTilt={4} glare>
+                <figure className="stay-room-spread__media">
+                  <img src={room.image} alt={room.alt} loading="lazy" />
+                  <span className="stay-room-spread__badge">{room.badge}</span>
+                </figure>
+              </Tilt3D>
               <div className="stay-room-spread__copy">
                 <span className="editorial-kicker">0{idx + 1} · Room Category</span>
                 <h2>{room.name}</h2>

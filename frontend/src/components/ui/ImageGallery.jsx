@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import './ui.css';
 
@@ -112,65 +113,79 @@ const ImageGallery = ({ images = [] }) => {
         ))}
       </div>
 
-      {activeImage && (
-        <div
-          className="lightbox-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label={activeImage.title}
-          onClick={close}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-        >
-          <button
-            type="button"
-            className="lightbox-close"
+      <AnimatePresence>
+        {activeImage && (
+          <motion.div
+            className="lightbox-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={activeImage.title}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
             onClick={close}
-            aria-label="Close gallery"
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
           >
-            <X size={20} />
-          </button>
+            <button
+              type="button"
+              className="lightbox-close"
+              onClick={close}
+              aria-label="Close gallery"
+            >
+              <X size={20} />
+            </button>
 
-          {visibleImages.length > 1 && (
-            <>
-              <button
-                type="button"
-                className="lightbox-nav lightbox-nav--prev"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  showPrev();
-                }}
-                aria-label="Previous image"
-              >
-                <ChevronLeft size={22} />
-              </button>
-              <button
-                type="button"
-                className="lightbox-nav lightbox-nav--next"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  showNext();
-                }}
-                aria-label="Next image"
-              >
-                <ChevronRight size={22} />
-              </button>
-            </>
-          )}
+            {visibleImages.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="lightbox-nav lightbox-nav--prev"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    showPrev();
+                  }}
+                  aria-label="Previous image"
+                >
+                  <ChevronLeft size={22} />
+                </button>
+                <button
+                  type="button"
+                  className="lightbox-nav lightbox-nav--next"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    showNext();
+                  }}
+                  aria-label="Next image"
+                >
+                  <ChevronRight size={22} />
+                </button>
+              </>
+            )}
 
-          <div className="lightbox-content" onClick={(e) => e.stopPropagation()}>
-            <img
-              src={activeImage.src}
-              alt={activeImage.alt || activeImage.title}
-              className="lightbox-img"
-            />
-            <div className="lightbox-caption">
-              <h3>{activeImage.title}</h3>
-              {activeImage.description && <p>{activeImage.description}</p>}
-            </div>
-          </div>
-        </div>
-      )}
+            <motion.div
+              key={activeImage.src}
+              className="lightbox-content"
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <img
+                src={activeImage.src}
+                alt={activeImage.alt || activeImage.title}
+                className="lightbox-img"
+              />
+              <div className="lightbox-caption">
+                <h3>{activeImage.title}</h3>
+                {activeImage.description && <p>{activeImage.description}</p>}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 };

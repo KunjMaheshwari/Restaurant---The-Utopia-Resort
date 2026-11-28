@@ -50,7 +50,9 @@ const renderApp = (route = '/') =>
 describe('THE UTOPIA RESORT — Royal Heritage Modernism Frontend', () => {
   it('renders editorial homepage with hero, all 5 room categories, and verified contact details', async () => {
     renderApp('/');
-    expect(screen.getByText(/Where Heritage Meets Hospitality/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: /Where Heritage Meets Hospitality/i })
+    ).toBeInTheDocument();
     expect(screen.getAllByText(/THE UTOPIA RESORT/i).length).toBeGreaterThan(0);
 
     // All 5 verified room categories on homepage showcase

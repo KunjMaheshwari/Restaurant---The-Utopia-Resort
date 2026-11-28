@@ -37,6 +37,18 @@
   white-space: nowrap;
 }
 
+.h-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.h-btn svg {
+  transition: transform 200ms var(--ease-heritage);
+}
+
+.h-btn:hover:not(:disabled) svg {
+  transform: translateX(2px);
+}
+
 .h-btn:focus-visible {
   outline: 2px solid var(--color-gold);
   outline-offset: 3px;

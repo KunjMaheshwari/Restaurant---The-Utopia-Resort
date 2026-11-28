@@ -1,5 +1,6 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ExternalLink,
   LogOut,
@@ -107,7 +108,17 @@ const Navbar = ({ setShowLogin }) => {
             aria-label={`View cart, ${cartCount} items`}
           >
             <ShoppingBag size={17} />
-            {cartCount > 0 && <span className="royal-nav__badge">{cartCount}</span>}
+            {cartCount > 0 && (
+              <motion.span
+                key={cartCount}
+                className="royal-nav__badge"
+                initial={{ scale: 0.65 }}
+                animate={{ scale: 1 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+              >
+                {cartCount}
+              </motion.span>
+            )}
           </Link>
 
           {!token ? (
@@ -171,61 +182,71 @@ const Navbar = ({ setShowLogin }) => {
         </div>
       </div>
 
-      {mobileOpen && (
-        <div className="royal-nav__drawer" role="dialog" aria-label="Mobile navigation">
-          <nav className="royal-nav__drawer-links">
-            {NAV_LINKS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) => (isActive ? 'is-active' : '')}
-              >
-                {item.label}
-              </NavLink>
-            ))}
-            <Link to="/cart">Order Cart ({cartCount})</Link>
-            {token && (
-              <>
-                <Link to="/myorders">My Orders</Link>
-                <Link to="/profile">My Profile</Link>
-              </>
-            )}
-          </nav>
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            className="royal-nav__drawer"
+            role="dialog"
+            aria-label="Mobile navigation"
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <nav className="royal-nav__drawer-links">
+              {NAV_LINKS.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) => (isActive ? 'is-active' : '')}
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+              <Link to="/cart">Order Cart ({cartCount})</Link>
+              {token && (
+                <>
+                  <Link to="/myorders">My Orders</Link>
+                  <Link to="/profile">My Profile</Link>
+                </>
+              )}
+            </nav>
 
-          <div className="royal-nav__drawer-ctas">
-            <HeritageButton
-              variant="gold"
-              size="md"
-              fullWidth
-              href={RESORT_INFO.booking.resAvenueSearchUrl}
-              target="_blank"
-            >
-              Book Your Stay <ExternalLink size={14} />
-            </HeritageButton>
-            <HeritageButton variant="outline-light" size="md" fullWidth to="/dining">
-              Order Food Online
-            </HeritageButton>
-            {!token ? (
+            <div className="royal-nav__drawer-ctas">
               <HeritageButton
-                variant="outline-light"
-                size="sm"
+                variant="gold"
+                size="md"
                 fullWidth
-                onClick={() => {
-                  setMobileOpen(false);
-                  setShowLogin(true);
-                }}
+                href={RESORT_INFO.booking.resAvenueSearchUrl}
+                target="_blank"
               >
-                Sign In / Register
+                Book Your Stay <ExternalLink size={14} />
               </HeritageButton>
-            ) : (
-              <HeritageButton variant="outline-light" size="sm" fullWidth onClick={handleLogout}>
-                Sign Out
+              <HeritageButton variant="outline-light" size="md" fullWidth to="/dining">
+                Order Food Online
               </HeritageButton>
-            )}
-          </div>
-        </div>
-      )}
+              {!token ? (
+                <HeritageButton
+                  variant="outline-light"
+                  size="sm"
+                  fullWidth
+                  onClick={() => {
+                    setMobileOpen(false);
+                    setShowLogin(true);
+                  }}
+                >
+                  Sign In / Register
+                </HeritageButton>
+              ) : (
+                <HeritageButton variant="outline-light" size="sm" fullWidth onClick={handleLogout}>
+                  Sign Out
+                </HeritageButton>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 };

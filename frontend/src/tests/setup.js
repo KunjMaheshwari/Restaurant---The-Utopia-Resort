@@ -18,3 +18,11 @@ Object.defineProperty(globalThis, 'localStorage', {
   value: createMemoryStorage(),
   writable: true,
 });
+
+if (typeof globalThis.IntersectionObserver === 'undefined') {
+  globalThis.IntersectionObserver = class IntersectionObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}

@@ -1,10 +1,12 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Navbar from './components/Navbar/Navbar';
 import Footer from './components/Footer/Footer';
 import LoginPopup from './components/LoginPopup/LoginPopup';
+import ScrollProgress from './components/ui/ScrollProgress';
 import Home from './pages/Home/Home';
 import { LoadingState } from './components/ui/StateViews';
 
@@ -36,38 +38,55 @@ const RouteFallback = () => (
   </div>
 );
 
+const PageTransition = ({ children }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 8 }}
+    animate={{ opacity: 1, y: 0 }}
+    exit={{ opacity: 0, y: -6 }}
+    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+  >
+    {children}
+  </motion.div>
+);
+
 const App = () => {
   const [showLogin, setShowLogin] = useState(false);
+  const location = useLocation();
 
   return (
-    <div className="app-shell">
-      <ScrollToTop />
-      <a href="#main-content" className="skip-link">
-        Skip to content
-      </a>
-      <ToastContainer position="bottom-right" autoClose={3200} theme="colored" />
-      {showLogin && <LoginPopup setShowLogin={setShowLogin} />}
-      <Navbar setShowLogin={setShowLogin} />
-      <main id="main-content" className="app-main">
-        <Suspense fallback={<RouteFallback />}>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/stay" element={<StayPage />} />
-            <Route path="/dining" element={<DiningPage />} />
-            <Route path="/experiences" element={<ExperiencesPage />} />
-            <Route path="/weddings" element={<WeddingsPage />} />
-            <Route path="/gallery" element={<GalleryPage />} />
-            <Route path="/contact" element={<ContactPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/cart" element={<Cart setShowLogin={setShowLogin} />} />
-            <Route path="/order" element={<PlaceOrder />} />
-            <Route path="/myorders" element={<MyOrders />} />
-            <Route path="/verify" element={<Verify />} />
-          </Routes>
-        </Suspense>
-      </main>
-      <Footer />
-    </div>
+    <MotionConfig reducedMotion="user">
+      <div className="app-shell">
+        <ScrollProgress />
+        <ScrollToTop />
+        <a href="#main-content" className="skip-link">
+          Skip to content
+        </a>
+        <ToastContainer position="bottom-right" autoClose={3200} theme="colored" />
+        {showLogin && <LoginPopup setShowLogin={setShowLogin} />}
+        <Navbar setShowLogin={setShowLogin} />
+        <main id="main-content" className="app-main">
+          <Suspense fallback={<RouteFallback />}>
+            <AnimatePresence mode="wait">
+              <Routes location={location} key={location.pathname}>
+                <Route path="/" element={<PageTransition><Home /></PageTransition>} />
+                <Route path="/stay" element={<PageTransition><StayPage /></PageTransition>} />
+                <Route path="/dining" element={<PageTransition><DiningPage /></PageTransition>} />
+                <Route path="/experiences" element={<PageTransition><ExperiencesPage /></PageTransition>} />
+                <Route path="/weddings" element={<PageTransition><WeddingsPage /></PageTransition>} />
+                <Route path="/gallery" element={<PageTransition><GalleryPage /></PageTransition>} />
+                <Route path="/contact" element={<PageTransition><ContactPage /></PageTransition>} />
+                <Route path="/profile" element={<PageTransition><ProfilePage /></PageTransition>} />
+                <Route path="/cart" element={<PageTransition><Cart setShowLogin={setShowLogin} /></PageTransition>} />
+                <Route path="/order" element={<PageTransition><PlaceOrder /></PageTransition>} />
+                <Route path="/myorders" element={<PageTransition><MyOrders /></PageTransition>} />
+                <Route path="/verify" element={<PageTransition><Verify /></PageTransition>} />
+              </Routes>
+            </AnimatePresence>
+          </Suspense>
+        </main>
+        <Footer />
+      </div>
+    </MotionConfig>
   );
 };
 
