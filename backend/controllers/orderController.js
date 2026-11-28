@@ -1,82 +1,25 @@
 import Stripe from 'stripe';
 import orderModel from '../models/orderModel.js';
 import userModel from '../models/userModel.js';
-import foodModel from '../models/foodModel.js';
-import { DELIVERY_CHARGE_INR } from '../config/env.js';
 import { isValidObjectId } from '../middleware/errorHandler.js';
 import { dispatchNotification } from '../services/notificationService.js';
+import {
+  buildAuthoritativeOrderItems,
+  isStatusTransitionAllowed,
+  processStripeWebhookEvent,
+  VALID_ORDER_STATUSES,
+  validateDeliveryAddress,
+} from '../services/orderService.js';
+import { buildPaginationMeta, parsePagination } from '../utils/pagination.js';
+import { escapeRegex, parseDateRangeFilter } from '../utils/validators.js';
 
 const CURRENCY = 'inr';
-const VALID_STATUSES = ['Food Processing', 'Out for delivery', 'Delivered', 'Cancelled'];
 
 const getFrontendUrl = (req) =>
-  process.env.FRONTEND_URL || req.get('origin') || 'http://localhost:5173';
+  (process.env.FRONTEND_URL || req.get('origin') || 'http://localhost:5173').replace(/\/$/, '');
 
 const getStripe = () =>
   process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
-
-const validateAddress = (address) => {
-  if (!address || typeof address !== 'object') return false;
-  const requiredFields = ['firstName', 'lastName', 'email', 'street', 'city', 'state', 'zipcode', 'phone'];
-  return requiredFields.every((field) => String(address[field] || '').trim().length > 0);
-};
-
-// Always compute authoritative item list & totals from MongoDB foodModel (never trust client prices)
-const buildAuthoritativeOrderItems = async (rawItems) => {
-  if (!Array.isArray(rawItems) || rawItems.length === 0) {
-    const err = new Error('Cart is empty.');
-    err.statusCode = 400;
-    throw err;
-  }
-
-  const normalized = [];
-  const ids = [];
-
-  for (const item of rawItems) {
-    const id = item?._id || item?.foodId;
-    const qty = Number(item?.quantity);
-    if (!id || !isValidObjectId(id) || !Number.isInteger(qty) || qty < 1 || qty > 50) {
-      const err = new Error('Invalid item or quantity in order.');
-      err.statusCode = 400;
-      throw err;
-    }
-    ids.push(id);
-    normalized.push({ id: String(id), quantity: qty });
-  }
-
-  const dbFoods = await foodModel.find({ _id: { $in: ids } });
-  const foodMap = new Map(dbFoods.map((f) => [f._id.toString(), f]));
-
-  const verifiedItems = [];
-  let subtotal = 0;
-
-  for (const entry of normalized) {
-    const food = foodMap.get(entry.id);
-    if (!food) {
-      const err = new Error('One or more items in your cart no longer exist.');
-      err.statusCode = 400;
-      throw err;
-    }
-    if (food.available === false) {
-      const err = new Error(`"${food.name}" is currently unavailable.`);
-      err.statusCode = 400;
-      throw err;
-    }
-    const lineTotal = food.price * entry.quantity;
-    subtotal += lineTotal;
-    verifiedItems.push({
-      _id: food._id.toString(),
-      name: food.name,
-      price: food.price,
-      quantity: entry.quantity,
-      category: food.category,
-      image: food.image,
-    });
-  }
-
-  const totalAmount = subtotal + DELIVERY_CHARGE_INR;
-  return { verifiedItems, subtotal, deliveryCharge: DELIVERY_CHARGE_INR, totalAmount };
-};
 
 // Place Order via Stripe Checkout
 const placeOrder = async (req, res, next) => {
@@ -90,8 +33,9 @@ const placeOrder = async (req, res, next) => {
       });
     }
 
-    if (!validateAddress(req.body.address)) {
-      return res.status(400).json({ success: false, message: 'Complete delivery address is required.' });
+    const addressCheck = validateDeliveryAddress(req.body.address);
+    if (!addressCheck.valid) {
+      return res.status(400).json({ success: false, message: addressCheck.message });
     }
 
     const idempotencyKey = req.body.idempotencyKey ? String(req.body.idempotencyKey).trim() : undefined;
@@ -102,17 +46,22 @@ const placeOrder = async (req, res, next) => {
       }
     }
 
-    const { verifiedItems, deliveryCharge, totalAmount } = await buildAuthoritativeOrderItems(req.body.items);
+    const { verifiedItems, subtotal, taxRate, taxAmount, deliveryCharge, totalAmount } =
+      await buildAuthoritativeOrderItems(req.body.items);
 
     newOrder = new orderModel({
       userId: req.user.id,
       items: verifiedItems,
-      amount: totalAmount,
+      subtotal,
+      taxRate,
+      taxAmount,
       deliveryCharge,
-      address: req.body.address,
+      amount: totalAmount,
+      address: addressCheck.sanitized,
       payment: false,
       paymentMethod: 'Stripe',
       paymentStatus: 'pending',
+      statusHistory: [{ status: 'Food Processing', updatedAt: new Date(), updatedBy: req.user.id }],
       idempotencyKey,
     });
     await newOrder.save();
@@ -126,14 +75,27 @@ const placeOrder = async (req, res, next) => {
       quantity: item.quantity,
     }));
 
-    line_items.push({
-      price_data: {
-        currency: CURRENCY,
-        product_data: { name: 'Delivery Charge' },
-        unit_amount: Math.round(deliveryCharge * 100),
-      },
-      quantity: 1,
-    });
+    if (taxAmount > 0) {
+      line_items.push({
+        price_data: {
+          currency: CURRENCY,
+          product_data: { name: `GST (${taxRate}%)` },
+          unit_amount: Math.round(taxAmount * 100),
+        },
+        quantity: 1,
+      });
+    }
+
+    if (deliveryCharge > 0) {
+      line_items.push({
+        price_data: {
+          currency: CURRENCY,
+          product_data: { name: 'Delivery Charge' },
+          unit_amount: Math.round(deliveryCharge * 100),
+        },
+        quantity: 1,
+      });
+    }
 
     const session = await stripe.checkout.sessions.create({
       success_url: `${getFrontendUrl(req)}/verify?success=true&orderId=${newOrder._id}&session_id={CHECKOUT_SESSION_ID}`,
@@ -160,8 +122,9 @@ const placeOrder = async (req, res, next) => {
 // Place Order via Cash on Delivery
 const placeOrderCod = async (req, res, next) => {
   try {
-    if (!validateAddress(req.body.address)) {
-      return res.status(400).json({ success: false, message: 'Complete delivery address is required.' });
+    const addressCheck = validateDeliveryAddress(req.body.address);
+    if (!addressCheck.valid) {
+      return res.status(400).json({ success: false, message: addressCheck.message });
     }
 
     const idempotencyKey = req.body.idempotencyKey ? String(req.body.idempotencyKey).trim() : undefined;
@@ -172,31 +135,34 @@ const placeOrderCod = async (req, res, next) => {
       }
     }
 
-    const { verifiedItems, deliveryCharge, totalAmount } = await buildAuthoritativeOrderItems(req.body.items);
+    const { verifiedItems, subtotal, taxRate, taxAmount, deliveryCharge, totalAmount } =
+      await buildAuthoritativeOrderItems(req.body.items);
 
     const newOrder = new orderModel({
       userId: req.user.id,
       items: verifiedItems,
-      amount: totalAmount,
+      subtotal,
+      taxRate,
+      taxAmount,
       deliveryCharge,
-      address: req.body.address,
+      amount: totalAmount,
+      address: addressCheck.sanitized,
       payment: false,
       paymentMethod: 'COD',
       paymentStatus: 'pending',
+      statusHistory: [{ status: 'Food Processing', updatedAt: new Date(), updatedBy: req.user.id }],
       idempotencyKey,
     });
 
     await newOrder.save();
     await userModel.findByIdAndUpdate(req.user.id, { cartData: {} });
 
-    if (req.body.address?.email) {
-      await dispatchNotification({
-        type: 'order_confirmation',
-        recipient: req.body.address.email,
-        subject: `Order Confirmed (#${String(newOrder._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
-        payload: { orderId: newOrder._id, amount: totalAmount, paymentMethod: 'COD' },
-      });
-    }
+    await dispatchNotification({
+      type: 'order_confirmation',
+      recipient: addressCheck.sanitized.email,
+      subject: `Order Confirmed (#${String(newOrder._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
+      payload: { orderId: newOrder._id, amount: totalAmount, paymentMethod: 'COD' },
+    });
 
     return res.status(201).json({ success: true, message: 'Order Placed', order: newOrder });
   } catch (error) {
@@ -225,7 +191,7 @@ const verifyOrder = async (req, res, next) => {
       return res.json({ success: true, message: 'Paid' });
     }
 
-    if (success === 'true') {
+    if (success === 'true' || success === true) {
       const stripe = getStripe();
       if (!stripe || !session_id) {
         return res.status(400).json({
@@ -246,7 +212,22 @@ const verifyOrder = async (req, res, next) => {
 
       order.payment = true;
       order.paymentStatus = 'paid';
+      order.statusHistory.push({
+        status: 'Payment Verified (Stripe)',
+        updatedAt: new Date(),
+        updatedBy: req.user.id,
+      });
       await order.save();
+
+      if (order.address?.email) {
+        await dispatchNotification({
+          type: 'order_paid',
+          recipient: order.address.email,
+          subject: `Payment Received (#${String(order._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
+          payload: { orderId: order._id, amount: order.amount, paymentMethod: 'Stripe' },
+        });
+      }
+
       return res.json({ success: true, message: 'Paid' });
     }
 
@@ -254,6 +235,15 @@ const verifyOrder = async (req, res, next) => {
     if (!order.payment) {
       order.paymentStatus = 'cancelled';
       order.status = 'Cancelled';
+      order.cancelledAt = new Date();
+      order.cancellationReason = 'Checkout cancelled by customer';
+      order.cancelledBy = req.user.id;
+      order.statusHistory.push({
+        status: 'Cancelled',
+        updatedAt: new Date(),
+        updatedBy: req.user.id,
+        note: 'Checkout cancelled',
+      });
       await order.save();
     }
     return res.json({ success: false, message: 'Payment was cancelled.' });
@@ -279,36 +269,108 @@ const stripeWebhook = async (req, res) => {
   }
 
   try {
-    if (event.type === 'checkout.session.completed') {
-      const session = event.data.object;
-      const orderId = session.client_reference_id || session.metadata?.orderId;
-      if (orderId && isValidObjectId(orderId) && session.payment_status === 'paid') {
-        await orderModel.findOneAndUpdate(
-          { _id: orderId, paymentStatus: { $ne: 'paid' } },
-          { payment: true, paymentStatus: 'paid', stripeSessionId: session.id }
-        );
-      }
-    } else if (event.type === 'checkout.session.expired') {
-      const session = event.data.object;
-      const orderId = session.client_reference_id || session.metadata?.orderId;
-      if (orderId && isValidObjectId(orderId)) {
-        await orderModel.findOneAndUpdate(
-          { _id: orderId, payment: false },
-          { paymentStatus: 'failed', status: 'Cancelled' }
-        );
-      }
-    }
+    await processStripeWebhookEvent(event);
     return res.json({ received: true });
   } catch {
     return res.status(500).json({ success: false, message: 'Webhook processing failed.' });
   }
 };
 
-// Customer's own order history
+// Get single order (owner or admin)
+const getOrderById = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid order ID.' });
+    }
+    const order = await orderModel.findById(id);
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+    if (order.userId !== req.user.id && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Not authorized to view this order.' });
+    }
+    return res.json({ success: true, data: order });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// Cancel order (customer can cancel while Food Processing; admin can cancel any non-Delivered order)
+const cancelOrder = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid order ID.' });
+    }
+
+    const order = await orderModel.findById(id);
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+
+    const isAdmin = req.user.role === 'admin';
+    if (order.userId !== req.user.id && !isAdmin) {
+      return res.status(403).json({ success: false, message: 'Not authorized to cancel this order.' });
+    }
+
+    if (order.status === 'Cancelled') {
+      return res.status(400).json({ success: false, message: 'Order is already cancelled.' });
+    }
+    if (order.status === 'Delivered') {
+      return res.status(400).json({ success: false, message: 'Delivered orders cannot be cancelled.' });
+    }
+    if (!isAdmin && order.status !== 'Food Processing') {
+      return res.status(400).json({
+        success: false,
+        message: 'Order can only be cancelled while it is still being processed.',
+      });
+    }
+
+    const reason = String(req.body?.reason || 'Cancelled by request').trim().slice(0, 300);
+    order.status = 'Cancelled';
+    if (!order.payment) {
+      order.paymentStatus = 'cancelled';
+    }
+    order.cancelledAt = new Date();
+    order.cancellationReason = reason;
+    order.cancelledBy = req.user.id;
+    order.statusHistory.push({
+      status: 'Cancelled',
+      updatedAt: new Date(),
+      updatedBy: req.user.id,
+      note: reason,
+    });
+    await order.save();
+
+    if (order.address?.email) {
+      await dispatchNotification({
+        type: 'order_cancelled',
+        recipient: order.address.email,
+        subject: `Order Cancelled (#${String(order._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
+        payload: { orderId: order._id, reason },
+      });
+    }
+
+    return res.json({ success: true, message: 'Order cancelled.', data: order });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// Customer's own order history (with optional pagination)
 const userOrders = async (req, res, next) => {
   try {
-    const orders = await orderModel.find({ userId: req.user.id }).sort({ date: -1, createdAt: -1 });
-    return res.json({ success: true, data: orders });
+    const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 50, maxLimit: 100 });
+    const [orders, total] = await Promise.all([
+      orderModel.find({ userId: req.user.id }).sort({ date: -1, createdAt: -1 }).skip(skip).limit(limit),
+      orderModel.countDocuments({ userId: req.user.id }),
+    ]);
+    return res.json({
+      success: true,
+      data: orders,
+      pagination: buildPaginationMeta({ page, limit, total }),
+    });
   } catch (error) {
     return next(error);
   }
@@ -317,25 +379,23 @@ const userOrders = async (req, res, next) => {
 // Admin: List all orders with search, status filter, date filter, and pagination
 const listOrders = async (req, res, next) => {
   try {
-    const { status, search, startDate, endDate, page = 1, limit = 20 } = req.query;
+    const { status, search, startDate, endDate, paymentMethod } = req.query;
     const filter = {};
 
-    if (status && status !== 'All' && VALID_STATUSES.includes(status)) {
+    if (status && status !== 'All' && VALID_ORDER_STATUSES.includes(status)) {
       filter.status = status;
     }
+    if (paymentMethod && ['COD', 'Stripe'].includes(paymentMethod)) {
+      filter.paymentMethod = paymentMethod;
+    }
 
-    if (startDate || endDate) {
-      filter.date = {};
-      if (startDate) filter.date.$gte = new Date(startDate);
-      if (endDate) {
-        const end = new Date(endDate);
-        end.setHours(23, 59, 59, 999);
-        filter.date.$lte = end;
-      }
+    const dateRange = parseDateRangeFilter(startDate, endDate);
+    if (dateRange) {
+      filter.date = dateRange;
     }
 
     if (search && String(search).trim()) {
-      const escaped = String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escaped = escapeRegex(String(search).trim());
       const regex = { $regex: escaped, $options: 'i' };
       filter.$or = [
         { 'address.firstName': regex },
@@ -346,78 +406,107 @@ const listOrders = async (req, res, next) => {
       ];
     }
 
-    const pageNum = Math.max(1, Number(page) || 1);
-    const limitNum = Math.min(100, Math.max(1, Number(limit) || 20));
-    const skip = (pageNum - 1) * limitNum;
+    const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 20, maxLimit: 100 });
 
     const [orders, total] = await Promise.all([
-      orderModel.find(filter).sort({ date: -1, createdAt: -1 }).skip(skip).limit(limitNum),
+      orderModel.find(filter).sort({ date: -1, createdAt: -1 }).skip(skip).limit(limit),
       orderModel.countDocuments(filter),
     ]);
 
     return res.json({
       success: true,
       data: orders,
-      pagination: {
-        page: pageNum,
-        limit: limitNum,
-        total,
-        totalPages: Math.max(1, Math.ceil(total / limitNum)),
-      },
+      pagination: buildPaginationMeta({ page, limit, total }),
     });
   } catch (error) {
     return next(error);
   }
 };
 
-// Admin: Update order status
+// Admin: Update order status with lifecycle validation & notifications
 const updateStatus = async (req, res, next) => {
   try {
-    const { orderId, status } = req.body;
+    const orderId = req.body.orderId || req.params.id;
+    const { status, note } = req.body;
     if (!orderId || !isValidObjectId(orderId)) {
       return res.status(400).json({ success: false, message: 'Valid orderId is required.' });
     }
-    if (!VALID_STATUSES.includes(status)) {
+    if (!VALID_ORDER_STATUSES.includes(status)) {
       return res.status(400).json({ success: false, message: 'Invalid order status.' });
     }
 
-    const updates = { status };
-    if (status === 'Delivered') {
-      updates.payment = true;
-      updates.paymentStatus = 'paid';
-    }
-
-    const updated = await orderModel.findByIdAndUpdate(orderId, updates, { new: true });
-    if (!updated) {
+    const order = await orderModel.findById(orderId);
+    if (!order) {
       return res.status(404).json({ success: false, message: 'Order not found.' });
     }
+    if (!isStatusTransitionAllowed(order.status, status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot transition order from "${order.status}" to "${status}".`,
+      });
+    }
 
-    return res.json({ success: true, message: 'Status Updated', data: updated });
+    order.status = status;
+    if (status === 'Delivered') {
+      order.payment = true;
+      order.paymentStatus = 'paid';
+    } else if (status === 'Cancelled') {
+      order.cancelledAt = new Date();
+      order.cancelledBy = req.user.id;
+      if (!order.payment) order.paymentStatus = 'cancelled';
+    }
+
+    order.statusHistory.push({
+      status,
+      updatedAt: new Date(),
+      updatedBy: req.user.id,
+      note: note ? String(note).trim().slice(0, 200) : '',
+    });
+
+    await order.save();
+
+    if (order.address?.email && ['Out for delivery', 'Delivered', 'Cancelled'].includes(status)) {
+      await dispatchNotification({
+        type: 'order_status_update',
+        recipient: order.address.email,
+        subject: `Order ${status} (#${String(order._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
+        payload: { orderId: order._id, status },
+      });
+    }
+
+    return res.json({ success: true, message: 'Status Updated', data: order });
   } catch (error) {
     return next(error);
   }
 };
 
-// Admin: Real operational metrics from MongoDB
-const getOrderAnalytics = async (_req, res, next) => {
+// Admin: Real operational order metrics from MongoDB (with optional date filtering)
+const getOrderAnalytics = async (req, res, next) => {
   try {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
+    const filter = {};
+    const dateRange = parseDateRangeFilter(req.query?.startDate, req.query?.endDate);
+    if (dateRange) filter.date = dateRange;
+
     const [allOrders, recentOrders] = await Promise.all([
-      orderModel.find({}).select('amount status date payment paymentStatus items'),
-      orderModel.find({}).sort({ date: -1, createdAt: -1 }).limit(6),
+      orderModel.find(filter).select('amount status date payment paymentStatus paymentMethod items'),
+      orderModel.find(filter).sort({ date: -1, createdAt: -1 }).limit(6),
     ]);
 
     let totalSales = 0;
     let todaysOrders = 0;
     let pendingOrders = 0;
     let completedOrders = 0;
+    let cancelledOrders = 0;
     const itemCounts = new Map();
 
     for (const order of allOrders) {
       if (order.status !== 'Cancelled') {
         totalSales += Number(order.amount || 0);
+      } else {
+        cancelledOrders += 1;
       }
       if (order.date && new Date(order.date) >= startOfToday) {
         todaysOrders += 1;
@@ -447,7 +536,8 @@ const getOrderAnalytics = async (_req, res, next) => {
         todaysOrders,
         pendingOrders,
         completedOrders,
-        totalSales,
+        cancelledOrders,
+        totalSales: Number(totalSales.toFixed(2)),
         recentOrders,
         popularItems,
       },
@@ -462,6 +552,8 @@ export {
   placeOrderCod,
   verifyOrder,
   stripeWebhook,
+  getOrderById,
+  cancelOrder,
   userOrders,
   listOrders,
   updateStatus,
