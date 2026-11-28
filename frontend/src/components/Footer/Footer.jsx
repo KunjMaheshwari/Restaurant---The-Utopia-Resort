@@ -10,35 +10,20 @@ const Footer = () => {
     <footer className="site-footer" id="footer">
       <div className="heritage-container site-footer__grid">
         <div className="site-footer__brand">
-          <img src={assets.logo} alt="The Utopia Resort logo" className="site-footer__logo" />
+          <img src={assets.logo} alt="THE UTOPIA RESORT logo" className="site-footer__logo" />
           <p className="site-footer__desc">
-            Utopia is an established heritage-inspired resort in Sanchi offering warm hospitality,
-            Mahal-like sandstone architecture, 360-degree sightseeing assistance, and refined
-            multi-cuisine dining at <strong>{RESORT_INFO.restaurantName}</strong>.
+            <strong>{RESORT_INFO.brandName}</strong> is the preferred destination for travelers
+            exploring Sanchi. Experience Mahal-style heritage rooms, swimming pool, royal weddings,
+            and pure vegetarian dining at <strong>{RESORT_INFO.restaurantName}</strong>.
           </p>
           <div className="site-footer__socials">
-            <a
-              href={RESORT_INFO.links.facebook}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="The Utopia Resort on Facebook"
-            >
+            <a href={RESORT_INFO.links.facebook} target="_blank" rel="noopener noreferrer">
               Facebook
             </a>
-            <a
-              href={RESORT_INFO.links.instagram}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="The Utopia Resort on Instagram"
-            >
+            <a href={RESORT_INFO.links.instagram} target="_blank" rel="noopener noreferrer">
               Instagram
             </a>
-            <a
-              href={RESORT_INFO.links.twitter}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="The Utopia Resort on X"
-            >
+            <a href={RESORT_INFO.links.twitter} target="_blank" rel="noopener noreferrer">
               X (Twitter)
             </a>
           </div>
@@ -48,37 +33,52 @@ const Footer = () => {
           <h3>Explore</h3>
           <ul>
             <li><Link to="/">Home</Link></li>
-            <li><a href="/#heritage">Resort Heritage</a></li>
-            <li><a href="/#explore-menu">Restaurant Menu</a></li>
+            <li><a href="/#rooms">Rooms &amp; Suites</a></li>
+            <li><a href="/#explore-menu">Pure Veg Restaurant</a></li>
+            <li><a href="/#weddings">Weddings &amp; Banquets</a></li>
             <li><a href="/#gallery">Photo Gallery</a></li>
-            <li><a href="/#reservations">Table Inquiry</a></li>
             <li><Link to="/cart">Order Cart</Link></li>
           </ul>
         </div>
 
         <div className="site-footer__col">
-          <h3>Official Links</h3>
+          <h3>Bookings &amp; Policies</h3>
           <ul>
             <li>
-              <a href={RESORT_INFO.links.mainWebsite} target="_blank" rel="noopener noreferrer">
-                Main Resort Website <ExternalLink size={12} />
+              <a href={RESORT_INFO.booking.resAvenueSearchUrl} target="_blank" rel="noopener noreferrer">
+                Book Your Stay (ResAvenue) <ExternalLink size={12} />
+              </a>
+            </li>
+            <li>
+              <a href={RESORT_INFO.booking.resAvenueDirectPayUrl} target="_blank" rel="noopener noreferrer">
+                Direct Pay <ExternalLink size={12} />
               </a>
             </li>
             <li>
               <a href={RESORT_INFO.links.menuPdf} target="_blank" rel="noopener noreferrer">
-                Full Restaurant Menu (PDF) <ExternalLink size={12} />
+                Restaurant Menu (PDF) <ExternalLink size={12} />
               </a>
             </li>
             <li>
-              <a href={RESORT_INFO.links.agodaBooking} target="_blank" rel="noopener noreferrer">
-                Book Accommodation (Agoda) <ExternalLink size={12} />
+              <a href={RESORT_INFO.links.privacyPolicy} target="_blank" rel="noopener noreferrer">
+                Privacy Policy <ExternalLink size={12} />
+              </a>
+            </li>
+            <li>
+              <a href={RESORT_INFO.links.refundPolicy} target="_blank" rel="noopener noreferrer">
+                Refund &amp; Cancellation Policy <ExternalLink size={12} />
+              </a>
+            </li>
+            <li>
+              <a href={RESORT_INFO.links.termsAndConditions} target="_blank" rel="noopener noreferrer">
+                Terms &amp; Conditions <ExternalLink size={12} />
               </a>
             </li>
           </ul>
         </div>
 
         <div className="site-footer__col">
-          <h3>Get in Touch</h3>
+          <h3>Contact Us</h3>
           <ul className="site-footer__contact">
             <li>
               <MapPin size={15} />
@@ -98,15 +98,24 @@ const Footer = () => {
             </li>
             <li>
               <Mail size={15} />
-              <a href={RESORT_INFO.contact.emailHref}>{RESORT_INFO.contact.email}</a>
+              <div>
+                <a href={RESORT_INFO.contact.emailHref}>{RESORT_INFO.contact.email}</a>
+                <br />
+                <a href={RESORT_INFO.contact.secondaryEmailHref}>
+                  {RESORT_INFO.contact.secondaryEmail}
+                </a>
+              </div>
             </li>
           </ul>
         </div>
       </div>
 
       <div className="heritage-container site-footer__bottom">
-        <p>© {new Date().getFullYear()} The Utopia Resort &amp; Restaurant, Sanchi. All rights reserved.</p>
-        <p>Crafted with heritage warmth · Sanchi, Madhya Pradesh</p>
+        <p>
+          © {new Date().getFullYear()} {RESORT_INFO.brandName}, {RESORT_INFO.legalEntity} All rights
+          reserved.
+        </p>
+        <p>Bhopal Vidisha Highway, Sanchi, Madhya Pradesh – 464661</p>
       </div>
     </footer>
   );

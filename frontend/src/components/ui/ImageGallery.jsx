@@ -1,16 +1,32 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import './ui.css';
 
 const ImageGallery = ({ images = [] }) => {
+  const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeIndex, setActiveIndex] = useState(null);
   const touchStartX = useRef(null);
 
+  const categories = useMemo(() => {
+    const unique = Array.from(new Set(images.map((img) => img.category).filter(Boolean)));
+    return ['All', ...unique];
+  }, [images]);
+
+  const visibleImages = useMemo(
+    () =>
+      selectedCategory === 'All'
+        ? images
+        : images.filter((img) => img.category === selectedCategory),
+    [images, selectedCategory]
+  );
+
   const close = () => setActiveIndex(null);
   const showPrev = () =>
-    setActiveIndex((idx) => (idx === null ? null : (idx - 1 + images.length) % images.length));
+    setActiveIndex((idx) =>
+      idx === null ? null : (idx - 1 + visibleImages.length) % visibleImages.length
+    );
   const showNext = () =>
-    setActiveIndex((idx) => (idx === null ? null : (idx + 1) % images.length));
+    setActiveIndex((idx) => (idx === null ? null : (idx + 1) % visibleImages.length));
 
   useEffect(() => {
     if (activeIndex === null) return undefined;
@@ -25,7 +41,7 @@ const ImageGallery = ({ images = [] }) => {
       window.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = '';
     };
-  }, [activeIndex, images.length]);
+  }, [activeIndex, visibleImages.length]);
 
   const handleTouchStart = (e) => {
     touchStartX.current = e.touches[0].clientX;
@@ -41,16 +57,49 @@ const ImageGallery = ({ images = [] }) => {
     touchStartX.current = null;
   };
 
-  const activeImage = activeIndex !== null ? images[activeIndex] : null;
+  const activeImage = activeIndex !== null ? visibleImages[activeIndex] : null;
 
   return (
     <>
+      {categories.length > 2 && (
+        <div
+          className="gallery-filter-bar"
+          role="tablist"
+          aria-label="Filter gallery by category"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: '0.6rem',
+            marginBottom: '1.75rem',
+          }}
+        >
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              role="tab"
+              aria-selected={selectedCategory === cat}
+              className={`menu-pill ${selectedCategory === cat ? 'menu-pill--active' : ''}`}
+              onClick={() => {
+                setSelectedCategory(cat);
+                setActiveIndex(null);
+              }}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="heritage-gallery-grid">
-        {images.map((item, idx) => (
+        {visibleImages.map((item, idx) => (
           <button
             type="button"
-            key={item.title || idx}
-            className={`heritage-gallery-item ${item.featured ? 'heritage-gallery-item--featured' : ''}`}
+            key={`${item.src}-${idx}`}
+            className={`heritage-gallery-item ${
+              item.featured && selectedCategory === 'All' ? 'heritage-gallery-item--featured' : ''
+            }`}
             onClick={() => setActiveIndex(idx)}
             aria-label={`View ${item.title}`}
           >
@@ -82,7 +131,7 @@ const ImageGallery = ({ images = [] }) => {
             <X size={20} />
           </button>
 
-          {images.length > 1 && (
+          {visibleImages.length > 1 && (
             <>
               <button
                 type="button"

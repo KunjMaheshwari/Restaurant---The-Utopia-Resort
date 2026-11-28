@@ -12,11 +12,11 @@ const Header = () => {
   };
 
   return (
-    <section id="top" className="heritage-hero" aria-label="The Utopia Resort Hero">
+    <section id="top" className="heritage-hero" aria-label="THE UTOPIA RESORT Hero">
       <div className="heritage-hero__media" aria-hidden="true">
         <img
           src={resortMedia.heroResort}
-          alt="The Utopia Resort Sanchi sandstone heritage palace and swimming pool at golden hour"
+          alt="THE UTOPIA RESORT exterior on Bhopal Vidisha Highway, Sanchi"
           className="heritage-hero__img"
           fetchPriority="high"
         />
@@ -34,8 +34,8 @@ const Header = () => {
         </h1>
 
         <p className="heritage-hero__subtitle">
-          Where timeless heritage, warm hospitality, and unforgettable dining come together at{' '}
-          <strong>The Utopia Resort</strong> &amp; <strong>{RESORT_INFO.restaurantName}</strong>.
+          Where timeless heritage architecture, serene stays, and pure vegetarian dining come
+          together at <strong>{RESORT_INFO.brandName}</strong>.
         </p>
 
         <div className="heritage-hero__actions">
@@ -44,29 +44,29 @@ const Header = () => {
             size="lg"
             onClick={() => scrollTo('#explore-menu')}
           >
-            Explore Our Menu <ArrowDownRight size={18} />
+            Explore Pure Veg Menu <ArrowDownRight size={18} />
           </HeritageButton>
           <HeritageButton
             variant="outline-light"
             size="lg"
-            onClick={() => scrollTo('#heritage')}
+            onClick={() => scrollTo('#rooms')}
           >
-            <Compass size={17} /> Discover Utopia
+            <Compass size={17} /> Explore Rooms &amp; Resort
           </HeritageButton>
         </div>
 
         <div className="heritage-hero__highlights">
           <div className="heritage-hero__highlight">
-            <span>Architecture</span>
-            <strong>Mahal-Inspired Sandstone Retreat</strong>
+            <span>Accommodation</span>
+            <strong>5 Heritage Room Categories</strong>
           </div>
           <div className="heritage-hero__highlight">
             <span>Dining</span>
-            <strong>The Second Wife · Multi-Cuisine</strong>
+            <strong>{RESORT_INFO.restaurantName}</strong>
           </div>
           <div className="heritage-hero__highlight">
-            <span>Location</span>
-            <strong>Near Historic Sanchi Monuments</strong>
+            <span>Celebrations</span>
+            <strong>Royal Mahal Weddings &amp; Banquets</strong>
           </div>
         </div>
       </div>

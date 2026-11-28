@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { ExternalLink, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import Header from '../../components/Header/Header';
+import StayBookingBar from '../../components/BookingBar/StayBookingBar';
 import ResortStory from '../../components/ResortStory/ResortStory';
+import RoomsShowcase from '../../components/RoomsShowcase/RoomsShowcase';
 import ExploreMenu from '../../components/ExploreMenu/ExploreMenu';
 import FoodDisplay from '../../components/FoodDisplay/FoodDisplay';
+import WeddingEvents from '../../components/WeddingEvents/WeddingEvents';
 import ImageGallery from '../../components/ui/ImageGallery';
 import BookingInquiryForm from '../../components/ui/BookingInquiryForm';
 import HeritageButton from '../../components/ui/HeritageButton';
@@ -19,16 +22,19 @@ const Home = () => {
   return (
     <>
       <Header />
+      <StayBookingBar />
       <ResortStory />
+      <RoomsShowcase />
       <ExploreMenu setCategory={setCategory} category={category} />
       <FoodDisplay category={category} setCategory={setCategory} />
+      <WeddingEvents />
 
       <section id="gallery" className="heritage-section home-gallery">
         <div className="heritage-container">
           <SectionHeading
-            eyebrow="Visual Journey"
-            title="Architecture, Ambiance & Cuisine"
-            subtitle="Step inside our sandstone courtyards, dining room, and culinary traditions. Select any photograph to view in full screen."
+            eyebrow="Official Property Gallery"
+            title="Inside THE UTOPIA RESORT"
+            subtitle="Filter by Resort, Rooms, Restaurant, Pool, or Weddings. Click any photograph for fullscreen view with keyboard and swipe navigation."
           />
           <ImageGallery images={gallery_images} />
         </div>
@@ -38,9 +44,9 @@ const Home = () => {
         <div className="heritage-container">
           <div className="home-reservations__panel">
             <SectionHeading
-              eyebrow="Dining Inquiry"
-              title="Reserve a Table at The Second Wife"
-              subtitle="Planning a family dinner, celebration, or group meal near Sanchi? Share your preferred date and party size and our restaurant team will confirm availability."
+              eyebrow="Pure Vegetarian Dining"
+              title="Table Reservation Inquiry"
+              subtitle={`Reserve a dining table at ${RESORT_INFO.restaurantName}. Inquiries are confirmed directly by our hospitality desk.`}
             />
             <BookingInquiryForm />
           </div>
@@ -51,22 +57,22 @@ const Home = () => {
         <div className="heritage-container">
           <SectionHeading
             eyebrow="Visit Us in Sanchi"
-            title="Location & Direct Concierge"
-            subtitle="Conveniently situated in Gram Nonakhedi, Block Sanchi, with effortless access to the UNESCO World Heritage Sanchi Stupa."
+            title="Location & Direct Contact"
+            subtitle="Located on Bhopal Vidisha Highway in Sanchi, District Raisen, Madhya Pradesh."
           />
           <div className="home-location__grid">
             <HeritageCard framed className="location-card">
               <div className="location-card__block">
                 <MapPin size={20} className="location-card__icon" />
                 <div>
-                  <h3>Property Address</h3>
+                  <h3>Official Address</h3>
                   <p>{RESORT_INFO.address.full}</p>
                 </div>
               </div>
               <div className="location-card__block">
                 <Phone size={20} className="location-card__icon" />
                 <div>
-                  <h3>Reservations &amp; Front Desk</h3>
+                  <h3>Front Desk &amp; Reservations</h3>
                   <p>
                     <a href={RESORT_INFO.contact.phoneHref}>{RESORT_INFO.contact.phoneDisplay}</a>
                   </p>
@@ -75,9 +81,13 @@ const Home = () => {
               <div className="location-card__block">
                 <Mail size={20} className="location-card__icon" />
                 <div>
-                  <h3>Email Inquiries</h3>
+                  <h3>Official Emails</h3>
                   <p>
                     <a href={RESORT_INFO.contact.emailHref}>{RESORT_INFO.contact.email}</a>
+                    {' · '}
+                    <a href={RESORT_INFO.contact.secondaryEmailHref}>
+                      {RESORT_INFO.contact.secondaryEmail}
+                    </a>
                   </p>
                 </div>
               </div>
@@ -105,20 +115,30 @@ const Home = () => {
             </HeritageCard>
 
             <HeritageCard className="stay-banner">
-              <span className="stay-banner__eyebrow">Accommodation Partner</span>
-              <h3>Planning an Overnight Stay in Sanchi?</h3>
+              <span className="stay-banner__eyebrow">Official ResAvenue Booking Engine</span>
+              <h3>Book Your Stay at THE UTOPIA RESORT</h3>
               <p>
-                Explore Deluxe Rooms, Premier Rooms, and Cottage Family Rooms at The Utopia Resort
-                with live room availability and verified rates on our official Agoda listing.
+                Check live room availability across Suite, Premier, Cottage Family, Deluxe, and
+                Interconnected rooms directly on our verified ResAvenue reservation portal.
               </p>
-              <HeritageButton
-                variant="gold"
-                size="md"
-                href={RESORT_INFO.links.agodaBooking}
-                target="_blank"
-              >
-                Check Room Availability on Agoda <ExternalLink size={16} />
-              </HeritageButton>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
+                <HeritageButton
+                  variant="gold"
+                  size="md"
+                  href={RESORT_INFO.booking.resAvenueSearchUrl}
+                  target="_blank"
+                >
+                  Book Your Stay <ExternalLink size={16} />
+                </HeritageButton>
+                <HeritageButton
+                  variant="outline-light"
+                  size="md"
+                  href={RESORT_INFO.booking.resAvenueDirectPayUrl}
+                  target="_blank"
+                >
+                  Direct Pay <ExternalLink size={15} />
+                </HeritageButton>
+              </div>
             </HeritageCard>
           </div>
         </div>

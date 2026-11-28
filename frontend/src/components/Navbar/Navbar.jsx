@@ -18,11 +18,11 @@ import './Navbar.css';
 
 const NAV_LINKS = [
   { id: 'home', label: 'Home', hash: '#top' },
-  { id: 'heritage', label: 'Heritage', hash: '#heritage' },
-  { id: 'menu', label: 'Menu', hash: '#explore-menu' },
+  { id: 'rooms', label: 'Rooms', hash: '#rooms' },
+  { id: 'menu', label: 'Restaurant', hash: '#explore-menu' },
+  { id: 'weddings', label: 'Weddings', hash: '#weddings' },
   { id: 'gallery', label: 'Gallery', hash: '#gallery' },
-  { id: 'reservations', label: 'Reserve', hash: '#reservations' },
-  { id: 'location', label: 'Location', hash: '#location' },
+  { id: 'location', label: 'Contact', hash: '#location' },
 ];
 
 const Navbar = ({ setShowLogin }) => {
@@ -74,11 +74,11 @@ const Navbar = ({ setShowLogin }) => {
   return (
     <header className="site-navbar">
       <div className="heritage-container site-navbar__inner">
-        <Link to="/" className="site-navbar__brand" aria-label="The Utopia Resort Home">
-          <img className="site-navbar__logo" src={assets.logo} alt="The Utopia Resort" />
+        <Link to="/" className="site-navbar__brand" aria-label="THE UTOPIA RESORT Home">
+          <img className="site-navbar__logo" src={assets.logo} alt="THE UTOPIA RESORT" />
           <div className="site-navbar__brand-text">
-            <span className="site-navbar__brand-name">The Utopia Resort</span>
-            <span className="site-navbar__brand-sub">Sanchi · Heritage &amp; Dining</span>
+            <span className="site-navbar__brand-name">{RESORT_INFO.brandName}</span>
+            <span className="site-navbar__brand-sub">Sanchi · Pure Veg Dining &amp; Stay</span>
           </div>
         </Link>
 
@@ -115,7 +115,7 @@ const Navbar = ({ setShowLogin }) => {
           </Link>
 
           <a
-            href={RESORT_INFO.links.agodaBooking}
+            href={RESORT_INFO.booking.resAvenueSearchUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="site-navbar__stay-link"
@@ -188,7 +188,7 @@ const Navbar = ({ setShowLogin }) => {
               </button>
             ))}
             <Link to="/cart" onClick={() => setMobileOpen(false)}>
-              Cart ({cartCount})
+              Order Cart ({cartCount})
             </Link>
             {token && (
               <Link to="/myorders" onClick={() => setMobileOpen(false)}>
@@ -196,12 +196,12 @@ const Navbar = ({ setShowLogin }) => {
               </Link>
             )}
             <a
-              href={RESORT_INFO.links.agodaBooking}
+              href={RESORT_INFO.booking.resAvenueSearchUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setMobileOpen(false)}
             >
-              Book Resort Stay (Agoda) <ExternalLink size={14} />
+              Book Your Stay (ResAvenue) <ExternalLink size={14} />
             </a>
           </nav>
           <div className="site-navbar__mobile-footer">
