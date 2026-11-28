@@ -220,50 +220,70 @@ const verifyOrder = async (req, res, next) => {
 
       const session = await stripe.checkout.sessions.retrieve(session_id);
       const sessionOrderId = session.client_reference_id || session.metadata?.orderId;
+      const expectedAmountPaise = Math.round(order.amount * 100);
+      const currencyOk = !session.currency || String(session.currency).toLowerCase() === CURRENCY;
+      const amountOk =
+        typeof session.amount_total !== 'number' || session.amount_total === expectedAmountPaise;
+
       if (
         sessionOrderId !== orderId ||
         order.stripeSessionId !== session_id ||
-        session.payment_status !== 'paid'
+        session.payment_status !== 'paid' ||
+        !currencyOk ||
+        !amountOk
       ) {
         return res.status(400).json({ success: false, message: 'Payment could not be verified.' });
       }
 
-      order.payment = true;
-      order.paymentStatus = 'paid';
-      order.statusHistory.push({
-        status: 'Payment Verified (Stripe)',
-        updatedAt: new Date(),
-        updatedBy: req.user.id,
-      });
-      await order.save();
+      // Atomic transition prevents duplicate notifications when racing with Stripe webhook
+      const updated = await orderModel.findOneAndUpdate(
+        { _id: orderId, paymentStatus: { $ne: 'paid' } },
+        {
+          $set: { payment: true, paymentStatus: 'paid' },
+          $push: {
+            statusHistory: {
+              status: 'Payment Verified (Stripe)',
+              updatedAt: new Date(),
+              updatedBy: req.user.id,
+            },
+          },
+        },
+        { new: true }
+      );
 
-      if (order.address?.email) {
+      if (updated && updated.address?.email) {
         await dispatchNotification({
           type: 'order_paid',
-          recipient: order.address.email,
-          subject: `Payment Received (#${String(order._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
-          payload: { orderId: order._id, amount: order.amount, paymentMethod: 'Stripe' },
+          recipient: updated.address.email,
+          subject: `Payment Received (#${String(updated._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
+          payload: { orderId: updated._id, amount: updated.amount, paymentMethod: 'Stripe' },
         });
       }
 
       return res.json({ success: true, message: 'Paid' });
     }
 
-    // Cancelled checkout: preserve audit trail instead of deleting paid orders
-    if (!order.payment) {
-      order.paymentStatus = 'cancelled';
-      order.status = 'Cancelled';
-      order.cancelledAt = new Date();
-      order.cancellationReason = 'Checkout cancelled by customer';
-      order.cancelledBy = req.user.id;
-      order.statusHistory.push({
-        status: 'Cancelled',
-        updatedAt: new Date(),
-        updatedBy: req.user.id,
-        note: 'Checkout cancelled',
-      });
-      await order.save();
-    }
+    // Cancelled checkout: atomic guard preserves paid orders & audit trail
+    await orderModel.findOneAndUpdate(
+      { _id: orderId, payment: false, status: 'Food Processing' },
+      {
+        $set: {
+          paymentStatus: 'cancelled',
+          status: 'Cancelled',
+          cancelledAt: new Date(),
+          cancellationReason: 'Checkout cancelled by customer',
+          cancelledBy: req.user.id,
+        },
+        $push: {
+          statusHistory: {
+            status: 'Cancelled',
+            updatedAt: new Date(),
+            updatedBy: req.user.id,
+            note: 'Checkout cancelled',
+          },
+        },
+      }
+    );
     return res.json({ success: false, message: 'Payment was cancelled.' });
   } catch (error) {
     return next(error);

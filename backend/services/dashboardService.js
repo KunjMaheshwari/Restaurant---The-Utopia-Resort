@@ -29,7 +29,7 @@ export const buildDashboardMetrics = async ({ startDate, endDate } = {}) => {
   startOfToday.setHours(0, 0, 0, 0);
 
   const [
-    orders,
+    orderFacetResult,
     reservationGroups,
     eventGroups,
     stayGroups,
@@ -44,10 +44,120 @@ export const buildDashboardMetrics = async ({ startDate, endDate } = {}) => {
     recentEvents,
     recentContacts,
   ] = await Promise.all([
-    orderModel
-      .find(orderDateMatch)
-      .select('amount status date payment paymentStatus paymentMethod items')
-      .lean(),
+    // Single MongoDB $facet aggregation avoids loading all orders into Node.js memory
+    orderModel.aggregate([
+      { $match: orderDateMatch },
+      {
+        $facet: {
+          summary: [
+            {
+              $group: {
+                _id: null,
+                totalOrders: { $sum: 1 },
+                todaysOrders: {
+                  $sum: { $cond: [{ $gte: ['$date', startOfToday] }, 1, 0] },
+                },
+                nonCancelledCount: {
+                  $sum: { $cond: [{ $ne: ['$status', 'Cancelled'] }, 1, 0] },
+                },
+                processing: {
+                  $sum: { $cond: [{ $eq: ['$status', 'Food Processing'] }, 1, 0] },
+                },
+                outForDelivery: {
+                  $sum: { $cond: [{ $eq: ['$status', 'Out for delivery'] }, 1, 0] },
+                },
+                delivered: {
+                  $sum: { $cond: [{ $eq: ['$status', 'Delivered'] }, 1, 0] },
+                },
+                cancelled: {
+                  $sum: { $cond: [{ $eq: ['$status', 'Cancelled'] }, 1, 0] },
+                },
+                totalSales: {
+                  $sum: { $cond: [{ $ne: ['$status', 'Cancelled'] }, '$amount', 0] },
+                },
+                paidRevenue: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $ne: ['$status', 'Cancelled'] },
+                          { $or: [{ $eq: ['$payment', true] }, { $eq: ['$paymentStatus', 'paid'] }] },
+                        ],
+                      },
+                      '$amount',
+                      0,
+                    ],
+                  },
+                },
+                stripeRevenue: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $ne: ['$status', 'Cancelled'] },
+                          { $eq: ['$paymentMethod', 'Stripe'] },
+                        ],
+                      },
+                      '$amount',
+                      0,
+                    ],
+                  },
+                },
+                codRevenue: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $ne: ['$status', 'Cancelled'] },
+                          { $ne: ['$paymentMethod', 'Stripe'] },
+                        ],
+                      },
+                      '$amount',
+                      0,
+                    ],
+                  },
+                },
+                todaysRevenue: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $ne: ['$status', 'Cancelled'] },
+                          { $gte: ['$date', startOfToday] },
+                        ],
+                      },
+                      '$amount',
+                      0,
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+          popularItems: [
+            { $unwind: { path: '$items', preserveNullAndEmptyArrays: false } },
+            { $match: { 'items.name': { $exists: true, $ne: '' } } },
+            {
+              $group: {
+                _id: '$items.name',
+                quantity: { $sum: { $ifNull: ['$items.quantity', 1] } },
+                revenue: {
+                  $sum: {
+                    $multiply: [
+                      { $ifNull: ['$items.price', 0] },
+                      { $ifNull: ['$items.quantity', 1] },
+                    ],
+                  },
+                },
+              },
+            },
+            { $sort: { quantity: -1 } },
+            { $limit: 5 },
+            { $project: { _id: 0, name: '$_id', quantity: 1, revenue: 1 } },
+          ],
+        },
+      },
+    ]),
     reservationModel.aggregate([
       { $match: createdAtMatch },
       { $group: { _id: '$status', count: { $sum: 1 } } },
@@ -79,53 +189,21 @@ export const buildDashboardMetrics = async ({ startDate, endDate } = {}) => {
     contactModel.find(createdAtMatch).sort({ createdAt: -1 }).limit(5).lean(),
   ]);
 
-  let totalSales = 0;
-  let paidRevenue = 0;
-  let codRevenue = 0;
-  let stripeRevenue = 0;
-  let todaysRevenue = 0;
-  let todaysOrders = 0;
-  let nonCancelledCount = 0;
-  const orderStatuses = {
+  const facet = orderFacetResult[0] || { summary: [], popularItems: [] };
+  const summary = facet.summary[0] || {
+    totalOrders: 0,
+    todaysOrders: 0,
+    nonCancelledCount: 0,
     processing: 0,
     outForDelivery: 0,
     delivered: 0,
     cancelled: 0,
+    totalSales: 0,
+    paidRevenue: 0,
+    stripeRevenue: 0,
+    codRevenue: 0,
+    todaysRevenue: 0,
   };
-  const itemCounts = new Map();
-
-  for (const order of orders) {
-    const amount = Number(order.amount || 0);
-    const isToday = order.date && new Date(order.date) >= startOfToday;
-    if (isToday) todaysOrders += 1;
-
-    if (order.status === 'Cancelled') {
-      orderStatuses.cancelled += 1;
-    } else {
-      nonCancelledCount += 1;
-      totalSales += amount;
-      if (isToday) todaysRevenue += amount;
-      if (order.payment || order.paymentStatus === 'paid') paidRevenue += amount;
-      if (order.paymentMethod === 'Stripe') stripeRevenue += amount;
-      else codRevenue += amount;
-
-      if (order.status === 'Food Processing') orderStatuses.processing += 1;
-      else if (order.status === 'Out for delivery') orderStatuses.outForDelivery += 1;
-      else if (order.status === 'Delivered') orderStatuses.delivered += 1;
-    }
-
-    for (const item of order.items || []) {
-      if (!item?.name) continue;
-      const prev = itemCounts.get(item.name) || { name: item.name, quantity: 0, revenue: 0 };
-      prev.quantity += Number(item.quantity || 1);
-      prev.revenue += Number(item.price || 0) * Number(item.quantity || 1);
-      itemCounts.set(item.name, prev);
-    }
-  }
-
-  const popularItems = Array.from(itemCounts.values())
-    .sort((a, b) => b.quantity - a.quantity)
-    .slice(0, 5);
 
   const recentActivity = [
     ...recentOrders.map((o) => ({
@@ -178,19 +256,24 @@ export const buildDashboardMetrics = async ({ startDate, endDate } = {}) => {
       endDate: endDate || null,
     },
     revenue: {
-      totalSales: Number(totalSales.toFixed(2)),
-      paidRevenue: Number(paidRevenue.toFixed(2)),
-      codRevenue: Number(codRevenue.toFixed(2)),
-      stripeRevenue: Number(stripeRevenue.toFixed(2)),
-      todaysRevenue: Number(todaysRevenue.toFixed(2)),
+      totalSales: Number((summary.totalSales || 0).toFixed(2)),
+      paidRevenue: Number((summary.paidRevenue || 0).toFixed(2)),
+      codRevenue: Number((summary.codRevenue || 0).toFixed(2)),
+      stripeRevenue: Number((summary.stripeRevenue || 0).toFixed(2)),
+      todaysRevenue: Number((summary.todaysRevenue || 0).toFixed(2)),
       averageOrderValue:
-        nonCancelledCount > 0 ? Number((totalSales / nonCancelledCount).toFixed(2)) : 0,
+        summary.nonCancelledCount > 0
+          ? Number((summary.totalSales / summary.nonCancelledCount).toFixed(2))
+          : 0,
     },
     orders: {
-      total: orders.length,
-      today: todaysOrders,
-      ...orderStatuses,
-      popularItems,
+      total: summary.totalOrders,
+      today: summary.todaysOrders,
+      processing: summary.processing,
+      outForDelivery: summary.outForDelivery,
+      delivered: summary.delivered,
+      cancelled: summary.cancelled,
+      popularItems: facet.popularItems,
     },
     reservations: mapCounts(reservationGroups, [
       'pending',

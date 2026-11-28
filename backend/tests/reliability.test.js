@@ -11,7 +11,7 @@ import orderModel from '../models/orderModel.js';
 import reservationModel from '../models/reservationModel.js';
 import stayInquiryModel from '../models/stayInquiryModel.js';
 import { hashToken } from '../services/authService.js';
-import { dispatchNotification } from '../services/notificationService.js';
+import { dispatchNotification, escapeHtml } from '../services/notificationService.js';
 import { isValidImageMagicBytes } from '../middleware/upload.js';
 import { processStripeWebhookEvent } from '../services/orderService.js';
 
@@ -405,5 +405,88 @@ describe('Reliability: Notification Retries, Invalid Recipients & Webhook Dedupl
     const saved = await orderModel.findById(order._id);
     expect(saved.payment).toBe(true);
     expect(saved.paymentStatus).toBe('paid');
+  });
+
+  it('rejects Stripe webhooks with mismatched amount or currency and escapes HTML in emails', async () => {
+    const order = await orderModel.create({
+      userId: new mongoose.Types.ObjectId().toString(),
+      items: [{ name: 'Shahi Paneer', price: 360, quantity: 1 }],
+      subtotal: 360,
+      deliveryCharge: 50,
+      amount: 410,
+      address: validAddress,
+      paymentMethod: 'Stripe',
+      payment: false,
+      paymentStatus: 'pending',
+    });
+
+    const wrongAmount = await processStripeWebhookEvent({
+      id: 'evt_bad_amt',
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          id: 'cs_bad_amt',
+          payment_status: 'paid',
+          currency: 'inr',
+          amount_total: 100, // 1 INR instead of 410 INR (41000 paise)
+          client_reference_id: order._id.toString(),
+        },
+      },
+    });
+    expect(wrongAmount.handled).toBe(false);
+    expect(wrongAmount.reason).toBe('Amount mismatch');
+
+    const wrongCurrency = await processStripeWebhookEvent({
+      id: 'evt_bad_cur',
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          id: 'cs_bad_cur',
+          payment_status: 'paid',
+          currency: 'usd',
+          amount_total: 41000,
+          client_reference_id: order._id.toString(),
+        },
+      },
+    });
+    expect(wrongCurrency.handled).toBe(false);
+    expect(wrongCurrency.reason).toBe('Currency mismatch');
+
+    const untouched = await orderModel.findById(order._id);
+    expect(untouched.payment).toBe(false);
+
+    // Email HTML escaping neutralizes XSS
+    expect(escapeHtml('<script>alert("xss")</script>')).toBe(
+      '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;'
+    );
+  });
+
+  it('preserves both items when adding two different dishes to cart concurrently', async () => {
+    const secondFood = await foodModel.create({
+      name: 'Butter Naan',
+      description: 'Tandoor baked flatbread.',
+      price: 75,
+      category: 'Breads',
+      image: 'naan.png',
+      available: true,
+    });
+
+    await Promise.all([
+      request(app)
+        .post('/api/cart/add')
+        .set('Authorization', `Bearer ${customerAToken}`)
+        .send({ itemId: sampleFood._id.toString() }),
+      request(app)
+        .post('/api/cart/add')
+        .set('Authorization', `Bearer ${customerAToken}`)
+        .send({ itemId: secondFood._id.toString() }),
+    ]);
+
+    const cartRes = await request(app)
+      .post('/api/cart/get')
+      .set('Authorization', `Bearer ${customerAToken}`)
+      .send({});
+    expect(cartRes.body.cartData[sampleFood._id.toString()]).toBe(1);
+    expect(cartRes.body.cartData[secondFood._id.toString()]).toBe(1);
   });
 });

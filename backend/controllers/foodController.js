@@ -228,6 +228,7 @@ const updateFood = async (req, res, next) => {
     if (req.body.name !== undefined) {
       const name = String(req.body.name).trim();
       if (name.length < 2) {
+        if (req.file) safeUnlinkImage(req.file.filename);
         return res.status(400).json({ success: false, message: 'Name must be at least 2 characters.' });
       }
       updates.name = name;
@@ -241,6 +242,7 @@ const updateFood = async (req, res, next) => {
     if (req.body.price !== undefined) {
       const price = Number(req.body.price);
       if (!Number.isFinite(price) || price <= 0) {
+        if (req.file) safeUnlinkImage(req.file.filename);
         return res.status(400).json({ success: false, message: 'Price must be a positive number.' });
       }
       updates.price = price;

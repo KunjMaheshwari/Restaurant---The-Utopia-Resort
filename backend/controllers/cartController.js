@@ -5,18 +5,12 @@ import { getDeliveryChargeInr, getTaxRatePercent } from '../config/env.js';
 
 const addToCart = async (req, res, next) => {
   try {
-    const { itemId } = req.body;
+    const itemId = String(req.body.itemId || '').trim();
     if (!itemId || !isValidObjectId(itemId)) {
       return res.status(400).json({ success: false, message: 'Valid itemId is required.' });
     }
 
-    const [userData, foodItem] = await Promise.all([
-      userModel.findById(req.user.id),
-      foodModel.findById(itemId).select('name available'),
-    ]);
-    if (!userData) {
-      return res.status(404).json({ success: false, message: 'User not found.' });
-    }
+    const foodItem = await foodModel.findById(itemId).select('name available').lean();
     if (!foodItem) {
       return res.status(404).json({ success: false, message: 'Menu item not found.' });
     }
@@ -24,11 +18,27 @@ const addToCart = async (req, res, next) => {
       return res.status(400).json({ success: false, message: `"${foodItem.name}" is currently unavailable.` });
     }
 
-    const cartData = { ...(userData.cartData || {}) };
-    cartData[itemId] = Math.min(50, (cartData[itemId] || 0) + 1);
+    const field = `cartData.${itemId}`;
+    // Atomic increment capped at 50 prevents lost updates when adding different items concurrently
+    let updated = await userModel
+      .findOneAndUpdate(
+        {
+          _id: req.user.id,
+          $or: [{ [field]: { $exists: false } }, { [field]: { $lt: 50 } }],
+        },
+        { $inc: { [field]: 1 } },
+        { new: true }
+      )
+      .select('cartData');
 
-    await userModel.findByIdAndUpdate(req.user.id, { cartData });
-    return res.json({ success: true, message: 'Added To Cart', cartData });
+    if (!updated) {
+      updated = await userModel.findById(req.user.id).select('cartData');
+      if (!updated) {
+        return res.status(404).json({ success: false, message: 'User not found.' });
+      }
+    }
+
+    return res.json({ success: true, message: 'Added To Cart', cartData: updated.cartData || {} });
   } catch (error) {
     return next(error);
   }
@@ -36,27 +46,39 @@ const addToCart = async (req, res, next) => {
 
 const removeFromCart = async (req, res, next) => {
   try {
-    const { itemId, removeAll } = req.body;
+    const itemId = String(req.body.itemId || '').trim();
+    const { removeAll } = req.body;
     if (!itemId || !isValidObjectId(itemId)) {
       return res.status(400).json({ success: false, message: 'Valid itemId is required.' });
     }
 
-    const userData = await userModel.findById(req.user.id);
-    if (!userData) {
+    const field = `cartData.${itemId}`;
+    let updated;
+
+    if (removeAll) {
+      updated = await userModel
+        .findByIdAndUpdate(req.user.id, { $unset: { [field]: '' } }, { new: true })
+        .select('cartData');
+    } else {
+      updated = await userModel
+        .findOneAndUpdate(
+          { _id: req.user.id, [field]: { $gt: 1 } },
+          { $inc: { [field]: -1 } },
+          { new: true }
+        )
+        .select('cartData');
+      if (!updated) {
+        updated = await userModel
+          .findByIdAndUpdate(req.user.id, { $unset: { [field]: '' } }, { new: true })
+          .select('cartData');
+      }
+    }
+
+    if (!updated) {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
 
-    const cartData = { ...(userData.cartData || {}) };
-    if (removeAll) {
-      delete cartData[itemId];
-    } else if (cartData[itemId] > 1) {
-      cartData[itemId] -= 1;
-    } else {
-      delete cartData[itemId];
-    }
-
-    await userModel.findByIdAndUpdate(req.user.id, { cartData });
-    return res.json({ success: true, message: 'Removed From Cart', cartData });
+    return res.json({ success: true, message: 'Removed From Cart', cartData: updated.cartData || {} });
   } catch (error) {
     return next(error);
   }

@@ -30,6 +30,14 @@ const createTransporter = () =>
     },
   });
 
+export const escapeHtml = (value) =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 const renderHeritageEmail = ({ heading, bodyHtml }) => `
   <div style="font-family: 'Manrope', Arial, sans-serif; background:#F5F0E6; padding:32px 16px; color:#211C19;">
     <div style="max-width:580px; margin:0 auto; background:#FBF8F2; border:1px solid #C6A77B; border-radius:8px; overflow:hidden;">
@@ -38,7 +46,7 @@ const renderHeritageEmail = ({ heading, bodyHtml }) => `
         <div style="font-family: Georgia, serif; font-size:24px; color:#F5F0E6; margin-top:4px;">THE UTOPIA RESORT</div>
       </div>
       <div style="padding:28px;">
-        <h2 style="font-family: Georgia, serif; color:#49362B; margin:0 0 14px;">${heading}</h2>
+        <h2 style="font-family: Georgia, serif; color:#49362B; margin:0 0 14px;">${escapeHtml(heading)}</h2>
         <div style="font-size:14px; line-height:1.7; color:#49362B;">${bodyHtml}</div>
         <hr style="border:none; border-top:1px solid rgba(198,167,123,0.4); margin:24px 0 16px;" />
         <p style="font-size:12px; color:#705D51; margin:0;">
@@ -118,7 +126,7 @@ export const dispatchNotification = async ({
       html ||
       renderHeritageEmail({
         heading: subject,
-        bodyHtml: `<p>Thank you for connecting with <strong>THE UTOPIA RESORT</strong>. Your request (${type}) has been received by our hospitality desk.</p>`,
+        bodyHtml: `<p>Thank you for connecting with <strong>THE UTOPIA RESORT</strong>. Your request (${escapeHtml(type)}) has been received by our hospitality desk.</p>`,
       });
 
     const sendResult = await sendWithRetry(
@@ -134,6 +142,9 @@ export const dispatchNotification = async ({
       adminEmail.toLowerCase() !== normalizedRecipient.toLowerCase() &&
       !['password_reset', 'email_verification'].includes(type)
     ) {
+      const safePayloadJson = escapeHtml(
+        JSON.stringify({ ...payload, resetUrl: undefined, verifyUrl: undefined }, null, 2)
+      );
       await transporter
         .sendMail({
           from,
@@ -141,11 +152,7 @@ export const dispatchNotification = async ({
           subject: `[Admin Alert] ${subject}`,
           html: renderHeritageEmail({
             heading: `New ${type} notification`,
-            bodyHtml: `<p>Event: ${type}</p><pre style="font-size:12px;">${JSON.stringify(
-              { ...payload, resetUrl: undefined, verifyUrl: undefined },
-              null,
-              2
-            )}</pre>`,
+            bodyHtml: `<p>Event: ${escapeHtml(type)}</p><pre style="font-size:12px;">${safePayloadJson}</pre>`,
           }),
         })
         .catch((err) => {

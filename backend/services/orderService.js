@@ -134,6 +134,22 @@ export const processStripeWebhookEvent = async (event) => {
     const session = event.data.object;
     const orderId = session.client_reference_id || session.metadata?.orderId;
     if (orderId && isValidObjectId(orderId) && session.payment_status === 'paid') {
+      const existing = await orderModel.findById(orderId).select('amount paymentStatus');
+      if (!existing) {
+        return { handled: false, reason: 'Order not found' };
+      }
+
+      // Verify currency & amount when provided by Stripe session
+      if (session.currency && String(session.currency).toLowerCase() !== 'inr') {
+        return { handled: false, reason: 'Currency mismatch' };
+      }
+      if (
+        typeof session.amount_total === 'number' &&
+        session.amount_total !== Math.round(existing.amount * 100)
+      ) {
+        return { handled: false, reason: 'Amount mismatch' };
+      }
+
       const updated = await orderModel.findOneAndUpdate(
         { _id: orderId, paymentStatus: { $ne: 'paid' } },
         {
