@@ -116,16 +116,16 @@ test.describe('Phase 4 — Full End-to-End Customer & Admin Workflows (Live Expr
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // 1. Homepage & ResAvenue booking link verification
+    // 1. Homepage, Prototype Banner & Zero External Redirects verification
     await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.getByText(/DEMO WEBSITE — Prototype for The Utopia Resort/i)).toBeVisible();
     await expect(
       page.getByRole('heading', { level: 1, name: /Where Heritage Meets Hospitality/i })
     ).toBeVisible();
-    const resAvenueHref = await page
-      .locator('a[href*="bookings.resavenue.com"]')
-      .first()
-      .getAttribute('href');
-    expect(resAvenueHref).toContain('regCode=VGTT0420');
+    const externalRedirectCount = await page
+      .locator('a[href*="theutopiaresort.com"], a[href*="resavenue.com"], a[href*="wa.me"], a[href^="tel:+918982249102"]')
+      .count();
+    expect(externalRedirectCount).toBe(0);
 
     // Hover complete resort building image to exercise Tilt3D
     const heroImg = page.locator('.royal-hero__building-img');
@@ -188,7 +188,11 @@ test.describe('Phase 4 — Full End-to-End Customer & Admin Workflows (Live Expr
     // Place a 2nd small COD order and verify customer can cancel eligible Food Processing order
     await page.goto('/dining', { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: /Add Dal Tadka Royal to cart/i }).click();
-    await page.goto('/order', { waitUntil: 'networkidle' });
+    await expect(page.getByLabel(/View cart, 1 items/i)).toBeVisible();
+    await page.getByLabel(/View cart, 1 items/i).click();
+    await page.waitForURL('**/cart');
+    await page.getByRole('button', { name: /Proceed to Checkout/i }).click();
+    await page.waitForURL('**/order');
     await page.fill('#co-firstName', 'E2E');
     await page.fill('#co-lastName', 'Customer');
     await page.fill('#co-email', 'e2e-customer@example.com');
@@ -253,6 +257,7 @@ test.describe('Phase 4 — Full End-to-End Customer & Admin Workflows (Live Expr
     await page.setViewportSize({ width: 1440, height: 900 });
 
     await page.goto(adminUrl, { waitUntil: 'networkidle' });
+    await expect(page.getByText(/DEMO ADMIN CONSOLE — Prototype Mode/i)).toBeVisible();
     await expect(page.getByText(/Utopia Admin Console/i)).toBeVisible();
 
     // Verify regular customer account is blocked from Admin Console (RBAC)
@@ -261,8 +266,8 @@ test.describe('Phase 4 — Full End-to-End Customer & Admin Workflows (Live Expr
     await page.getByRole('button', { name: /Sign In to Dashboard/i }).click();
     await expect(page.getByText(/Utopia Admin Console/i)).toBeVisible();
 
-    // Sign in as QA Admin
-    await page.fill('#admin-email', 'qa-admin@theutopiaresort.com');
+    // Sign in as QA Demo Admin
+    await page.fill('#admin-email', 'qa-admin@theutopiaresort.example.com');
     await page.fill('#admin-password', 'UtopiaAdmin#2026');
     await page.getByRole('button', { name: /Sign In to Dashboard/i }).click();
 

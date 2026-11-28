@@ -60,19 +60,14 @@ const StayPage = () => {
     <div className="stay-page">
       <PageHero
         image="/assets/rooms/suite-room.jpg"
-        imageAlt="Suite Room at THE UTOPIA RESORT Sanchi"
-        eyebrow="Accommodations · Sanchi"
+        imageAlt="Suite Room at THE UTOPIA RESORT"
+        eyebrow="Accommodations · Prototype Demo"
         title="Five Heritage Sanctuaries of Rest"
-        subtitle="Spread over two buildings and three floors, our rooms offer bay windows or balconies, tasteful interiors, and modern comforts."
+        subtitle="Explore sample room categories, illustrative nightly tariffs, and submit a demonstration stay inquiry — no external booking redirect or real charge."
         orientation="landscape"
       >
-        <HeritageButton
-          variant="gold"
-          size="md"
-          href={RESORT_INFO.booking.resAvenueSearchUrl}
-          target="_blank"
-        >
-          Live Availability on ResAvenue <ExternalLink size={15} />
+        <HeritageButton variant="gold" size="md" href="#stay-inquiry">
+          Request Demo Stay Inquiry
         </HeritageButton>
       </PageHero>
 
@@ -107,13 +102,13 @@ const StayPage = () => {
                   <HeritageButton
                     variant="primary"
                     size="md"
-                    href={RESORT_INFO.booking.resAvenueSearchUrl}
-                    target="_blank"
+                    href="#stay-inquiry"
+                    onClick={() => setInquiry((p) => ({ ...p, roomCategory: room.name }))}
                   >
-                    Book via ResAvenue <ExternalLink size={15} />
+                    Inquire About {room.name} (Demo)
                   </HeritageButton>
-                  <HeritageButton variant="secondary" size="md" href={RESORT_INFO.contact.phoneHref}>
-                    <Phone size={15} /> Call Front Desk
+                  <HeritageButton variant="secondary" size="md" to="/contact">
+                    <Phone size={15} /> Sample Front Desk
                   </HeritageButton>
                 </div>
               </div>
@@ -144,9 +139,9 @@ const StayPage = () => {
         <div className="heritage-container">
           <div className="stay-inquiry-panel">
             <SectionHeading
-              eyebrow="Custom Stay & Group Block Inquiry"
-              title="Request a Personalized Stay Inquiry"
-              subtitle="For live instant bookings, use the ResAvenue engine above. For family group blocks or custom requests, send an inquiry directly to our front desk (subject to confirmation)."
+              eyebrow="Demo Stay Inquiry Form"
+              title="Request a Sample Stay Inquiry"
+              subtitle="Submit a demonstration stay inquiry below. In Prototype Mode, no external booking is made and submissions appear in the Demo Admin Console for review."
             />
 
             {submitted ? (

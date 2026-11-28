@@ -101,7 +101,7 @@ const ContactPage = () => {
                     <MapPin size={19} />
                   </div>
                   <div className="contact-detail-content">
-                    <h3>Official Address</h3>
+                    <h3>Sample Address (Prototype)</h3>
                     <p>{RESORT_INFO.address.full}</p>
                   </div>
                 </div>
@@ -111,10 +111,8 @@ const ContactPage = () => {
                     <Phone size={19} />
                   </div>
                   <div className="contact-detail-content">
-                    <h3>Telephone &amp; Front Desk</h3>
-                    <p>
-                      <a href={RESORT_INFO.contact.phoneHref}>{RESORT_INFO.contact.phoneDisplay}</a>
-                    </p>
+                    <h3>Demo Front Desk Number</h3>
+                    <p>{RESORT_INFO.contact.phoneDisplay}</p>
                   </div>
                 </div>
 
@@ -123,47 +121,27 @@ const ContactPage = () => {
                     <Mail size={19} />
                   </div>
                   <div className="contact-detail-content">
-                    <h3>Official Emails</h3>
+                    <h3>Sample Demo Emails</h3>
                     <div className="contact-email-stack">
-                      <a href={RESORT_INFO.contact.emailHref}>{RESORT_INFO.contact.email}</a>
-                      <a href={RESORT_INFO.contact.secondaryEmailHref}>
-                        {RESORT_INFO.contact.secondaryEmail}
-                      </a>
+                      <span>{RESORT_INFO.contact.email}</span>
+                      <span>{RESORT_INFO.contact.secondaryEmail}</span>
                     </div>
                   </div>
                 </div>
               </div>
 
               <div className="contact-action-grid">
-                <HeritageButton variant="primary" size="md" fullWidth href={RESORT_INFO.contact.phoneHref}>
-                  <Phone size={15} /> Call Now
+                <HeritageButton variant="primary" size="md" fullWidth to="/stay">
+                  Demo Stay Inquiry
                 </HeritageButton>
-                <HeritageButton
-                  variant="secondary"
-                  size="md"
-                  fullWidth
-                  href={RESORT_INFO.contact.whatsappHref}
-                  target="_blank"
-                >
-                  <MessageCircle size={15} /> WhatsApp
+                <HeritageButton variant="secondary" size="md" fullWidth to="/dining">
+                  Dining &amp; Menu Demo
                 </HeritageButton>
-                <HeritageButton
-                  variant="secondary"
-                  size="md"
-                  fullWidth
-                  href={RESORT_INFO.contact.mapsHref}
-                  target="_blank"
-                >
-                  <MapPin size={15} /> Google Maps
+                <HeritageButton variant="secondary" size="md" fullWidth to="/weddings">
+                  Event Consultation
                 </HeritageButton>
-                <HeritageButton
-                  variant="gold"
-                  size="md"
-                  fullWidth
-                  href={RESORT_INFO.booking.resAvenueSearchUrl}
-                  target="_blank"
-                >
-                  Book Stay <ExternalLink size={15} />
+                <HeritageButton variant="gold" size="md" fullWidth to="/gallery">
+                  Photo Gallery
                 </HeritageButton>
               </div>
             </div>

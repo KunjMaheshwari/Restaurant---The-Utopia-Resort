@@ -25,21 +25,11 @@ const ResortStory = () => {
               <strong>{RESORT_INFO.restaurantName}</strong>.
             </p>
             <div className="resort-story__actions">
-              <HeritageButton
-                variant="primary"
-                size="md"
-                href={RESORT_INFO.booking.resAvenueSearchUrl}
-                target="_blank"
-              >
-                Book Your Stay (ResAvenue) <ExternalLink size={15} />
+              <HeritageButton variant="primary" size="md" to="/stay">
+                Explore Sample Rooms
               </HeritageButton>
-              <HeritageButton
-                variant="secondary"
-                size="md"
-                href={RESORT_INFO.links.mainWebsite}
-                target="_blank"
-              >
-                Official Website <ExternalLink size={15} />
+              <HeritageButton variant="secondary" size="md" to="/contact">
+                Demo Concierge Desk
               </HeritageButton>
             </div>
           </div>

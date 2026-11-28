@@ -132,13 +132,8 @@ const Home = () => {
                 <HeritageButton variant="gold" size="md" to="/dining">
                   Order Food Online <ArrowRight size={16} />
                 </HeritageButton>
-                <HeritageButton
-                  variant="outline-light"
-                  size="md"
-                  href={RESORT_INFO.links.menuPdf}
-                  target="_blank"
-                >
-                  Official Menu PDF <ExternalLink size={15} />
+                <HeritageButton variant="outline-light" size="md" to="/dining#reservations">
+                  Reserve a Table (Demo) <ArrowRight size={15} />
                 </HeritageButton>
               </div>
             </div>
@@ -207,13 +202,8 @@ const Home = () => {
                 <HeritageButton variant="primary" size="md" to="/weddings">
                   Plan Your Event <ArrowRight size={16} />
                 </HeritageButton>
-                <HeritageButton
-                  variant="secondary"
-                  size="md"
-                  href={RESORT_INFO.links.salonBrochurePdf}
-                  target="_blank"
-                >
-                  Utopia Salon Brochure <ExternalLink size={15} />
+                <HeritageButton variant="secondary" size="md" to="/experiences">
+                  Explore Salon &amp; Grounds <ArrowRight size={15} />
                 </HeritageButton>
               </div>
             </div>
@@ -278,41 +268,26 @@ const Home = () => {
               <h2 className="editorial-title">We Look Forward to Welcoming You</h2>
               <p className="editorial-body">{RESORT_INFO.address.full}</p>
               <div className="concierge-links">
-                <a href={RESORT_INFO.contact.phoneHref}>
+                <Link to="/contact">
                   <Phone size={15} /> {RESORT_INFO.contact.phoneDisplay}
-                </a>
-                <a href={RESORT_INFO.contact.emailHref}>
+                </Link>
+                <Link to="/contact">
                   <Mail size={15} /> {RESORT_INFO.contact.email}
-                </a>
-                <a href={RESORT_INFO.contact.secondaryEmailHref}>
+                </Link>
+                <Link to="/contact">
                   <Mail size={15} /> {RESORT_INFO.contact.secondaryEmail}
-                </a>
+                </Link>
               </div>
             </div>
             <div className="concierge-actions">
-              <HeritageButton
-                variant="gold"
-                size="md"
-                href={RESORT_INFO.booking.resAvenueSearchUrl}
-                target="_blank"
-              >
-                Book Your Stay <ExternalLink size={15} />
+              <HeritageButton variant="gold" size="md" to="/stay">
+                Request Demo Stay <ArrowRight size={15} />
               </HeritageButton>
-              <HeritageButton
-                variant="secondary"
-                size="md"
-                href={RESORT_INFO.contact.whatsappHref}
-                target="_blank"
-              >
-                <MessageCircle size={15} /> WhatsApp
+              <HeritageButton variant="secondary" size="md" to="/contact">
+                <MessageCircle size={15} /> Concierge Inquiry
               </HeritageButton>
-              <HeritageButton
-                variant="secondary"
-                size="md"
-                href={RESORT_INFO.contact.mapsHref}
-                target="_blank"
-              >
-                <MapPin size={15} /> Directions
+              <HeritageButton variant="secondary" size="md" to="/contact">
+                <MapPin size={15} /> Sample Location Info
               </HeritageButton>
               <HeritageButton variant="ghost" size="md" to="/contact">
                 Contact Desk <ArrowRight size={15} />

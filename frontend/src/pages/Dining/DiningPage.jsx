@@ -22,15 +22,10 @@ const DiningPage = () => {
         subtitle="Authentic pure vegetarian North Indian, regional, and multi-cuisine dishes freshly crafted for in-room delivery, takeaway, or unhurried restaurant dining."
       >
         <HeritageButton variant="gold" size="md" href="#explore-menu">
-          Browse &amp; Order Online
+          Browse &amp; Order Online (Demo)
         </HeritageButton>
-        <HeritageButton
-          variant="outline-light"
-          size="md"
-          href={RESORT_INFO.links.menuPdf}
-          target="_blank"
-        >
-          Official Menu PDF <ExternalLink size={15} />
+        <HeritageButton variant="outline-light" size="md" href="#reservations">
+          Reserve a Table (Demo)
         </HeritageButton>
       </PageHero>
 

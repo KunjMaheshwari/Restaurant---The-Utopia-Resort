@@ -1,52 +1,48 @@
-// Official verified property, room, restaurant, facility, and booking metadata
-// Source of Truth: https://theutopiaresort.com/
+import { PROTOTYPE_CONFIG } from './prototypeConfig';
+
+// Centralized property, room, restaurant, facility, and booking metadata.
+// In Prototype Mode (default), all contact details, prices, and booking links use
+// clearly labelled sample data and internal prototype routes (zero external redirects).
 export const RESORT_INFO = {
+  isPrototype: PROTOTYPE_CONFIG.isPrototype,
   brandName: 'THE UTOPIA RESORT',
   brandTitleCase: 'The Utopia Resort',
-  legalEntity: 'A unit of Vijaykul Hospitality India Pvt. Ltd.',
+  legalEntity: 'Prototype Presentation for The Utopia Resort Management',
   tagline: 'Stay Beyond Imagination',
   restaurantName: 'Utopia Pure Vegetarian Restaurant',
-  restaurantSubtitle: '100% Pure Vegetarian Multi-Cuisine Dining',
+  restaurantSubtitle: '100% Pure Vegetarian Multi-Cuisine Dining (Sample Menu)',
   address: {
-    line1: 'Bhopal Vidisha Highway',
-    city: 'Sanchi',
-    district: 'District Raisen',
-    state: 'Madhya Pradesh',
-    postalCode: '464661',
-    country: 'India',
-    full: 'Bhopal Vidisha Highway, Sanchi, District Raisen, Madhya Pradesh – 464661',
+    line1: PROTOTYPE_CONFIG.demoContact.addressLine1,
+    city: PROTOTYPE_CONFIG.demoContact.city,
+    district: PROTOTYPE_CONFIG.demoContact.district,
+    state: PROTOTYPE_CONFIG.demoContact.state,
+    postalCode: PROTOTYPE_CONFIG.demoContact.postalCode,
+    country: PROTOTYPE_CONFIG.demoContact.country,
+    full: PROTOTYPE_CONFIG.demoContact.fullAddress,
   },
   contact: {
-    phoneDisplay: '+91-8982249102',
-    phoneHref: 'tel:+918982249102',
-    whatsappHref:
-      'https://wa.me/918982249102?text=Hello%20The%20Utopia%20Resort%2C%20I%20would%20like%20to%20inquire%20about%20a%20stay%2C%20dining%2C%20or%20event.',
-    email: 'utopiasanchi@gmail.com',
-    emailHref: 'mailto:utopiasanchi@gmail.com',
-    secondaryEmail: 'vijaykulsanchi@gmail.com',
-    secondaryEmailHref: 'mailto:vijaykulsanchi@gmail.com',
-    mapsHref:
-      'https://www.google.com/maps/search/?api=1&query=The+Utopia+Resort+Bhopal+Vidisha+Highway+Sanchi+Madhya+Pradesh+464661',
+    phoneDisplay: PROTOTYPE_CONFIG.demoContact.phoneDisplay,
+    phoneHref: '/contact',
+    whatsappHref: '/contact',
+    email: PROTOTYPE_CONFIG.demoContact.email,
+    emailHref: '/contact',
+    secondaryEmail: PROTOTYPE_CONFIG.demoContact.secondaryEmail,
+    secondaryEmailHref: '/contact',
+    mapsHref: '/contact',
   },
   booking: {
-    resAvenueSearchUrl: 'https://bookings.resavenue.com/resBooking/search?regCode=VGTT0420',
-    resAvenueFormAction: 'https://bookings.resavenue.com/resBooking4/searchRooms',
-    resAvenueDirectPayUrl: 'https://crs.resavenue.com/res_mars_new/proceedtoPayment?pid=VGTT0420',
-    regCode: 'VGTT0420',
+    stayInquiryRoute: '/stay#stay-inquiry',
+    diningRoute: '/dining',
+    contactRoute: '/contact',
+    modeLabel: PROTOTYPE_CONFIG.demoBooking.label,
+    caption: PROTOTYPE_CONFIG.demoBooking.caption,
   },
   links: {
-    mainWebsite: 'https://theutopiaresort.com/',
-    menuPdf: 'https://theutopiaresort.com/the-second-wife-multicuisine-restaurant-sanchi-menu.pdf',
-    menuPdfAlt: 'https://theutopiaresort.com/wp-content/uploads/2023/04/Menu.pdf',
-    salonBrochurePdf:
-      'https://theutopiaresort.com/wp-content/uploads/2026/04/Utopia-Salon-Brochure-Booklet-Final-3-1.pdf',
-    privacyPolicy: 'https://theutopiaresort.com/privacy-policy/',
-    refundPolicy: 'https://theutopiaresort.com/refund-policy/',
-    cancellationPolicy: 'https://theutopiaresort.com/cancellation-policy/',
-    termsAndConditions: 'https://theutopiaresort.com/terms-and-conditions/',
-    facebook: 'https://www.facebook.com/profile.php?id=100087242258411&mibextid=LQQJ4d',
-    twitter: 'https://twitter.com/utopia_resort?s=21&t=RhqxyEU3try5wJNYhykdeg',
-    instagram: 'https://instagram.com/theutopiaresort?igshid=YmMyMTA2M2Y=',
+    menuRoute: '/dining#explore-menu',
+    experiencesRoute: '/experiences',
+    weddingsRoute: '/weddings',
+    contactRoute: '/contact',
+    galleryRoute: '/gallery',
   },
   facilities: [
     {
@@ -94,9 +90,10 @@ export const RESORT_INFO = {
     {
       id: 'suite-room',
       name: 'Suite Room',
-      badge: 'Signature Stay',
+      badge: 'Signature Stay · Sample ₹7,500/night',
+      samplePrice: '₹7,500 / night (Sample)',
       image: '/assets/rooms/suite-room.jpg',
-      alt: 'Suite Room interior at The Utopia Resort Sanchi',
+      alt: 'Suite Room interior at The Utopia Resort',
       description:
         'Our spacious signature accommodation designed for guests seeking elevated royal comfort, tasteful interiors, and tranquil views across The Utopia Resort.',
       highlights: ['Spacious Suite Layout', 'Bay Window / Balcony', '24×7 Room Service'],
@@ -104,17 +101,19 @@ export const RESORT_INFO = {
     {
       id: 'premier-room',
       name: 'Premier Room',
-      badge: 'Family Favorite · 300+ sq. ft.',
+      badge: 'Family Favorite · Sample ₹5,800/night',
+      samplePrice: '₹5,800 / night (Sample)',
       image: '/assets/rooms/premier-room.jpg',
-      alt: 'Premier Room with twin king-sized beds at The Utopia Resort Sanchi',
+      alt: 'Premier Room with twin king-sized beds at The Utopia Resort',
       description:
-        'Over 300 square feet featuring two king-sized double beds and lush greenery views — ideal for relaxing family vacations in Sanchi.',
+        'Over 300 square feet featuring two king-sized double beds and lush greenery views — ideal for relaxing family vacations.',
       highlights: ['300+ Sq. Ft. Area', 'Two King-Sized Beds', 'Lush Greenery View'],
     },
     {
       id: 'cottage-family-room',
       name: 'Cottage Family Room',
-      badge: 'Nature Retreat',
+      badge: 'Nature Retreat · Sample ₹6,400/night',
+      samplePrice: '₹6,400 / night (Sample)',
       image: '/assets/rooms/cottage-family-room.jpg',
       alt: 'Cottage Family Room surrounded by greenery at The Utopia Resort',
       description:
@@ -124,9 +123,10 @@ export const RESORT_INFO = {
     {
       id: 'deluxe-room',
       name: 'Deluxe Room',
-      badge: 'Modern Comfort',
+      badge: 'Modern Comfort · Sample ₹4,500/night',
+      samplePrice: '₹4,500 / night (Sample)',
       image: '/assets/rooms/deluxe-room.jpg',
-      alt: 'Deluxe Room with Queen-size bed at The Utopia Resort Sanchi',
+      alt: 'Deluxe Room with Queen-size bed at The Utopia Resort',
       description:
         'Thoughtfully crafted for the modern traveler seeking leisurely comfort, furnished with a spacious Queen-size bed and scenic resort views.',
       highlights: ['Spacious Queen Bed', 'Tasteful Interiors', 'Modern Room Amenities'],
@@ -134,9 +134,10 @@ export const RESORT_INFO = {
     {
       id: 'interconnected-room',
       name: 'Interconnected Room',
-      badge: 'Groups & Families',
+      badge: 'Groups & Families · Sample ₹8,200/night',
+      samplePrice: '₹8,200 / night (Sample)',
       image: '/assets/rooms/interconnected-room.jpg',
-      alt: 'Interconnected Room with garden balcony at The Utopia Resort Sanchi',
+      alt: 'Interconnected Room with garden balcony at The Utopia Resort',
       description:
         'Adjoining rooms with private balcony views overlooking manicured gardens — offering both togetherness and privacy for families and groups.',
       highlights: ['Adjoining Rooms', 'Private Balcony', 'Garden Views'],
@@ -148,7 +149,7 @@ export const RESORT_INFO = {
       eyebrow: 'Leisure',
       title: 'Outdoor Swimming Pool',
       image: '/assets/pool/resort-pool.webp',
-      alt: 'Outdoor swimming pool at The Utopia Resort Sanchi',
+      alt: 'Outdoor swimming pool at The Utopia Resort',
       description:
         'Unwind and escape the afternoon sun beside our refreshing outdoor swimming pool set within landscaped resort grounds.',
     },
@@ -166,7 +167,7 @@ export const RESORT_INFO = {
       eyebrow: 'Celebrations',
       title: 'Weddings, Banquets & Conferences',
       image: '/assets/banquet/wedding-banquet.webp',
-      alt: 'Banquet and celebration venue at The Utopia Resort Sanchi',
+      alt: 'Banquet and celebration venue at The Utopia Resort',
       description:
         'Customizable Mahal-style halls with separate entrances, manicured gardens, and banquet venues for royal weddings, anniversaries, and corporate meetings.',
     },
@@ -177,7 +178,7 @@ export const RESORT_INFO = {
       image: '/assets/resort/resort-grounds-2.webp',
       alt: 'Landscaped gardens and heritage facade at The Utopia Resort',
       description:
-        'Prepare for celebrations at our on-site Utopia Salon and stroll across serene manicured lawns near historic Sanchi.',
+        'Prepare for celebrations at our on-site Utopia Salon and stroll across serene manicured lawns.',
     },
   ],
 };

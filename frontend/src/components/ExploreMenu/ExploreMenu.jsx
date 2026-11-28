@@ -34,13 +34,8 @@ const ExploreMenu = ({ category, setCategory }) => {
             subtitle="Crafted with fresh ingredients and timeless Indian culinary care. Filter by course or browse the complete restaurant menu."
             showDivider={false}
           />
-          <HeritageButton
-            variant="secondary"
-            size="sm"
-            href={RESORT_INFO.links.menuPdf}
-            target="_blank"
-          >
-            <FileText size={15} /> Full Menu PDF
+          <HeritageButton variant="secondary" size="sm" href="#reservations">
+            <FileText size={15} /> Reserve a Table
           </HeritageButton>
         </div>
 

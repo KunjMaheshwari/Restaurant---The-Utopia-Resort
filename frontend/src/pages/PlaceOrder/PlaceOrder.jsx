@@ -18,9 +18,9 @@ const PlaceOrder = () => {
     lastName: '',
     email: '',
     street: '',
-    city: 'Sanchi',
+    city: 'Sanchi Region (Demo)',
     state: 'Madhya Pradesh',
-    zipcode: '464661',
+    zipcode: '000000',
     country: 'India',
     phone: '',
   });

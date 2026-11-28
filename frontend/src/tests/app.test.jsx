@@ -62,10 +62,11 @@ describe('THE UTOPIA RESORT — Royal Heritage Modernism Frontend', () => {
     expect(screen.getByRole('heading', { name: 'Deluxe Room' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Interconnected Room' })).toBeInTheDocument();
 
-    // Verified official contact details
-    expect(screen.getAllByText(/\+91-8982249102/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/utopiasanchi@gmail\.com/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/vijaykulsanchi@gmail\.com/).length).toBeGreaterThan(0);
+    // Verified prototype banner and sample contact details
+    expect(screen.getAllByText(/DEMO WEBSITE — Prototype for The Utopia Resort/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\+91 00000 00000/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/demo@theutopiaresort\.example\.com/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/concierge-demo@theutopiaresort\.example\.com/).length).toBeGreaterThan(0);
   });
 
   it('loads pure vegetarian menu on /dining, filters by search, and persists cart', async () => {
@@ -113,10 +114,10 @@ describe('THE UTOPIA RESORT — Royal Heritage Modernism Frontend', () => {
     expect(screen.getByLabelText(/Your Message/i)).toBeInTheDocument();
   });
 
-  it('renders dedicated /stay page with ResAvenue booking bar and stay inquiry form', async () => {
+  it('renders dedicated /stay page with sample booking bar and demo stay inquiry form', async () => {
     renderApp('/stay');
     await waitFor(() => {
-      expect(screen.getByText(/Request a Personalized Stay Inquiry/i)).toBeInTheDocument();
+      expect(screen.getByText(/Request a Sample Stay Inquiry/i)).toBeInTheDocument();
     });
     expect(screen.getByLabelText(/Guest Name/i)).toBeInTheDocument();
   });

@@ -7,6 +7,7 @@ import Navbar from './components/Navbar/Navbar';
 import Footer from './components/Footer/Footer';
 import LoginPopup from './components/LoginPopup/LoginPopup';
 import ScrollProgress from './components/ui/ScrollProgress';
+import PrototypeBanner from './components/ui/PrototypeBanner';
 import Home from './pages/Home/Home';
 import { LoadingState } from './components/ui/StateViews';
 
@@ -63,6 +64,7 @@ const App = () => {
         </a>
         <ToastContainer position="bottom-right" autoClose={3200} theme="colored" />
         {showLogin && <LoginPopup setShowLogin={setShowLogin} />}
+        <PrototypeBanner />
         <Navbar setShowLogin={setShowLogin} />
         <main id="main-content" className="app-main">
           <Suspense fallback={<RouteFallback />}>

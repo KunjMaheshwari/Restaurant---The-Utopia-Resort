@@ -38,16 +38,11 @@ const RoomsShowcase = () => {
                   ))}
                 </ul>
                 <div className="room-card__footer">
-                  <HeritageButton
-                    variant="primary"
-                    size="sm"
-                    href={RESORT_INFO.booking.resAvenueSearchUrl}
-                    target="_blank"
-                  >
-                    Book Your Stay <ExternalLink size={14} />
+                  <HeritageButton variant="primary" size="sm" to="/stay">
+                    Request Demo Stay
                   </HeritageButton>
-                  <HeritageButton variant="ghost" size="sm" href={RESORT_INFO.contact.phoneHref}>
-                    Call Desk
+                  <HeritageButton variant="ghost" size="sm" to="/contact">
+                    Demo Desk
                   </HeritageButton>
                 </div>
               </div>

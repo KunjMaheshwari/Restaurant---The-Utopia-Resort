@@ -38,13 +38,8 @@ const ExperiencesPage = () => (
               Escape the afternoon sun in our serene outdoor swimming pool surrounded by manicured
               greenery — a tranquil centerpiece of THE UTOPIA RESORT experience.
             </p>
-            <HeritageButton
-              variant="primary"
-              size="md"
-              href={RESORT_INFO.booking.resAvenueSearchUrl}
-              target="_blank"
-            >
-              Book Your Stay <ExternalLink size={15} />
+            <HeritageButton variant="primary" size="md" to="/stay">
+              Request Demo Stay
             </HeritageButton>
           </div>
         </Reveal>
@@ -63,13 +58,8 @@ const ExperiencesPage = () => (
               strolling through blooming garden pathways at dusk, every corner of the resort invites
               you to slow down.
             </p>
-            <HeritageButton
-              variant="secondary"
-              size="md"
-              href={RESORT_INFO.links.salonBrochurePdf}
-              target="_blank"
-            >
-              View Salon Brochure (PDF) <ExternalLink size={15} />
+            <HeritageButton variant="secondary" size="md" to="/contact">
+              Inquire About Salon Services (Demo)
             </HeritageButton>
           </div>
           <figure className="stay-room-spread__media">

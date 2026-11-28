@@ -1,8 +1,8 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ArrowRight, ExternalLink, MapPin } from 'lucide-react';
+import { ArrowRight, MapPin } from 'lucide-react';
 import { resortMedia } from '../../assets/assets';
-import { RESORT_INFO } from '../../config/resortInfo';
 import HeritageButton from '../ui/HeritageButton';
 import Tilt3D from '../ui/Tilt3D';
 import './Header.css';
@@ -93,13 +93,9 @@ const Header = () => {
             </div>
             <div>
               <span>Reservations</span>
-              <a
-                href={RESORT_INFO.booking.resAvenueSearchUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Book via ResAvenue <ExternalLink size={12} />
-              </a>
+              <Link to="/stay#stay-inquiry">
+                Request Demo Stay <ArrowRight size={12} />
+              </Link>
             </div>
           </motion.div>
         </div>

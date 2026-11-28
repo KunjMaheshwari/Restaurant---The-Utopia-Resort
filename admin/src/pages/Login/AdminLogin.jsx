@@ -48,7 +48,7 @@ const AdminLogin = () => {
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="admin@theutopiaresort.com"
+            placeholder="admin@theutopiaresort.example.com"
             required
           />
         </div>

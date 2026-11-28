@@ -105,13 +105,7 @@ const WeddingEvents = () => {
                 <Sparkles size={15} />
                 <span>
                   On-site Utopia Salon —{' '}
-                  <a
-                    href={RESORT_INFO.links.salonBrochurePdf}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    View Salon Brochure (PDF)
-                  </a>
+                  <a href="/experiences">Explore Salon &amp; Resort Experiences</a>
                 </span>
               </div>
             </div>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Calendar, ExternalLink, Users } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowRight, Calendar, Users } from 'lucide-react';
 import { RESORT_INFO } from '../../config/resortInfo';
 import HeritageButton from '../ui/HeritageButton';
 import './StayBookingBar.css';
@@ -7,38 +8,33 @@ import './StayBookingBar.css';
 const addDaysISO = (days) => {
   const d = new Date();
   d.setDate(d.getDate() + days);
-  return d.toISOString().split('T')[0];
-};
-
-const formatResAvenueDate = (isoDate) => {
-  if (!isoDate) return '';
-  const [y, m, d] = isoDate.split('-');
-  return `${d}/${m}/${y}`;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 };
 
 const StayBookingBar = () => {
+  const navigate = useNavigate();
   const [checkIn, setCheckIn] = useState(addDaysISO(1));
   const [checkOut, setCheckOut] = useState(addDaysISO(2));
   const [adults, setAdults] = useState('2');
   const [children, setChildren] = useState('0');
 
-  return (
-    <section className="stay-booking-strip" aria-label="Book your stay via ResAvenue">
-      <div className="heritage-container">
-        <form
-          className="stay-booking-bar"
-          action={RESORT_INFO.booking.resAvenueFormAction}
-          method="post"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <input type="hidden" name="regCode" value={RESORT_INFO.booking.regCode} />
-          <input type="hidden" name="curr" value="INR" />
-          <input type="hidden" name="arr_date" value={formatResAvenueDate(checkIn)} />
-          <input type="hidden" name="dep_date" value={formatResAvenueDate(checkOut)} />
-          <input type="hidden" name="arrDate" value={formatResAvenueDate(checkIn)} />
-          <input type="hidden" name="depDate" value={formatResAvenueDate(checkOut)} />
+  const handleDemoBooking = (e) => {
+    e.preventDefault();
+    const params = new URLSearchParams({ checkIn, checkOut, adults, children });
+    navigate(`/stay?${params.toString()}#stay-inquiry`);
+    setTimeout(() => {
+      const el = document.getElementById('stay-inquiry');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }, 120);
+  };
 
+  return (
+    <section className="stay-booking-strip" aria-label="Sample stay inquiry bar">
+      <div className="heritage-container">
+        <form className="stay-booking-bar" onSubmit={handleDemoBooking}>
           <div className="stay-booking-field">
             <label htmlFor="stay-checkin">
               <Calendar size={14} /> Check-In
@@ -80,7 +76,7 @@ const StayBookingBar = () => {
             </label>
             <select
               id="stay-adults"
-              name="adult_1"
+              name="adults"
               value={adults}
               onChange={(e) => setAdults(e.target.value)}
             >
@@ -96,7 +92,7 @@ const StayBookingBar = () => {
             <label htmlFor="stay-children">Children</label>
             <select
               id="stay-children"
-              name="child_1"
+              name="children"
               value={children}
               onChange={(e) => setChildren(e.target.value)}
             >
@@ -110,10 +106,10 @@ const StayBookingBar = () => {
 
           <div className="stay-booking-cta">
             <HeritageButton type="submit" variant="gold" size="md" fullWidth>
-              Book Your Stay <ExternalLink size={15} />
+              {RESORT_INFO.booking.modeLabel} <ArrowRight size={15} />
             </HeritageButton>
             <span className="stay-booking-caption">
-              Opens official ResAvenue booking engine
+              {RESORT_INFO.booking.caption}
             </span>
           </div>
         </form>

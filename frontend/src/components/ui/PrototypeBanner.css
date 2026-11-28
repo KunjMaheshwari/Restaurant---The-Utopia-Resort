@@ -1,0 +1,44 @@
+.prototype-banner {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1050;
+  background: rgba(33, 28, 25, 0.96);
+  backdrop-filter: blur(8px);
+  color: #f5f0e6;
+  border-top: 1px solid rgba(214, 183, 122, 0.55);
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.prototype-banner__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem 0.85rem;
+  padding-top: 0.42rem;
+  padding-bottom: 0.42rem;
+  text-align: center;
+}
+
+.prototype-banner__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #d6b77a;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+}
+
+.prototype-banner__text {
+  color: rgba(245, 240, 230, 0.86);
+}
+
+@media (max-width: 640px) {
+  .prototype-banner__text {
+    display: none;
+  }
+}

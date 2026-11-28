@@ -93,14 +93,9 @@ const Navbar = ({ setShowLogin }) => {
             Order Food
           </Link>
 
-          <a
-            href={RESORT_INFO.booking.resAvenueSearchUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="royal-nav__book-cta"
-          >
-            Book Your Stay <ExternalLink size={12} />
-          </a>
+          <Link to="/stay#stay-inquiry" className="royal-nav__book-cta">
+            {RESORT_INFO.booking.modeLabel}
+          </Link>
 
           <Link
             to="/cart"
@@ -218,10 +213,10 @@ const Navbar = ({ setShowLogin }) => {
                 variant="gold"
                 size="md"
                 fullWidth
-                href={RESORT_INFO.booking.resAvenueSearchUrl}
-                target="_blank"
+                to="/stay"
+                onClick={() => setMobileOpen(false)}
               >
-                Book Your Stay <ExternalLink size={14} />
+                {RESORT_INFO.booking.modeLabel}
               </HeritageButton>
               <HeritageButton variant="outline-light" size="md" fullWidth to="/dining">
                 Order Food Online

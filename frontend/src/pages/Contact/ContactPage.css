@@ -69,6 +69,12 @@
   flex-shrink: 0;
 }
 
+.contact-detail-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .contact-detail-content h3 {
   font-family: var(--font-display);
   font-size: 1.25rem;
@@ -78,10 +84,12 @@
 }
 
 .contact-detail-content p,
-.contact-detail-content a {
+.contact-detail-content a,
+.contact-detail-content span {
   font-size: var(--text-sm);
   color: var(--color-royal-brown);
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .contact-detail-content a:hover {
@@ -93,6 +101,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .contact-action-grid {
