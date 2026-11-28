@@ -1,12 +1,12 @@
-import React, { useContext, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React, { useContext, useEffect, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   ExternalLink,
   LogOut,
   Menu,
-  Search,
   ShoppingBag,
   User,
+  UserCircle,
   UtensilsCrossed,
   X,
 } from 'lucide-react';
@@ -17,52 +17,40 @@ import HeritageButton from '../ui/HeritageButton';
 import './Navbar.css';
 
 const NAV_LINKS = [
-  { id: 'home', label: 'Home', hash: '#top' },
-  { id: 'rooms', label: 'Rooms', hash: '#rooms' },
-  { id: 'menu', label: 'Restaurant', hash: '#explore-menu' },
-  { id: 'weddings', label: 'Weddings', hash: '#weddings' },
-  { id: 'gallery', label: 'Gallery', hash: '#gallery' },
-  { id: 'location', label: 'Contact', hash: '#location' },
+  { to: '/', label: 'Home', end: true },
+  { to: '/stay', label: 'Stay' },
+  { to: '/dining', label: 'Dining' },
+  { to: '/experiences', label: 'Experiences' },
+  { to: '/weddings', label: 'Weddings & Events' },
+  { to: '/gallery', label: 'Gallery' },
+  { to: '/contact', label: 'Contact' },
 ];
+
+const HERO_ROUTES = ['/', '/stay', '/dining', '/experiences', '/weddings', '/gallery', '/contact'];
 
 const Navbar = ({ setShowLogin }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const { getTotalCartCount, token, logout } = useContext(StoreContext);
   const navigate = useNavigate();
   const location = useLocation();
+
   const cartCount = getTotalCartCount();
+  const hasHeroHeader = HERO_ROUTES.includes(location.pathname);
+  const isTransparent = hasHeroHeader && !scrolled && !mobileOpen;
 
-  const handleSectionLink = (hash) => {
-    setMobileOpen(false);
-    if (location.pathname !== '/') {
-      navigate('/');
-      setTimeout(() => {
-        const target = document.querySelector(hash);
-        if (target) target.scrollIntoView({ behavior: 'smooth' });
-      }, 150);
-    } else {
-      const target = document.querySelector(hash);
-      if (target) target.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 36);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
-  const handleSearchClick = () => {
+  useEffect(() => {
     setMobileOpen(false);
-    const focusSearch = () => {
-      const searchEl = document.getElementById('menu-search-input');
-      if (searchEl) {
-        searchEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        searchEl.focus();
-      }
-    };
-    if (location.pathname !== '/') {
-      navigate('/');
-      setTimeout(focusSearch, 200);
-    } else {
-      focusSearch();
-    }
-  };
+    setProfileOpen(false);
+  }, [location.pathname]);
 
   const handleLogout = () => {
     setProfileOpen(false);
@@ -72,79 +60,87 @@ const Navbar = ({ setShowLogin }) => {
   };
 
   return (
-    <header className="site-navbar">
-      <div className="heritage-container site-navbar__inner">
-        <Link to="/" className="site-navbar__brand" aria-label="THE UTOPIA RESORT Home">
-          <img className="site-navbar__logo" src={assets.logo} alt="THE UTOPIA RESORT" />
-          <div className="site-navbar__brand-text">
-            <span className="site-navbar__brand-name">{RESORT_INFO.brandName}</span>
-            <span className="site-navbar__brand-sub">Sanchi · Pure Veg Dining &amp; Stay</span>
+    <header
+      className={`royal-nav ${isTransparent ? 'royal-nav--transparent' : 'royal-nav--solid'}`}
+    >
+      <div className="heritage-container royal-nav__inner">
+        <Link to="/" className="royal-nav__brand" aria-label="THE UTOPIA RESORT Home">
+          <img className="royal-nav__logo" src={assets.logo} alt="THE UTOPIA RESORT" />
+          <div className="royal-nav__brand-text">
+            <span className="royal-nav__brand-name">{RESORT_INFO.brandName}</span>
+            <span className="royal-nav__brand-sub">Sanchi · Madhya Pradesh</span>
           </div>
         </Link>
 
-        <nav className="site-navbar__nav" aria-label="Primary navigation">
+        <nav className="royal-nav__links" aria-label="Primary navigation">
           {NAV_LINKS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="site-navbar__link"
-              onClick={() => handleSectionLink(item.hash)}
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                `royal-nav__link ${isActive ? 'is-active' : ''}`
+              }
             >
               {item.label}
-            </button>
+            </NavLink>
           ))}
         </nav>
 
-        <div className="site-navbar__actions">
-          <button
-            type="button"
-            className="site-navbar__icon-btn"
-            onClick={handleSearchClick}
-            aria-label="Search menu dishes"
-          >
-            <Search size={18} />
-          </button>
-
-          <Link
-            to="/cart"
-            className="site-navbar__icon-btn site-navbar__cart-btn"
-            aria-label={`View cart, ${cartCount} items`}
-          >
-            <ShoppingBag size={18} />
-            {cartCount > 0 && <span className="site-navbar__badge">{cartCount}</span>}
+        <div className="royal-nav__actions">
+          <Link to="/dining" className="royal-nav__order-cta">
+            Order Food
           </Link>
 
           <a
             href={RESORT_INFO.booking.resAvenueSearchUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="site-navbar__stay-link"
+            className="royal-nav__book-cta"
           >
-            Book Stay <ExternalLink size={13} />
+            Book Your Stay <ExternalLink size={12} />
           </a>
 
+          <Link
+            to="/cart"
+            className="royal-nav__icon-btn"
+            aria-label={`View cart, ${cartCount} items`}
+          >
+            <ShoppingBag size={17} />
+            {cartCount > 0 && <span className="royal-nav__badge">{cartCount}</span>}
+          </Link>
+
           {!token ? (
-            <HeritageButton
-              variant="gold"
-              size="sm"
+            <button
+              type="button"
+              className="royal-nav__signin"
               onClick={() => setShowLogin(true)}
-              className="site-navbar__signin"
             >
               Sign In
-            </HeritageButton>
+            </button>
           ) : (
-            <div className="site-navbar__profile">
+            <div className="royal-nav__profile">
               <button
                 type="button"
-                className="site-navbar__icon-btn"
+                className="royal-nav__icon-btn"
                 onClick={() => setProfileOpen((v) => !v)}
                 aria-expanded={profileOpen}
                 aria-label="Account menu"
               >
-                <User size={18} />
+                <User size={17} />
               </button>
               {profileOpen && (
-                <div className="site-navbar__dropdown" role="menu">
+                <div className="royal-nav__dropdown" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileOpen(false);
+                      navigate('/profile');
+                    }}
+                  >
+                    <UserCircle size={15} /> Profile
+                  </button>
                   <button
                     type="button"
                     role="menuitem"
@@ -165,7 +161,7 @@ const Navbar = ({ setShowLogin }) => {
 
           <button
             type="button"
-            className="site-navbar__mobile-toggle"
+            className="royal-nav__mobile-toggle"
             onClick={() => setMobileOpen((v) => !v)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -176,49 +172,54 @@ const Navbar = ({ setShowLogin }) => {
       </div>
 
       {mobileOpen && (
-        <div className="site-navbar__mobile-drawer" role="dialog" aria-label="Mobile menu">
-          <nav className="site-navbar__mobile-links">
+        <div className="royal-nav__drawer" role="dialog" aria-label="Mobile navigation">
+          <nav className="royal-nav__drawer-links">
             {NAV_LINKS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSectionLink(item.hash)}
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) => (isActive ? 'is-active' : '')}
               >
                 {item.label}
-              </button>
+              </NavLink>
             ))}
-            <Link to="/cart" onClick={() => setMobileOpen(false)}>
-              Order Cart ({cartCount})
-            </Link>
+            <Link to="/cart">Order Cart ({cartCount})</Link>
             {token && (
-              <Link to="/myorders" onClick={() => setMobileOpen(false)}>
-                My Orders
-              </Link>
+              <>
+                <Link to="/myorders">My Orders</Link>
+                <Link to="/profile">My Profile</Link>
+              </>
             )}
-            <a
+          </nav>
+
+          <div className="royal-nav__drawer-ctas">
+            <HeritageButton
+              variant="gold"
+              size="md"
+              fullWidth
               href={RESORT_INFO.booking.resAvenueSearchUrl}
               target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setMobileOpen(false)}
             >
-              Book Your Stay (ResAvenue) <ExternalLink size={14} />
-            </a>
-          </nav>
-          <div className="site-navbar__mobile-footer">
+              Book Your Stay <ExternalLink size={14} />
+            </HeritageButton>
+            <HeritageButton variant="outline-light" size="md" fullWidth to="/dining">
+              Order Food Online
+            </HeritageButton>
             {!token ? (
               <HeritageButton
-                variant="gold"
-                size="md"
+                variant="outline-light"
+                size="sm"
                 fullWidth
                 onClick={() => {
                   setMobileOpen(false);
                   setShowLogin(true);
                 }}
               >
-                Sign In / Create Account
+                Sign In / Register
               </HeritageButton>
             ) : (
-              <HeritageButton variant="outline-light" size="md" fullWidth onClick={handleLogout}>
+              <HeritageButton variant="outline-light" size="sm" fullWidth onClick={handleLogout}>
                 Sign Out
               </HeritageButton>
             )}
