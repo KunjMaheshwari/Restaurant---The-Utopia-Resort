@@ -10,139 +10,147 @@ import {
   isValidIsoDate,
   PHONE_REGEX,
 } from '../utils/validators.js';
+import { getPrototypeConfig, isPrototypeMode } from '../config/prototypeConfig.js';
 
-const RESAVENUE_BOOKING_URL = 'https://bookings.resavenue.com/resBooking/search?regCode=VGTT0420';
 const VALID_STATUSES = ['pending', 'contacted', 'confirmed', 'cancelled'];
 
-const VERIFIED_ROOMS = [
-  {
-    id: 'suite-room',
-    name: 'Suite Room',
-    image: '/assets/rooms/suite-room.jpg',
-    description:
-      'Spacious signature suite crafted for elevated royal comfort, tasteful interiors, and tranquil views.',
-    sizeSqFt: 450,
-    bedType: 'King Bed + Living Lounge',
-    maxAdults: 3,
-    maxChildren: 2,
-    amenities: [
-      'Air Conditioning',
-      'Separate Seating Area',
-      'Complimentary Wi-Fi',
-      'LED Television',
-      'Tea/Coffee Maker',
-      '24-Hour Room Service',
-      'Pool & Garden Access',
-    ],
-    availabilityMode: 'external_resavenue',
-    bookingUrl: RESAVENUE_BOOKING_URL,
-  },
-  {
-    id: 'premier-room',
-    name: 'Premier Room',
-    image: '/assets/rooms/premier-room.jpg',
-    description:
-      'Over 300 square feet with two king-sized double beds and lush greenery views — ideal for family vacations.',
-    sizeSqFt: 320,
-    bedType: 'Two King-Sized Double Beds',
-    maxAdults: 4,
-    maxChildren: 2,
-    amenities: [
-      'Air Conditioning',
-      'Garden View',
-      'Complimentary Wi-Fi',
-      'LED Television',
-      'Tea/Coffee Maker',
-      'Room Service',
-    ],
-    availabilityMode: 'external_resavenue',
-    bookingUrl: RESAVENUE_BOOKING_URL,
-  },
-  {
-    id: 'cottage-family-room',
-    name: 'Cottage Family Room',
-    image: '/assets/rooms/cottage-family-room.jpg',
-    description:
-      'Surrounded by lush greenery and serene water bodies for relaxing family retreats.',
-    sizeSqFt: 380,
-    bedType: 'Family Cottage Configuration',
-    maxAdults: 4,
-    maxChildren: 2,
-    amenities: [
-      'Private Sit-Out',
-      'Water Body & Lawn Views',
-      'Air Conditioning',
-      'Complimentary Wi-Fi',
-      'LED Television',
-      'Room Service',
-    ],
-    availabilityMode: 'external_resavenue',
-    bookingUrl: RESAVENUE_BOOKING_URL,
-  },
-  {
-    id: 'deluxe-room',
-    name: 'Deluxe Room',
-    image: '/assets/rooms/deluxe-room.jpg',
-    description:
-      'Designed for modern travelers seeking leisurely comfort with a spacious Queen-size bed.',
-    sizeSqFt: 260,
-    bedType: 'Queen-Size Bed',
-    maxAdults: 2,
-    maxChildren: 1,
-    amenities: [
-      'Air Conditioning',
-      'Complimentary Wi-Fi',
-      'LED Television',
-      'Tea/Coffee Maker',
-      'Room Service',
-    ],
-    availabilityMode: 'external_resavenue',
-    bookingUrl: RESAVENUE_BOOKING_URL,
-  },
-  {
-    id: 'interconnected-room',
-    name: 'Interconnected Room',
-    image: '/assets/rooms/interconnected-room.jpg',
-    description:
-      'Adjoining rooms with private balcony views overlooking manicured gardens.',
-    sizeSqFt: 520,
-    bedType: 'Two Adjoining Rooms',
-    maxAdults: 4,
-    maxChildren: 3,
-    amenities: [
-      'Interconnecting Door',
-      'Private Balcony',
-      'Garden Views',
-      'Air Conditioning',
-      'Complimentary Wi-Fi',
-      'LED Television',
-    ],
-    availabilityMode: 'external_resavenue',
-    bookingUrl: RESAVENUE_BOOKING_URL,
-  },
-];
-
-const BOOKING_BOUNDARY = {
-  liveInventoryProvider: 'ResAvenue',
-  bookingUrl: RESAVENUE_BOOKING_URL,
-  note: 'Live room availability and instant confirmed reservations are handled exclusively via ResAvenue. Internal stay inquiries are pending until manually confirmed by our front desk.',
+const buildRoomsCatalog = () => {
+  const { booking, prototypeMode } = getPrototypeConfig();
+  const availabilityMode = prototypeMode ? 'prototype_demo' : 'external_provider';
+  return [
+    {
+      id: 'suite-room',
+      name: 'Suite Room',
+      image: '/assets/rooms/suite-room.jpg',
+      description:
+        'Spacious signature suite crafted for elevated royal comfort, tasteful interiors, and tranquil views.',
+      sampleTariffInr: 7500,
+      sizeSqFt: 450,
+      bedType: 'King Bed + Living Lounge',
+      maxAdults: 3,
+      maxChildren: 2,
+      amenities: [
+        'Air Conditioning',
+        'Separate Seating Area',
+        'Complimentary Wi-Fi',
+        'LED Television',
+        'Tea/Coffee Maker',
+        '24-Hour Room Service',
+        'Pool & Garden Access',
+      ],
+      availabilityMode,
+      bookingUrl: booking.bookingUrl,
+    },
+    {
+      id: 'premier-room',
+      name: 'Premier Room',
+      image: '/assets/rooms/premier-room.jpg',
+      description:
+        'Over 300 square feet with two king-sized double beds and lush greenery views — ideal for family vacations.',
+      sampleTariffInr: 5800,
+      sizeSqFt: 320,
+      bedType: 'Two King-Sized Double Beds',
+      maxAdults: 4,
+      maxChildren: 2,
+      amenities: [
+        'Air Conditioning',
+        'Garden View',
+        'Complimentary Wi-Fi',
+        'LED Television',
+        'Tea/Coffee Maker',
+        'Room Service',
+      ],
+      availabilityMode,
+      bookingUrl: booking.bookingUrl,
+    },
+    {
+      id: 'cottage-family-room',
+      name: 'Cottage Family Room',
+      image: '/assets/rooms/cottage-family-room.jpg',
+      description:
+        'Surrounded by lush greenery and serene water bodies for relaxing family retreats.',
+      sampleTariffInr: 6400,
+      sizeSqFt: 380,
+      bedType: 'Family Cottage Configuration',
+      maxAdults: 4,
+      maxChildren: 2,
+      amenities: [
+        'Private Sit-Out',
+        'Water Body & Lawn Views',
+        'Air Conditioning',
+        'Complimentary Wi-Fi',
+        'LED Television',
+        'Room Service',
+      ],
+      availabilityMode,
+      bookingUrl: booking.bookingUrl,
+    },
+    {
+      id: 'deluxe-room',
+      name: 'Deluxe Room',
+      image: '/assets/rooms/deluxe-room.jpg',
+      description:
+        'Designed for modern travelers seeking leisurely comfort with a spacious Queen-size bed.',
+      sampleTariffInr: 4500,
+      sizeSqFt: 260,
+      bedType: 'Queen-Size Bed',
+      maxAdults: 2,
+      maxChildren: 1,
+      amenities: [
+        'Air Conditioning',
+        'Complimentary Wi-Fi',
+        'LED Television',
+        'Tea/Coffee Maker',
+        'Room Service',
+      ],
+      availabilityMode,
+      bookingUrl: booking.bookingUrl,
+    },
+    {
+      id: 'interconnected-room',
+      name: 'Interconnected Room',
+      image: '/assets/rooms/interconnected-room.jpg',
+      description:
+        'Adjoining rooms with private balcony views overlooking manicured gardens.',
+      sampleTariffInr: 8200,
+      sizeSqFt: 520,
+      bedType: 'Two Adjoining Rooms',
+      maxAdults: 4,
+      maxChildren: 3,
+      amenities: [
+        'Interconnecting Door',
+        'Private Balcony',
+        'Garden Views',
+        'Air Conditioning',
+        'Complimentary Wi-Fi',
+        'LED Television',
+      ],
+      availabilityMode,
+      bookingUrl: booking.bookingUrl,
+    },
+  ];
 };
 
-const listRooms = (_req, res) =>
-  res.json({
+const listRooms = (_req, res) => {
+  const { booking } = getPrototypeConfig();
+  return res.json({
     success: true,
-    bookingBoundary: BOOKING_BOUNDARY,
-    data: VERIFIED_ROOMS,
+    prototypeMode: isPrototypeMode(),
+    bookingBoundary: booking,
+    data: buildRoomsCatalog(),
   });
+};
 
 const getRoomById = (req, res) => {
-  const room = VERIFIED_ROOMS.find((r) => r.id === req.params.id);
+  const { booking } = getPrototypeConfig();
+  const room = buildRoomsCatalog().find((r) => r.id === req.params.id);
   if (!room) {
     return res.status(404).json({ success: false, message: 'Room category not found.' });
   }
   return res.json({
     success: true,
-    bookingBoundary: BOOKING_BOUNDARY,
+    prototypeMode: isPrototypeMode(),
+    bookingBoundary: booking,
     data: room,
   });
 };
@@ -188,7 +196,7 @@ const createStayInquiry = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Children must be between 0 and 20.' });
     }
 
-    const validNames = VERIFIED_ROOMS.map((r) => r.name);
+    const validNames = buildRoomsCatalog().map((r) => r.name);
     if (!validNames.includes(roomCategory)) {
       return res.status(400).json({ success: false, message: 'Please select a valid room category.' });
     }
@@ -208,24 +216,27 @@ const createStayInquiry = async (req, res, next) => {
       status: 'pending',
     });
 
+    const { booking } = getPrototypeConfig();
     await dispatchNotification({
       type: 'stay_inquiry',
       recipient: email,
-      subject: `THE UTOPIA RESORT — ${roomCategory} Inquiry Received`,
+      subject: `THE UTOPIA RESORT — ${roomCategory} Demo Inquiry Received`,
       payload: {
         inquiryId: inquiry._id,
         roomCategory,
         checkIn,
         checkOut,
         nights,
-        note: 'This is a stay inquiry, not an instant confirmed booking. For instant confirmation, book via ResAvenue.',
+        note: booking.note,
       },
     });
 
     return res.status(201).json({
       success: true,
-      message: 'Stay inquiry recorded (pending confirmation by front desk).',
-      bookingBoundary: BOOKING_BOUNDARY,
+      message: isPrototypeMode()
+        ? 'Demo stay inquiry submitted successfully (prototype demonstration — no real booking created).'
+        : 'Stay inquiry recorded (pending confirmation by front desk).',
+      bookingBoundary: booking,
       data: inquiry,
     });
   } catch (error) {
@@ -252,7 +263,7 @@ const listMyStayInquiries = async (req, res, next) => {
     ]);
     return res.json({
       success: true,
-      bookingBoundary: BOOKING_BOUNDARY,
+      bookingBoundary: getPrototypeConfig().booking,
       data: items,
       pagination: buildPaginationMeta({ page, limit, total }),
     });

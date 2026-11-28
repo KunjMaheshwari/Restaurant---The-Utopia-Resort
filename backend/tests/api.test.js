@@ -298,7 +298,9 @@ describe('Stage 2 Domain APIs: Events, Accommodation, Customers, Menu, Gallery &
     const roomsRes = await request(app).get('/api/accommodation/rooms');
     expect(roomsRes.status).toBe(200);
     expect(roomsRes.body.data.length).toBe(5);
-    expect(roomsRes.body.bookingBoundary.liveInventoryProvider).toBe('ResAvenue');
+    expect(roomsRes.body.prototypeMode).toBe(true);
+    expect(roomsRes.body.bookingBoundary.mode).toBe('prototype_demo');
+    expect(roomsRes.body.bookingBoundary.bookingUrl).toBe('/stay#stay-inquiry');
 
     const stayRes = await request(app).post('/api/accommodation/inquiries').send({
       guestName: 'Meera Joshi',

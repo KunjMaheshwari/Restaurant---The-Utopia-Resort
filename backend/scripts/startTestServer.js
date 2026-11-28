@@ -28,8 +28,8 @@ const run = async () => {
 
   const adminHash = await bcrypt.hash('UtopiaAdmin#2026', 10);
   await userModel.create({
-    name: 'QA Test Admin',
-    email: 'qa-admin@theutopiaresort.com',
+    name: 'QA Demo Admin',
+    email: 'qa-admin@theutopiaresort.example.com',
     password: adminHash,
     role: 'admin',
   });

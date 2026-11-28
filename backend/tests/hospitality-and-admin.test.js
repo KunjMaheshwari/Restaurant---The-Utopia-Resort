@@ -265,7 +265,8 @@ describe('Reservations, Stay Inquiries, Weddings & Contact Desk', () => {
     const roomDetail = await request(app).get('/api/accommodation/rooms/suite-room');
     expect(roomDetail.status).toBe(200);
     expect(roomDetail.body.data.amenities.length).toBeGreaterThan(3);
-    expect(roomDetail.body.bookingBoundary.liveInventoryProvider).toBe('ResAvenue');
+    expect(roomDetail.body.prototypeMode).toBe(true);
+    expect(roomDetail.body.bookingBoundary.bookingUrl).toBe('/stay#stay-inquiry');
 
     // Same-day checkout (0 nights) rejected
     const badDates = await request(app).post('/api/accommodation/inquiries').send({

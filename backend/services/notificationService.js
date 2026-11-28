@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import validator from 'validator';
 import { logger } from '../utils/logger.js';
+import { DEMO_CONTACT, isPrototypeMode } from '../config/prototypeConfig.js';
 
 const MAX_SMTP_RETRIES = 2;
 const RETRY_BASE_DELAY_MS = 300;
@@ -50,8 +51,8 @@ const renderHeritageEmail = ({ heading, bodyHtml }) => `
         <div style="font-size:14px; line-height:1.7; color:#49362B;">${bodyHtml}</div>
         <hr style="border:none; border-top:1px solid rgba(198,167,123,0.4); margin:24px 0 16px;" />
         <p style="font-size:12px; color:#705D51; margin:0;">
-          The Utopia Resort, Bhopal Vidisha Highway, Sanchi, District Raisen, MP – 464661<br/>
-          Phone: +91-8982249102 · Email: utopiasanchi@gmail.com
+          ${escapeHtml(DEMO_CONTACT.address)}<br/>
+          Phone: ${escapeHtml(DEMO_CONTACT.phoneDisplay)} · Email: ${escapeHtml(DEMO_CONTACT.email)}
         </p>
       </div>
     </div>
@@ -90,14 +91,15 @@ export const dispatchNotification = async ({
   transporterOverride = null,
 }) => {
   const normalizedRecipient = String(recipient || '').trim();
-  const configured = Boolean(transporterOverride) || isSmtpConfigured();
+  const prototypeActive = isPrototypeMode();
+  const configured = Boolean(transporterOverride) || (!prototypeActive && isSmtpConfigured());
 
   const baseRecord = {
     type,
     recipientMasked: maskEmail(normalizedRecipient),
     subject,
     delivered: false,
-    provider: configured ? 'smtp' : 'mock-log',
+    provider: transporterOverride ? 'smtp' : prototypeActive ? 'prototype-preview' : configured ? 'smtp' : 'mock-log',
     attempts: 0,
     timestamp: new Date().toISOString(),
   };
@@ -111,8 +113,9 @@ export const dispatchNotification = async ({
   }
 
   if (!configured || (process.env.NODE_ENV === 'test' && !transporterOverride)) {
-    logger.info('Notification recorded in mock-log mode', {
+    logger.info('Notification recorded in preview/mock mode (no live email sent)', {
       type,
+      provider: baseRecord.provider,
       recipient: baseRecord.recipientMasked,
       subject,
     });
@@ -121,7 +124,7 @@ export const dispatchNotification = async ({
 
   try {
     const transporter = transporterOverride || createTransporter();
-    const from = process.env.SMTP_FROM || `THE UTOPIA RESORT <${process.env.SMTP_USER || 'no-reply@theutopiaresort.com'}>`;
+    const from = process.env.SMTP_FROM || `THE UTOPIA RESORT <${process.env.SMTP_USER || DEMO_CONTACT.email}>`;
     const renderedHtml =
       html ||
       renderHeritageEmail({

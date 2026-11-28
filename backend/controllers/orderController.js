@@ -12,6 +12,7 @@ import {
 } from '../services/orderService.js';
 import { buildPaginationMeta, parsePagination } from '../utils/pagination.js';
 import { escapeRegex, parseDateRangeFilter } from '../utils/validators.js';
+import { isPrototypeMode } from '../config/prototypeConfig.js';
 
 const CURRENCY = 'inr';
 
@@ -19,7 +20,9 @@ const getFrontendUrl = (req) =>
   (process.env.FRONTEND_URL || req.get('origin') || 'http://localhost:5173').replace(/\/$/, '');
 
 const getStripe = () =>
-  process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
+  !isPrototypeMode() && process.env.STRIPE_SECRET_KEY
+    ? new Stripe(process.env.STRIPE_SECRET_KEY)
+    : null;
 
 // Place Order via Stripe Checkout
 const placeOrder = async (req, res, next) => {

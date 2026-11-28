@@ -11,6 +11,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: PROTOTYPE_MODE
+        value: "true"
       - key: PORT
         value: 4000
       - key: MONGODB_URI
@@ -46,6 +48,6 @@ services:
       - key: SMTP_PASS
         sync: false
       - key: SMTP_FROM
-        value: "THE UTOPIA RESORT <utopiasanchi@gmail.com>"
+        value: "THE UTOPIA RESORT DEMO <demo@theutopiaresort.example.com>"
       - key: ADMIN_NOTIFICATION_EMAIL
-        value: utopiasanchi@gmail.com
+        value: concierge-demo@theutopiaresort.example.com

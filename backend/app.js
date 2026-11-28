@@ -17,6 +17,7 @@ import galleryRouter from './routes/galleryRoute.js';
 import contactRouter from './routes/contactRoute.js';
 import { stripeWebhook } from './controllers/orderController.js';
 import { getAllowedOrigins } from './config/env.js';
+import { getPrototypeConfig } from './config/prototypeConfig.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 import { UPLOAD_DIR } from './middleware/upload.js';
 import { sanitizeRequest } from './middleware/sanitize.js';
@@ -88,9 +89,14 @@ export const createApp = () => {
       success: dbConnected,
       status: dbConnected ? 'ok' : 'degraded',
       database: dbConnected ? 'connected' : 'disconnected',
+      prototypeMode: getPrototypeConfig().prototypeMode,
       uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
     });
+  });
+
+  app.get('/api/config/mode', (_req, res) => {
+    res.json({ success: true, data: getPrototypeConfig() });
   });
 
   // OpenAPI 3.0 summary endpoint
