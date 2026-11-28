@@ -14,9 +14,47 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 78% 45%, rgba(214, 183, 122, 0.16) 0%, transparent 55%),
+    radial-gradient(circle at 78% 45%, rgba(214, 183, 122, 0.17) 0%, transparent 55%),
     radial-gradient(circle at 18% 82%, rgba(198, 167, 123, 0.1) 0%, transparent 50%);
   pointer-events: none;
+}
+
+.royal-hero__ambient-orb {
+  position: absolute;
+  right: 10%;
+  top: 18%;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(214, 183, 122, 0.14) 0%, transparent 68%);
+  filter: blur(28px);
+  pointer-events: none;
+  animation: ambientDrift 12s ease-in-out infinite alternate;
+}
+
+@keyframes ambientDrift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: translate3d(-18px, 14px, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+
+.royal-hero__word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.royal-hero__word {
+  display: inline-block;
+}
+
+.royal-hero__tilt-wrap {
+  max-width: 490px;
 }
 
 .royal-hero__grid {

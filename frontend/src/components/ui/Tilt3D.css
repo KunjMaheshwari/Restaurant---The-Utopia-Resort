@@ -1,0 +1,19 @@
+.tilt3d-stage {
+  perspective: 1100px;
+  width: 100%;
+}
+
+.tilt3d-plane {
+  position: relative;
+  will-change: transform;
+  transform-style: preserve-3d;
+}
+
+.tilt3d-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  mix-blend-mode: screen;
+  z-index: 2;
+}
