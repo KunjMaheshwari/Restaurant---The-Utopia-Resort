@@ -197,7 +197,7 @@ const logoutAllSessions = async (req, res, next) => {
   }
 };
 
-// Refresh access token with refresh-token rotation
+// Refresh access token with atomic refresh-token rotation (prevents concurrent replay)
 const refreshAccessToken = async (req, res, next) => {
   try {
     const rawRefresh = String(req.body.refreshToken || '').trim();
@@ -207,18 +207,23 @@ const refreshAccessToken = async (req, res, next) => {
 
     const tokenHash = hashToken(rawRefresh);
     const now = new Date();
+
+    // Atomically pull the matching unexpired refresh token so two concurrent requests cannot both redeem it
     const user = await userModel
-      .findOne({
-        refreshTokens: { $elemMatch: { tokenHash, expiresAt: { $gt: now } } },
-      })
+      .findOneAndUpdate(
+        {
+          isActive: { $ne: false },
+          refreshTokens: { $elemMatch: { tokenHash, expiresAt: { $gt: now } } },
+        },
+        { $pull: { refreshTokens: { tokenHash } } },
+        { new: true }
+      )
       .select('+refreshTokens');
 
-    if (!user || user.isActive === false) {
+    if (!user) {
       return res.status(401).json({ success: false, message: 'Invalid or expired refresh token.' });
     }
 
-    // Rotate refresh token: remove used token and issue a fresh one
-    user.refreshTokens = (user.refreshTokens || []).filter((t) => t.tokenHash !== tokenHash);
     const nextRefreshToken = issueRefreshToken(user);
     await user.save();
 

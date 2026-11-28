@@ -11,6 +11,16 @@ export const AdminAuthProvider = ({ children }) => {
   const [checkingAuth, setCheckingAuth] = useState(Boolean(localStorage.getItem(ADMIN_TOKEN_KEY)));
 
   const logout = useCallback(() => {
+    const activeToken = localStorage.getItem(ADMIN_TOKEN_KEY);
+    if (activeToken && url) {
+      axios
+        .post(
+          `${url}/api/user/logout`,
+          {},
+          { headers: { Authorization: `Bearer ${activeToken}`, token: activeToken } }
+        )
+        .catch(() => {});
+    }
     localStorage.removeItem(ADMIN_TOKEN_KEY);
     setToken('');
     setAdminUser(null);

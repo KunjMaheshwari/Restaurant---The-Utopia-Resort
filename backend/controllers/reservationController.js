@@ -88,6 +88,12 @@ const createReservation = async (req, res, next) => {
       data: reservation,
     });
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'You already have an active reservation request for this date and time.',
+      });
+    }
     return next(error);
   }
 };

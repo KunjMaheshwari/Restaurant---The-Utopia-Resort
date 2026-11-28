@@ -229,6 +229,12 @@ const createStayInquiry = async (req, res, next) => {
       data: inquiry,
     });
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'A pending stay inquiry for this room category and date range already exists.',
+      });
+    }
     return next(error);
   }
 };

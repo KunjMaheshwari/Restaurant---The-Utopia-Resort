@@ -264,6 +264,12 @@ const StoreContextProvider = ({ children }) => {
   };
 
   const logout = () => {
+    const activeToken = token;
+    if (activeToken && url) {
+      axios
+        .post(`${url}/api/user/logout`, {}, { headers: { token: activeToken } })
+        .catch(() => {});
+    }
     localStorage.removeItem('token');
     setToken('');
     setCartItems(readGuestCart());

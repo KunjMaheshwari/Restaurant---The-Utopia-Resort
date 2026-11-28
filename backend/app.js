@@ -76,6 +76,9 @@ export const createApp = () => {
     express.static(UPLOAD_DIR, {
       maxAge: '7d',
       etag: true,
+      setHeaders: (res) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+      },
     })
   );
 

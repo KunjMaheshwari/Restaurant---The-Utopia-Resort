@@ -3,6 +3,7 @@ import foodModel from '../models/foodModel.js';
 import orderModel from '../models/orderModel.js';
 import { getDeliveryChargeInr, getTaxRatePercent } from '../config/env.js';
 import { isValidObjectId } from '../middleware/errorHandler.js';
+import { dispatchNotification } from './notificationService.js';
 import { badRequest } from '../utils/AppError.js';
 import { PHONE_REGEX } from '../utils/validators.js';
 
@@ -147,6 +148,14 @@ export const processStripeWebhookEvent = async (event) => {
         },
         { new: true }
       );
+      if (updated && updated.address?.email) {
+        await dispatchNotification({
+          type: 'order_paid',
+          recipient: updated.address.email,
+          subject: `Payment Received (#${String(updated._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
+          payload: { orderId: updated._id, amount: updated.amount, paymentMethod: 'Stripe' },
+        });
+      }
       return { handled: true, action: 'marked_paid', orderId, updated: Boolean(updated) };
     }
     return { handled: false, reason: 'Unpaid or missing orderId' };

@@ -22,8 +22,16 @@ const reservationSchema = new mongoose.Schema(
 );
 
 reservationSchema.index({ createdAt: -1 });
-reservationSchema.index({ email: 1, date: 1, time: 1, status: 1 });
 reservationSchema.index({ date: 1, status: 1 });
+// Atomic concurrency guard: prevents duplicate active reservations for the same guest/slot
+reservationSchema.index(
+  { email: 1, date: 1, time: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: { $in: ['pending', 'confirmed'] } },
+    name: 'uniq_active_reservation_slot',
+  }
+);
 
 const reservationModel =
   mongoose.models.reservation || mongoose.model('reservation', reservationSchema);

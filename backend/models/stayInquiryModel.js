@@ -38,6 +38,15 @@ const stayInquirySchema = new mongoose.Schema(
 
 stayInquirySchema.index({ createdAt: -1 });
 stayInquirySchema.index({ roomCategory: 1, status: 1 });
+// Atomic concurrency guard: prevents duplicate pending stay inquiries for identical guest/room/dates
+stayInquirySchema.index(
+  { email: 1, roomCategory: 1, checkIn: 1, checkOut: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: 'pending' },
+    name: 'uniq_pending_stay_inquiry',
+  }
+);
 
 const stayInquiryModel =
   mongoose.models.stayInquiry || mongoose.model('stayInquiry', stayInquirySchema);

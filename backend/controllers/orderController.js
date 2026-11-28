@@ -115,6 +115,15 @@ const placeOrder = async (req, res, next) => {
     if (newOrder && !newOrder.stripeSessionId) {
       await orderModel.findByIdAndDelete(newOrder._id).catch(() => {});
     }
+    if (error?.code === 11000 && req.body.idempotencyKey) {
+      const existing = await orderModel.findOne({
+        userId: req.user.id,
+        idempotencyKey: String(req.body.idempotencyKey).trim(),
+      });
+      if (existing) {
+        return res.json({ success: true, orderId: existing._id, message: 'Order already initiated.' });
+      }
+    }
     return next(error);
   }
 };
@@ -166,6 +175,15 @@ const placeOrderCod = async (req, res, next) => {
 
     return res.status(201).json({ success: true, message: 'Order Placed', order: newOrder });
   } catch (error) {
+    if (error?.code === 11000 && req.body.idempotencyKey) {
+      const existing = await orderModel.findOne({
+        userId: req.user.id,
+        idempotencyKey: String(req.body.idempotencyKey).trim(),
+      });
+      if (existing) {
+        return res.json({ success: true, message: 'Order already placed.', order: existing });
+      }
+    }
     return next(error);
   }
 };
@@ -328,31 +346,54 @@ const cancelOrder = async (req, res, next) => {
     }
 
     const reason = String(req.body?.reason || 'Cancelled by request').trim().slice(0, 300);
-    order.status = 'Cancelled';
-    if (!order.payment) {
-      order.paymentStatus = 'cancelled';
-    }
-    order.cancelledAt = new Date();
-    order.cancellationReason = reason;
-    order.cancelledBy = req.user.id;
-    order.statusHistory.push({
-      status: 'Cancelled',
-      updatedAt: new Date(),
-      updatedBy: req.user.id,
-      note: reason,
-    });
-    await order.save();
+    const allowedStatusesForCancel = isAdmin
+      ? ['Food Processing', 'Out for delivery']
+      : ['Food Processing'];
 
-    if (order.address?.email) {
-      await dispatchNotification({
-        type: 'order_cancelled',
-        recipient: order.address.email,
-        subject: `Order Cancelled (#${String(order._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
-        payload: { orderId: order._id, reason },
+    const setFields = {
+      status: 'Cancelled',
+      cancelledAt: new Date(),
+      cancellationReason: reason,
+      cancelledBy: req.user.id,
+    };
+    if (!order.payment) {
+      setFields.paymentStatus = 'cancelled';
+    }
+
+    // Atomic conditional update prevents race between customer cancel and admin dispatch
+    const updated = await orderModel.findOneAndUpdate(
+      { _id: id, status: { $in: allowedStatusesForCancel } },
+      {
+        $set: setFields,
+        $push: {
+          statusHistory: {
+            status: 'Cancelled',
+            updatedAt: new Date(),
+            updatedBy: req.user.id,
+            note: reason,
+          },
+        },
+      },
+      { new: true }
+    );
+
+    if (!updated) {
+      return res.status(409).json({
+        success: false,
+        message: 'Order status changed concurrently and can no longer be cancelled.',
       });
     }
 
-    return res.json({ success: true, message: 'Order cancelled.', data: order });
+    if (updated.address?.email) {
+      await dispatchNotification({
+        type: 'order_cancelled',
+        recipient: updated.address.email,
+        subject: `Order Cancelled (#${String(updated._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
+        payload: { orderId: updated._id, reason },
+      });
+    }
+
+    return res.json({ success: true, message: 'Order cancelled.', data: updated });
   } catch (error) {
     return next(error);
   }
@@ -446,35 +487,51 @@ const updateStatus = async (req, res, next) => {
       });
     }
 
-    order.status = status;
+    const previousStatus = order.status;
+    const setFields = { status };
     if (status === 'Delivered') {
-      order.payment = true;
-      order.paymentStatus = 'paid';
+      setFields.payment = true;
+      setFields.paymentStatus = 'paid';
     } else if (status === 'Cancelled') {
-      order.cancelledAt = new Date();
-      order.cancelledBy = req.user.id;
-      if (!order.payment) order.paymentStatus = 'cancelled';
+      setFields.cancelledAt = new Date();
+      setFields.cancelledBy = req.user.id;
+      if (!order.payment) setFields.paymentStatus = 'cancelled';
     }
 
-    order.statusHistory.push({
-      status,
-      updatedAt: new Date(),
-      updatedBy: req.user.id,
-      note: note ? String(note).trim().slice(0, 200) : '',
-    });
+    // Optimistic atomic transition guard prevents concurrent conflicting admin updates
+    const updated = await orderModel.findOneAndUpdate(
+      { _id: orderId, status: previousStatus },
+      {
+        $set: setFields,
+        $push: {
+          statusHistory: {
+            status,
+            updatedAt: new Date(),
+            updatedBy: req.user.id,
+            note: note ? String(note).trim().slice(0, 200) : '',
+          },
+        },
+      },
+      { new: true }
+    );
 
-    await order.save();
-
-    if (order.address?.email && ['Out for delivery', 'Delivered', 'Cancelled'].includes(status)) {
-      await dispatchNotification({
-        type: 'order_status_update',
-        recipient: order.address.email,
-        subject: `Order ${status} (#${String(order._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
-        payload: { orderId: order._id, status },
+    if (!updated) {
+      return res.status(409).json({
+        success: false,
+        message: 'Order was updated concurrently by another request. Please refresh and retry.',
       });
     }
 
-    return res.json({ success: true, message: 'Status Updated', data: order });
+    if (updated.address?.email && ['Out for delivery', 'Delivered', 'Cancelled'].includes(status)) {
+      await dispatchNotification({
+        type: 'order_status_update',
+        recipient: updated.address.email,
+        subject: `Order ${status} (#${String(updated._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
+        payload: { orderId: updated._id, status },
+      });
+    }
+
+    return res.json({ success: true, message: 'Status Updated', data: updated });
   } catch (error) {
     return next(error);
   }
