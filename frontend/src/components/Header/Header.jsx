@@ -18,7 +18,6 @@ const Header = () => {
           src={resortMedia.heroResort}
           alt="THE UTOPIA RESORT exterior on Bhopal Vidisha Highway, Sanchi"
           className="heritage-hero__img"
-          fetchPriority="high"
         />
         <div className="heritage-hero__overlay" />
       </div>
