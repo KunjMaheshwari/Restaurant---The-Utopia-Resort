@@ -1,0 +1,31 @@
+# Environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+admin/.env
+admin/.env.*
+!admin/.env.example
+
+# Dependencies & builds
+node_modules/
+dist/
+dist-ssr/
+coverage/
+
+# Test & Playwright outputs
+test-results/
+playwright-report/
+e2e-screenshots/
+frontend/test-results/
+frontend/playwright-report/
+frontend/e2e-screenshots/
+
+# OS & logs
+.DS_Store
+*.log

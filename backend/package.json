@@ -4,11 +4,15 @@
   "description": "",
   "type": "module",
   "main": "server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "start": "node server.js",
     "server": "nodemon server.js",
     "seed:admin": "node scripts/seedAdmin.js",
     "seed:demo": "node scripts/seedPrototypeDemo.js",
+    "seed:e2e": "node scripts/seedFiveRecordTestSuite.js",
     "test": "vitest run"
   },
   "author": "",
