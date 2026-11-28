@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { createApp } from './app.js';
 import { connectDB } from './config/db.js';
 import { validateEnv } from './config/env.js';
+import { logger } from './utils/logger.js';
 
 const port = Number(process.env.PORT) || 4000;
 
@@ -12,13 +13,13 @@ const startServer = async () => {
     await connectDB();
     const app = createApp();
     const server = app.listen(port, () => {
-      console.log(`Server started on http://localhost:${port}`);
+      logger.info('Server started', { port, env: process.env.NODE_ENV || 'development' });
     });
 
     const shutdown = (signal) => {
-      console.log(`[Server] Received ${signal}. Shutting down gracefully...`);
+      logger.info('Graceful shutdown initiated', { signal });
       const forceTimer = setTimeout(() => {
-        console.error('[Server] Forced shutdown after timeout');
+        logger.error('Forced shutdown after timeout');
         process.exit(1);
       }, 10000);
       forceTimer.unref();
@@ -26,10 +27,10 @@ const startServer = async () => {
       server.close(async () => {
         try {
           await mongoose.disconnect();
-          console.log('[Server] HTTP server and MongoDB closed cleanly.');
+          logger.info('HTTP server and MongoDB closed cleanly');
           process.exit(0);
         } catch (err) {
-          console.error('[Server] Error during MongoDB disconnect:', err.message);
+          logger.error('Error during MongoDB disconnect', { error: err.message });
           process.exit(1);
         }
       });
@@ -38,7 +39,7 @@ const startServer = async () => {
     process.on('SIGTERM', () => shutdown('SIGTERM'));
     process.on('SIGINT', () => shutdown('SIGINT'));
   } catch (error) {
-    console.error('Failed to start server:', error.message);
+    logger.error('Failed to start server', { error: error.message });
     process.exit(1);
   }
 };

@@ -19,6 +19,10 @@ services:
         sync: false
       - key: JWT_EXPIRES_IN
         value: 7d
+      - key: JWT_REFRESH_DAYS
+        value: 30
+      - key: PASSWORD_RESET_MINUTES
+        value: 15
       - key: FRONTEND_URL
         sync: false
       - key: ADMIN_URL
@@ -31,6 +35,8 @@ services:
         sync: false
       - key: DELIVERY_CHARGE_INR
         value: 50
+      - key: TAX_RATE_PERCENT
+        value: 0
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
