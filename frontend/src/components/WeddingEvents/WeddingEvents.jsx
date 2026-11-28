@@ -36,17 +36,14 @@ const WeddingEvents = () => {
     if (submitting) return;
     try {
       setSubmitting(true);
-      const res = await axios.post(`${url}/api/reservations`, {
+      const res = await axios.post(`${url}/api/events/inquiries`, {
         name: form.name.trim(),
         phone: form.phone.trim(),
         email: form.email.trim(),
-        date: form.date,
-        time: form.eventType,
-        guests: Math.min(30, Math.max(1, Math.round(Number(form.guests) / 10) || 10)),
-        specialRequests: `[EVENT INQUIRY: ${form.eventType} | Est. Guests: ${form.guests}] ${form.notes.trim()}`.slice(
-          0,
-          490
-        ),
+        eventDate: form.date,
+        eventType: form.eventType,
+        guestCount: Number(form.guests) || 50,
+        requirements: form.notes.trim(),
       });
       if (res.data?.success) {
         setSubmitted(true);

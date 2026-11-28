@@ -33,11 +33,12 @@ const Footer = () => {
           <h3>Explore</h3>
           <ul>
             <li><Link to="/">Home</Link></li>
-            <li><a href="/#rooms">Rooms &amp; Suites</a></li>
-            <li><a href="/#explore-menu">Pure Veg Restaurant</a></li>
-            <li><a href="/#weddings">Weddings &amp; Banquets</a></li>
-            <li><a href="/#gallery">Photo Gallery</a></li>
-            <li><Link to="/cart">Order Cart</Link></li>
+            <li><Link to="/stay">Stay &amp; Rooms</Link></li>
+            <li><Link to="/dining">Pure Veg Restaurant</Link></li>
+            <li><Link to="/experiences">Experiences &amp; Pool</Link></li>
+            <li><Link to="/weddings">Weddings &amp; Events</Link></li>
+            <li><Link to="/gallery">Photo Gallery</Link></li>
+            <li><Link to="/contact">Contact Us</Link></li>
           </ul>
         </div>
 

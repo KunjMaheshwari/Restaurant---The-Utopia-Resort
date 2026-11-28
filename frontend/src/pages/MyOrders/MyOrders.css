@@ -1,3 +1,7 @@
+.orders-page {
+  padding-top: calc(var(--nav-height) + 3rem);
+}
+
 .orders-page__header {
   display: flex;
   justify-content: space-between;

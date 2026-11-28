@@ -1,3 +1,7 @@
+.checkout-page {
+  padding-top: calc(var(--nav-height) + 3rem);
+}
+
 .checkout-header {
   margin-bottom: 2rem;
 }

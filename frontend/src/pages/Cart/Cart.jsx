@@ -79,7 +79,7 @@ const Cart = ({ setShowLogin }) => {
               title="Your Cart is Currently Empty"
               description="Explore our freshly prepared dishes from The Second Wife restaurant and add your favorites to begin an order."
               actionLabel="Browse Menu"
-              actionTo="/#explore-menu"
+              actionTo="/dining"
             />
             {recommendedItems.length > 0 && (
               <div className="cart-recommendations">

@@ -1,6 +1,15 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { CalendarDays, LayoutDashboard, PlusCircle, ShoppingBag, UtensilsCrossed } from 'lucide-react';
+import {
+  BedDouble,
+  CalendarDays,
+  LayoutDashboard,
+  PlusCircle,
+  ShoppingBag,
+  Sparkles,
+  Users,
+  UtensilsCrossed,
+} from 'lucide-react';
 import './Sidebar.css';
 
 const LINKS = [
@@ -8,7 +17,10 @@ const LINKS = [
   { to: '/orders', label: 'Orders', icon: ShoppingBag },
   { to: '/list', label: 'Menu Items', icon: UtensilsCrossed },
   { to: '/add', label: 'Add Dish', icon: PlusCircle },
-  { to: '/reservations', label: 'Reservations', icon: CalendarDays },
+  { to: '/reservations', label: 'Table Reservations', icon: CalendarDays },
+  { to: '/events', label: 'Weddings & Events', icon: Sparkles },
+  { to: '/stays', label: 'Stay Inquiries', icon: BedDouble },
+  { to: '/customers', label: 'Customers', icon: Users },
 ];
 
 const Sidebar = () => {

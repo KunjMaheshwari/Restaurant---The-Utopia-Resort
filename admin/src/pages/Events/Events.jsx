@@ -1,0 +1,109 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import axios from 'axios';
+import { RefreshCw } from 'lucide-react';
+import { toast } from 'react-toastify';
+import { url } from '../../assets/assets';
+import { useAdminAuth } from '../../context/AdminAuthContext';
+
+const Events = () => {
+  const { authHeaders } = useAdminAuth();
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchEvents = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await axios.get(`${url}/api/events/inquiries`, { headers: authHeaders });
+      if (res.data?.success && Array.isArray(res.data.data)) setItems(res.data.data);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to load event inquiries.');
+    } finally {
+      setLoading(false);
+    }
+  }, [authHeaders]);
+
+  useEffect(() => {
+    fetchEvents();
+  }, [fetchEvents]);
+
+  const updateStatus = async (id, status) => {
+    try {
+      const res = await axios.patch(
+        `${url}/api/events/inquiries/${id}/status`,
+        { status },
+        { headers: authHeaders }
+      );
+      if (res.data?.success) {
+        toast.success(`Inquiry marked as ${status}.`);
+        await fetchEvents();
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to update status.');
+    }
+  };
+
+  return (
+    <div>
+      <div className="admin-page-header">
+        <div>
+          <span className="admin-page-eyebrow">Weddings &amp; Conferences</span>
+          <h1>Event &amp; Contact Inquiries ({items.length})</h1>
+        </div>
+        <button type="button" className="admin-btn admin-btn--secondary" onClick={fetchEvents}>
+          <RefreshCw size={15} /> Refresh
+        </button>
+      </div>
+
+      <div className="admin-card list-table-wrap">
+        {loading ? (
+          <div className="admin-empty">Loading event inquiries...</div>
+        ) : items.length === 0 ? (
+          <div className="admin-empty">No event inquiries yet.</div>
+        ) : (
+          <table className="list-table">
+            <thead>
+              <tr>
+                <th>Contact</th>
+                <th>Event Type</th>
+                <th>Preferred Date</th>
+                <th>Est. Guests</th>
+                <th>Requirements</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((ev) => (
+                <tr key={ev._id}>
+                  <td>
+                    <strong>{ev.name}</strong>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      {ev.phone} · {ev.email}
+                    </div>
+                  </td>
+                  <td>{ev.eventType}</td>
+                  <td>{ev.eventDate}</td>
+                  <td>{ev.guestCount}</td>
+                  <td>{ev.requirements || '—'}</td>
+                  <td>
+                    <select
+                      className="admin-select"
+                      value={ev.status}
+                      onChange={(e) => updateStatus(ev._id, e.target.value)}
+                    >
+                      <option value="new">New</option>
+                      <option value="contacted">Contacted</option>
+                      <option value="confirmed">Confirmed</option>
+                      <option value="archived">Archived</option>
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default Events;
