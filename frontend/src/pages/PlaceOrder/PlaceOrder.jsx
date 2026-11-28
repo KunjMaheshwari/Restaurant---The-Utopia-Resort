@@ -1,140 +1,387 @@
-import React, { useContext, useEffect, useState } from 'react'
-import './PlaceOrder.css'
-import { StoreContext } from '../../Context/StoreContext'
-import { assets } from '../../assets/assets';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
 import axios from 'axios';
+import { Banknote, CreditCard, ShieldCheck } from 'lucide-react';
+import { toast } from 'react-toastify';
+import { StoreContext } from '../../Context/StoreContext';
+import HeritageButton from '../../components/ui/HeritageButton';
+import HeritageCard from '../../components/ui/HeritageCard';
+import './PlaceOrder.css';
 
 const PlaceOrder = () => {
+  const [payment, setPayment] = useState('cod');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [data, setData] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    street: '',
+    city: 'Sanchi',
+    state: 'Madhya Pradesh',
+    zipcode: '464661',
+    country: 'India',
+    phone: '',
+  });
 
-    const [payment, setPayment] = useState("cod")
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [data, setData] = useState({
-        firstName: "",
-        lastName: "",
-        email: "",
-        street: "",
-        city: "",
-        state: "",
-        zipcode: "",
-        country: "",
-        phone: ""
-    })
+  const {
+    getTotalCartAmount,
+    token,
+    food_list,
+    cartItems,
+    url,
+    setCartItems,
+    currency,
+    deliveryCharge,
+  } = useContext(StoreContext);
 
-    const { getTotalCartAmount, token, food_list, cartItems, url, setCartItems,currency,deliveryCharge } = useContext(StoreContext);
+  const navigate = useNavigate();
 
-    const navigate = useNavigate();
+  const orderItems = useMemo(() => {
+    const items = [];
+    food_list.forEach((item) => {
+      if (cartItems[item._id] > 0 && item.available !== false) {
+        items.push({
+          _id: item._id,
+          name: item.name,
+          price: item.price,
+          quantity: cartItems[item._id],
+        });
+      }
+    });
+    return items;
+  }, [food_list, cartItems]);
 
-    const onChangeHandler = (event) => {
-        const name = event.target.name
-        const value = event.target.value
-        setData(data => ({ ...data, [name]: value }))
+  const subtotal = getTotalCartAmount();
+  const total = subtotal === 0 ? 0 : subtotal + deliveryCharge;
+
+  useEffect(() => {
+    if (!token) {
+      toast.error('Please sign in first to place an order.');
+      navigate('/cart');
+    } else if (subtotal === 0) {
+      navigate('/cart');
+    }
+  }, [token, subtotal, navigate]);
+
+  const onChangeHandler = (event) => {
+    const { name, value } = event.target;
+    setData((prev) => ({ ...prev, [name]: value }));
+    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: '' }));
+  };
+
+  const validate = () => {
+    const next = {};
+    if (!data.firstName.trim()) next.firstName = 'First name is required.';
+    if (!data.lastName.trim()) next.lastName = 'Last name is required.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) {
+      next.email = 'Enter a valid email address.';
+    }
+    if (!data.street.trim() || data.street.trim().length < 4) {
+      next.street = 'Enter your street / room / suite address.';
+    }
+    if (!data.city.trim()) next.city = 'City is required.';
+    if (!data.state.trim()) next.state = 'State is required.';
+    if (!/^[A-Za-z0-9\s-]{4,10}$/.test(data.zipcode.trim())) {
+      next.zipcode = 'Enter a valid postal / PIN code.';
+    }
+    const cleanPhone = data.phone.replace(/[\s\-()]/g, '');
+    if (!/^\+?[0-9]{10,15}$/.test(cleanPhone)) {
+      next.phone = 'Enter a valid 10–15 digit phone number.';
+    }
+    return next;
+  };
+
+  const placeOrder = async (e) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+
+    const validationErrors = validate();
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      toast.error('Please review the highlighted delivery fields.');
+      return;
     }
 
-    const placeOrder = async (e) => {
-        e.preventDefault()
-        if (isSubmitting) return;
-        setIsSubmitting(true);
-        let orderItems = [];
-        food_list.forEach(((item) => {
-            if (cartItems[item._id] > 0) {
-                let itemInfo = { ...item, quantity: cartItems[item._id] };
-                orderItems.push(itemInfo)
-            }
-        }))
-        let orderData = {
-            address: data,
-            items: orderItems,
-            amount: getTotalCartAmount() + deliveryCharge,
-        }
-        try {
-            if (payment === "stripe") {
-                let response = await axios.post(url + "/api/order/place", orderData, { headers: { token } });
-                if (response.data.success && response.data.session_url) {
-                    window.location.replace(response.data.session_url);
-                    return;
-                }
-                else {
-                    toast.error(response.data.message || "Something Went Wrong")
-                }
-            }
-            else{
-                let response = await axios.post(url + "/api/order/placecod", orderData, { headers: { token } });
-                if (response.data.success) {
-                    navigate("/myorders")
-                    toast.success(response.data.message)
-                    setCartItems({});
-                }
-                else {
-                    toast.error(response.data.message || "Something Went Wrong")
-                }
-            }
-        } catch (error) {
-            console.error("Failed to place order", error);
-            toast.error(error.response?.data?.message || "Something Went Wrong")
-        } finally {
-            setIsSubmitting(false);
-        }
+    setIsSubmitting(true);
+    const idempotencyKey = `ord-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const orderData = {
+      address: {
+        firstName: data.firstName.trim(),
+        lastName: data.lastName.trim(),
+        email: data.email.trim(),
+        street: data.street.trim(),
+        city: data.city.trim(),
+        state: data.state.trim(),
+        zipcode: data.zipcode.trim(),
+        country: data.country.trim() || 'India',
+        phone: data.phone.trim(),
+      },
+      items: orderItems.map((i) => ({ _id: i._id, quantity: i.quantity })),
+      idempotencyKey,
+    };
 
+    try {
+      if (payment === 'stripe') {
+        const response = await axios.post(`${url}/api/order/place`, orderData, {
+          headers: { token },
+        });
+        if (response.data?.success && response.data.session_url) {
+          window.location.replace(response.data.session_url);
+          return;
+        }
+        toast.error(response.data?.message || 'Unable to initiate online payment.');
+      } else {
+        const response = await axios.post(`${url}/api/order/placecod`, orderData, {
+          headers: { token },
+        });
+        if (response.data?.success) {
+          setCartItems({});
+          toast.success(response.data.message || 'Order placed successfully!');
+          navigate('/myorders');
+        } else {
+          toast.error(response.data?.message || 'Unable to place order.');
+        }
+      }
+    } catch (error) {
+      console.error('Failed to place order', error);
+      toast.error(error.response?.data?.message || 'Something went wrong while placing your order.');
+    } finally {
+      setIsSubmitting(false);
     }
+  };
 
-    useEffect(() => {
-        if (!token) {
-            toast.error("to place an order sign in first")
-            navigate('/cart')
-        }
-        else if (getTotalCartAmount() === 0) {
-            navigate('/cart')
-        }
-    }, [token])
+  return (
+    <div className="heritage-section checkout-page">
+      <div className="heritage-container">
+        <div className="checkout-header">
+          <span className="checkout-eyebrow">Secure Checkout</span>
+          <h1>Complete Your Dining Order</h1>
+        </div>
 
-    return (
-        <form onSubmit={placeOrder} className='place-order'>
-            <div className="place-order-left">
-                <p className='title'>Delivery Information</p>
-                <div className="multi-field">
-                    <input type="text" name='firstName' onChange={onChangeHandler} value={data.firstName} placeholder='First name' required />
-                    <input type="text" name='lastName' onChange={onChangeHandler} value={data.lastName} placeholder='Last name' required />
-                </div>
-                <input type="email" name='email' onChange={onChangeHandler} value={data.email} placeholder='Email address' required />
-                <input type="text" name='street' onChange={onChangeHandler} value={data.street} placeholder='Street' required />
-                <div className="multi-field">
-                    <input type="text" name='city' onChange={onChangeHandler} value={data.city} placeholder='City' required />
-                    <input type="text" name='state' onChange={onChangeHandler} value={data.state} placeholder='State' required />
-                </div>
-                <div className="multi-field">
-                    <input type="text" name='zipcode' onChange={onChangeHandler} value={data.zipcode} placeholder='Zip code' required />
-                    <input type="text" name='country' onChange={onChangeHandler} value={data.country} placeholder='Country' required />
-                </div>
-                <input type="text" name='phone' onChange={onChangeHandler} value={data.phone} placeholder='Phone' required />
+        <form onSubmit={placeOrder} className="checkout-grid" noValidate>
+          <HeritageCard className="checkout-form-card">
+            <h2>Delivery Details</h2>
+            <div className="checkout-row-2">
+              <div className="checkout-field">
+                <label htmlFor="co-firstName">First Name *</label>
+                <input
+                  id="co-firstName"
+                  type="text"
+                  name="firstName"
+                  onChange={onChangeHandler}
+                  value={data.firstName}
+                  required
+                />
+                {errors.firstName && <span className="field-error">{errors.firstName}</span>}
+              </div>
+              <div className="checkout-field">
+                <label htmlFor="co-lastName">Last Name *</label>
+                <input
+                  id="co-lastName"
+                  type="text"
+                  name="lastName"
+                  onChange={onChangeHandler}
+                  value={data.lastName}
+                  required
+                />
+                {errors.lastName && <span className="field-error">{errors.lastName}</span>}
+              </div>
             </div>
-            <div className="place-order-right">
-                <div className="cart-total">
-                    <h2>Cart Totals</h2>
-                    <div>
-                        <div className="cart-total-details"><p>Subtotal</p><p>{currency}{getTotalCartAmount()}</p></div>
-                        <hr />
-                        <div className="cart-total-details"><p>Delivery Fee</p><p>{currency}{getTotalCartAmount() === 0 ? 0 : deliveryCharge}</p></div>
-                        <hr />
-                        <div className="cart-total-details"><b>Total</b><b>{currency}{getTotalCartAmount() === 0 ? 0 : getTotalCartAmount() + deliveryCharge}</b></div>
-                    </div>
-                </div>
-                <div className="payment">
-                    <h2>Payment Method</h2>
-                    <div onClick={() => setPayment("cod")} className="payment-option">
-                        <img src={payment === "cod" ? assets.checked : assets.un_checked} alt="" />
-                        <p>COD ( Cash on delivery )</p>
-                    </div>
-                    <div onClick={() => setPayment("stripe")} className="payment-option">
-                        <img src={payment === "stripe" ? assets.checked : assets.un_checked} alt="" />
-                        <p>Stripe ( Credit / Debit )</p>
-                    </div>
-                </div>
-                <button className='place-order-submit' type='submit' disabled={isSubmitting}>{isSubmitting?"Placing Order...":payment==="cod"?"Place Order":"Proceed To Payment"}</button>
+
+            <div className="checkout-row-2">
+              <div className="checkout-field">
+                <label htmlFor="co-email">Email Address *</label>
+                <input
+                  id="co-email"
+                  type="email"
+                  name="email"
+                  onChange={onChangeHandler}
+                  value={data.email}
+                  required
+                />
+                {errors.email && <span className="field-error">{errors.email}</span>}
+              </div>
+              <div className="checkout-field">
+                <label htmlFor="co-phone">Phone Number *</label>
+                <input
+                  id="co-phone"
+                  type="tel"
+                  name="phone"
+                  onChange={onChangeHandler}
+                  value={data.phone}
+                  placeholder="+91 98765 43210"
+                  required
+                />
+                {errors.phone && <span className="field-error">{errors.phone}</span>}
+              </div>
             </div>
+
+            <div className="checkout-field">
+              <label htmlFor="co-street">Street Address / Resort Room Number *</label>
+              <input
+                id="co-street"
+                type="text"
+                name="street"
+                onChange={onChangeHandler}
+                value={data.street}
+                placeholder="Room / Cottage No. or Street Address"
+                required
+              />
+              {errors.street && <span className="field-error">{errors.street}</span>}
+            </div>
+
+            <div className="checkout-row-2">
+              <div className="checkout-field">
+                <label htmlFor="co-city">City *</label>
+                <input
+                  id="co-city"
+                  type="text"
+                  name="city"
+                  onChange={onChangeHandler}
+                  value={data.city}
+                  required
+                />
+                {errors.city && <span className="field-error">{errors.city}</span>}
+              </div>
+              <div className="checkout-field">
+                <label htmlFor="co-state">State *</label>
+                <input
+                  id="co-state"
+                  type="text"
+                  name="state"
+                  onChange={onChangeHandler}
+                  value={data.state}
+                  required
+                />
+                {errors.state && <span className="field-error">{errors.state}</span>}
+              </div>
+            </div>
+
+            <div className="checkout-row-2">
+              <div className="checkout-field">
+                <label htmlFor="co-zipcode">PIN / Zip Code *</label>
+                <input
+                  id="co-zipcode"
+                  type="text"
+                  name="zipcode"
+                  onChange={onChangeHandler}
+                  value={data.zipcode}
+                  required
+                />
+                {errors.zipcode && <span className="field-error">{errors.zipcode}</span>}
+              </div>
+              <div className="checkout-field">
+                <label htmlFor="co-country">Country *</label>
+                <input
+                  id="co-country"
+                  type="text"
+                  name="country"
+                  onChange={onChangeHandler}
+                  value={data.country}
+                  required
+                />
+              </div>
+            </div>
+          </HeritageCard>
+
+          <div className="checkout-sidebar">
+            <HeritageCard framed className="checkout-summary-card">
+              <h2>Order Summary</h2>
+              <ul className="checkout-items">
+                {orderItems.map((item) => (
+                  <li key={item._id}>
+                    <span>
+                      {item.name} × {item.quantity}
+                    </span>
+                    <span>
+                      {currency}
+                      {item.price * item.quantity}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <div className="checkout-totals">
+                <div>
+                  <span>Subtotal</span>
+                  <span>
+                    {currency}
+                    {subtotal}
+                  </span>
+                </div>
+                <div>
+                  <span>Delivery Fee</span>
+                  <span>
+                    {currency}
+                    {subtotal === 0 ? 0 : deliveryCharge}
+                  </span>
+                </div>
+                <div className="checkout-totals__grand">
+                  <strong>Total</strong>
+                  <strong>
+                    {currency}
+                    {total}
+                  </strong>
+                </div>
+              </div>
+            </HeritageCard>
+
+            <HeritageCard className="checkout-payment-card">
+              <h2>Payment Method</h2>
+              <div className="payment-options" role="radiogroup" aria-label="Payment method">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={payment === 'cod'}
+                  className={`payment-choice ${payment === 'cod' ? 'is-selected' : ''}`}
+                  onClick={() => setPayment('cod')}
+                >
+                  <Banknote size={20} />
+                  <div>
+                    <strong>Cash on Delivery (COD)</strong>
+                    <span>Pay upon delivery at your doorstep or room</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={payment === 'stripe'}
+                  className={`payment-choice ${payment === 'stripe' ? 'is-selected' : ''}`}
+                  onClick={() => setPayment('stripe')}
+                >
+                  <CreditCard size={20} />
+                  <div>
+                    <strong>Online Card Payment (Stripe)</strong>
+                    <span>Encrypted card checkout with verified receipt</span>
+                  </div>
+                </button>
+              </div>
+
+              <p className="checkout-security-note">
+                <ShieldCheck size={15} /> All prices are verified directly against our restaurant
+                menu on the server.
+              </p>
+
+              <HeritageButton
+                type="submit"
+                variant="primary"
+                size="lg"
+                fullWidth
+                disabled={isSubmitting || orderItems.length === 0}
+              >
+                {isSubmitting
+                  ? 'Processing Order...'
+                  : payment === 'cod'
+                  ? `Place COD Order (${currency}${total})`
+                  : `Proceed to Stripe (${currency}${total})`}
+              </HeritageButton>
+            </HeritageCard>
+          </div>
         </form>
-    )
-}
+      </div>
+    </div>
+  );
+};
 
-export default PlaceOrder
+export default PlaceOrder;

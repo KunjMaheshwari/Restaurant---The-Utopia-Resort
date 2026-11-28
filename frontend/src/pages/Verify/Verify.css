@@ -1,18 +1,60 @@
-.verify{
-    min-height: 60vh;
-    display: grid;
+.verify-page {
+  min-height: 62vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
 }
-.verify .spinner{
-    width: 100px;
-    height: 100px;
-    place-self: center;
-    border: 5px solid #bdbdbd;
-    border-top-color: tomato;
-    border-radius: 50%;
-    animation: rotate 1s infinite;
+
+.verify-card {
+  max-width: 440px;
+  width: 100%;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-sandstone);
+  border-radius: var(--radius-lg);
+  padding: 2.5rem 2rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  box-shadow: var(--shadow-md);
 }
-@keyframes rotate {
-    100% {
-        transform: rotate(360deg);
-    }
+
+.verify-spinner {
+  width: 52px;
+  height: 52px;
+  border: 3px solid var(--color-ivory-deep);
+  border-top-color: var(--color-royal-brown);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+.verify-icon--success {
+  color: var(--status-success);
+}
+
+.verify-icon--failed {
+  color: var(--status-danger);
+}
+
+.verify-card h1 {
+  font-size: 1.85rem;
+}
+
+.verify-card p {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.verify-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
