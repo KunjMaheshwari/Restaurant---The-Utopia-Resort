@@ -1,133 +1,304 @@
-import { createContext, useEffect, useState } from "react";
-import { menu_list } from "../assets/assets";
-import axios from "axios";
+import { createContext, useCallback, useEffect, useState } from 'react';
+import axios from 'axios';
+import { toast } from 'react-toastify';
+import { menu_list } from '../assets/assets';
+
 export const StoreContext = createContext(null);
 
-const StoreContextProvider = (props) => {
+const GUEST_CART_KEY = 'utopia_guest_cart';
 
-    const url = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || "http://localhost:4000";
-    const [food_list, setFoodList] = useState([]);
-    const [cartItems, setCartItems] = useState({});
-    const [token, setToken] = useState("")
-    const currency = "₹";
-    const deliveryCharge = 50;
+const readGuestCart = () => {
+  try {
+    const raw = localStorage.getItem(GUEST_CART_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
 
-    const addToCart = async (itemId) => {
-        const previousQuantity = cartItems[itemId] || 0;
-        setCartItems((prev) => ({ ...prev, [itemId]: (prev[itemId] || 0) + 1 }));
-        if (token) {
-            try {
-                await axios.post(url + "/api/cart/add", { itemId }, { headers: { token } });
-            } catch (error) {
-                console.error("Failed to add item to cart", error);
-                setCartItems((prev) => {
-                    const next = { ...prev };
-                    if (previousQuantity > 0) {
-                        next[itemId] = previousQuantity;
-                    } else {
-                        delete next[itemId];
-                    }
-                    return next;
-                });
-            }
+const writeGuestCart = (cart) => {
+  try {
+    localStorage.setItem(GUEST_CART_KEY, JSON.stringify(cart));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
+
+const StoreContextProvider = ({ children }) => {
+  const url =
+    import.meta.env.VITE_API_URL ||
+    import.meta.env.VITE_API_BASE_URL ||
+    'http://localhost:4000';
+
+  const [food_list, setFoodList] = useState([]);
+  const [foodLoading, setFoodLoading] = useState(true);
+  const [foodError, setFoodError] = useState('');
+  const [cartItems, setCartItems] = useState(() => readGuestCart());
+  const [token, setToken] = useState(() => localStorage.getItem('token') || '');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const currency = '₹';
+  const deliveryCharge = 50;
+
+  // Keep guest cart persisted in localStorage
+  useEffect(() => {
+    if (!token) {
+      writeGuestCart(cartItems);
+    }
+  }, [cartItems, token]);
+
+  const fetchFoodList = useCallback(async () => {
+    try {
+      setFoodLoading(true);
+      setFoodError('');
+      const response = await axios.get(`${url}/api/food/list`);
+      if (response.data?.success && Array.isArray(response.data.data)) {
+        setFoodList(response.data.data);
+      } else {
+        setFoodList([]);
+        setFoodError('Unable to load menu items right now.');
+      }
+    } catch (error) {
+      console.error('Failed to fetch food list', error);
+      setFoodList([]);
+      setFoodError('We could not connect to our kitchen menu. Please try again.');
+    } finally {
+      setFoodLoading(false);
+    }
+  }, [url]);
+
+  const loadCartData = useCallback(
+    async (tokenInput) => {
+      const resolvedToken =
+        typeof tokenInput === 'string' ? tokenInput : tokenInput?.token || '';
+      if (!resolvedToken) return;
+      try {
+        const response = await axios.post(
+          `${url}/api/cart/get`,
+          {},
+          { headers: { token: resolvedToken } }
+        );
+        if (response.data?.success) {
+          setCartItems(response.data.cartData || {});
         }
+      } catch (error) {
+        console.error('Failed to load cart', error);
+        if (error.response?.status === 401) {
+          localStorage.removeItem('token');
+          setToken('');
+        }
+      }
+    },
+    [url]
+  );
+
+  // Merge any guest cart items into the authenticated server cart upon sign-in
+  const syncAndLoadCartOnLogin = useCallback(
+    async (authToken) => {
+      const guestCart = readGuestCart();
+      const guestEntries = Object.entries(guestCart).filter(([, qty]) => qty > 0);
+      if (guestEntries.length > 0) {
+        for (const [itemId, qty] of guestEntries) {
+          for (let i = 0; i < qty; i += 1) {
+            try {
+              await axios.post(
+                `${url}/api/cart/add`,
+                { itemId },
+                { headers: { token: authToken } }
+              );
+            } catch {
+              // Skip unavailable items
+            }
+          }
+        }
+        localStorage.removeItem(GUEST_CART_KEY);
+      }
+      await loadCartData(authToken);
+    },
+    [url, loadCartData]
+  );
+
+  const addToCart = async (itemId) => {
+    const food = food_list.find((f) => f._id === itemId);
+    if (food && food.available === false) {
+      toast.info('This dish is currently unavailable.');
+      return;
     }
 
-    const removeFromCart = async (itemId) => {
-        const previousQuantity = cartItems[itemId] || 0;
-        if (previousQuantity <= 0) return;
+    const previousQuantity = cartItems[itemId] || 0;
+    setCartItems((prev) => ({ ...prev, [itemId]: (prev[itemId] || 0) + 1 }));
+
+    if (token) {
+      try {
+        await axios.post(`${url}/api/cart/add`, { itemId }, { headers: { token } });
+      } catch (error) {
+        console.error('Failed to add item to cart', error);
+        toast.error('Could not update cart. Please try again.');
         setCartItems((prev) => {
-            const next = { ...prev };
-            const nextQuantity = (next[itemId] || 0) - 1;
-            if (nextQuantity > 0) {
-                next[itemId] = nextQuantity;
-            } else {
-                delete next[itemId];
-            }
-            return next;
-        })
-        if (token) {
-            try {
-                await axios.post(url + "/api/cart/remove", { itemId }, { headers: { token } });
-            } catch (error) {
-                console.error("Failed to remove item from cart", error);
-                setCartItems((prev) => ({ ...prev, [itemId]: previousQuantity }));
-            }
-        }
+          const next = { ...prev };
+          if (previousQuantity > 0) next[itemId] = previousQuantity;
+          else delete next[itemId];
+          return next;
+        });
+      }
     }
+  };
 
-    const getTotalCartAmount = () => {
-        let totalAmount = 0;
-        for (const item in cartItems) {
-            try {
-              if (cartItems[item] > 0) {
-                let itemInfo = food_list.find((product) => product._id === item);
-                if (itemInfo) {
-                    totalAmount += itemInfo.price * cartItems[item];
-                }
-            }  
-            } catch (error) {
-                console.error("Failed to calculate cart total", error);
-            }
-            
-        }
-        return totalAmount;
+  const removeFromCart = async (itemId) => {
+    const previousQuantity = cartItems[itemId] || 0;
+    if (previousQuantity <= 0) return;
+
+    setCartItems((prev) => {
+      const next = { ...prev };
+      const nextQuantity = (next[itemId] || 0) - 1;
+      if (nextQuantity > 0) next[itemId] = nextQuantity;
+      else delete next[itemId];
+      return next;
+    });
+
+    if (token) {
+      try {
+        await axios.post(`${url}/api/cart/remove`, { itemId }, { headers: { token } });
+      } catch (error) {
+        console.error('Failed to remove item from cart', error);
+        toast.error('Could not update cart. Please try again.');
+        setCartItems((prev) => ({ ...prev, [itemId]: previousQuantity }));
+      }
     }
+  };
 
-    const fetchFoodList = async () => {
-        try {
-            const response = await axios.get(url + "/api/food/list");
-            setFoodList(Array.isArray(response.data.data) ? response.data.data : [])
-        } catch (error) {
-            console.error("Failed to fetch food list", error);
-            setFoodList([]);
-        }
+  const removeItemCompletely = async (itemId) => {
+    const previousQuantity = cartItems[itemId] || 0;
+    if (previousQuantity <= 0) return;
+
+    setCartItems((prev) => {
+      const next = { ...prev };
+      delete next[itemId];
+      return next;
+    });
+
+    if (token) {
+      try {
+        await axios.post(
+          `${url}/api/cart/remove`,
+          { itemId, removeAll: true },
+          { headers: { token } }
+        );
+      } catch (error) {
+        console.error('Failed to remove item from cart', error);
+        setCartItems((prev) => ({ ...prev, [itemId]: previousQuantity }));
+      }
     }
+  };
 
-    const loadCartData = async (tokenHeader) => {
-        const headers = typeof tokenHeader === "string" ? { token: tokenHeader } : tokenHeader;
-        try {
-            const response = await axios.post(url + "/api/cart/get", {}, { headers });
-            setCartItems(response.data.cartData || {});
-        } catch (error) {
-            console.error("Failed to load cart", error);
-            setCartItems({});
-        }
+  const clearCart = async () => {
+    const previousCart = { ...cartItems };
+    setCartItems({});
+    localStorage.removeItem(GUEST_CART_KEY);
+
+    if (token) {
+      try {
+        await axios.post(`${url}/api/cart/clear`, {}, { headers: { token } });
+      } catch (error) {
+        console.error('Failed to clear cart', error);
+        setCartItems(previousCart);
+        toast.error('Could not clear cart. Please try again.');
+      }
     }
+  };
 
-    useEffect(() => {
-        async function loadData() {
-            await fetchFoodList();
-            if (localStorage.getItem("token")) {
-                setToken(localStorage.getItem("token"))
-                await loadCartData(localStorage.getItem("token"))
-            }
+  const quickReorder = async (orderItems = []) => {
+    if (!Array.isArray(orderItems) || orderItems.length === 0) return 0;
+    let addedCount = 0;
+    for (const item of orderItems) {
+      const foodId = item._id || item.foodId;
+      const liveItem = food_list.find(
+        (f) => f._id === foodId && f.available !== false
+      );
+      if (liveItem) {
+        const qty = Math.max(1, Math.min(20, Number(item.quantity) || 1));
+        for (let i = 0; i < qty; i += 1) {
+          await addToCart(liveItem._id);
         }
-        loadData()
-    }, [])
+        addedCount += 1;
+      }
+    }
+    return addedCount;
+  };
 
-    const contextValue = {
-        url,
-        food_list,
-        menu_list,
-        cartItems,
-        addToCart,
-        removeFromCart,
-        getTotalCartAmount,
-        token,
-        setToken,
-        loadCartData,
-        setCartItems,
-        currency,
-        deliveryCharge
-    };
+  const getTotalCartAmount = () => {
+    let totalAmount = 0;
+    for (const itemId in cartItems) {
+      if (cartItems[itemId] > 0) {
+        const itemInfo = food_list.find((product) => product._id === itemId);
+        if (itemInfo && itemInfo.available !== false) {
+          totalAmount += itemInfo.price * cartItems[itemId];
+        }
+      }
+    }
+    return totalAmount;
+  };
 
-    return (
-        <StoreContext.Provider value={contextValue}>
-            {props.children}
-        </StoreContext.Provider>
-    )
+  const getTotalCartCount = () => {
+    let count = 0;
+    for (const itemId in cartItems) {
+      if (cartItems[itemId] > 0) {
+        const exists = food_list.some((f) => f._id === itemId && f.available !== false);
+        if (exists || food_list.length === 0) {
+          count += cartItems[itemId];
+        }
+      }
+    }
+    return count;
+  };
 
-}
+  const logout = () => {
+    localStorage.removeItem('token');
+    setToken('');
+    setCartItems(readGuestCart());
+    toast.info('Signed out successfully.');
+  };
+
+  useEffect(() => {
+    fetchFoodList();
+  }, [fetchFoodList]);
+
+  useEffect(() => {
+    if (token) {
+      loadCartData(token);
+    }
+  }, [token, loadCartData]);
+
+  const contextValue = {
+    url,
+    food_list,
+    foodLoading,
+    foodError,
+    fetchFoodList,
+    menu_list,
+    cartItems,
+    addToCart,
+    removeFromCart,
+    removeItemCompletely,
+    clearCart,
+    quickReorder,
+    getTotalCartAmount,
+    getTotalCartCount,
+    token,
+    setToken,
+    loadCartData,
+    syncAndLoadCartOnLogin,
+    setCartItems,
+    logout,
+    currency,
+    deliveryCharge,
+    searchQuery,
+    setSearchQuery,
+  };
+
+  return <StoreContext.Provider value={contextValue}>{children}</StoreContext.Provider>;
+};
 
 export default StoreContextProvider;

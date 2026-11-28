@@ -1,0 +1,109 @@
+/* ==========================================================================
+   THE UTOPIA RESORT & RESTAURANT — RAJASTHANI HERITAGE DESIGN TOKENS
+   ========================================================================== */
+
+:root {
+  /* Core Brand Palette */
+  --color-sandstone: #C6A77B;
+  --color-sandstone-light: #DFCBAE;
+  --color-sandstone-muted: rgba(198, 167, 123, 0.22);
+  --color-ivory: #F5F0E6;
+  --color-ivory-elevated: #FBF8F2;
+  --color-ivory-deep: #ECE3D3;
+  --color-gold: #D6B77A;
+  --color-gold-deep: #B5924C;
+  --color-royal-brown: #49362B;
+  --color-royal-brown-light: #695041;
+  --color-charcoal: #211C19;
+  --color-charcoal-soft: #38302B;
+  --color-terracotta: #A65E43;
+  --color-terracotta-dark: #874831;
+  --color-pool-blue: #91C9D5;
+  --color-pool-blue-deep: #4E8B98;
+
+  /* Semantic Surfaces & Text */
+  --bg-page: var(--color-ivory);
+  --bg-surface: var(--color-ivory-elevated);
+  --bg-surface-alt: var(--color-ivory-deep);
+  --bg-dark: var(--color-charcoal);
+  --bg-dark-elevated: #2B2420;
+
+  --text-primary: var(--color-charcoal);
+  --text-secondary: var(--color-royal-brown);
+  --text-muted: #705D51;
+  --text-on-dark: var(--color-ivory);
+  --text-on-dark-muted: #D8CCB8;
+
+  /* Borders & Dividers */
+  --border-subtle: rgba(73, 54, 43, 0.14);
+  --border-sandstone: rgba(198, 167, 123, 0.45);
+  --border-gold: rgba(214, 183, 122, 0.65);
+
+  /* Status Colors */
+  --status-success: #2F6F4E;
+  --status-success-bg: #E7F3EC;
+  --status-warning: #9A661F;
+  --status-warning-bg: #FBF1DF;
+  --status-danger: #9B362C;
+  --status-danger-bg: #FCEBE9;
+  --status-info: var(--color-pool-blue-deep);
+  --status-info-bg: rgba(145, 201, 213, 0.22);
+
+  /* Typography */
+  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-body: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Type Scale */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: clamp(1.75rem, 2.5vw, 2.25rem);
+  --text-3xl: clamp(2.25rem, 3.8vw, 3.25rem);
+  --text-hero: clamp(2.5rem, 5.2vw, 4.5rem);
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-8: 3rem;
+  --space-10: 4.5rem;
+  --space-12: 6rem;
+
+  /* Layout */
+  --container-max: 1280px;
+  --container-narrow: 920px;
+  --nav-height: 78px;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-arch: 999px 999px 14px 14px;
+  --radius-pill: 9999px;
+
+  /* Elevation */
+  --shadow-sm: 0 2px 10px rgba(33, 28, 25, 0.06);
+  --shadow-md: 0 10px 30px rgba(33, 28, 25, 0.09);
+  --shadow-lg: 0 20px 50px rgba(33, 28, 25, 0.16);
+  --shadow-gold: 0 6px 24px rgba(214, 183, 122, 0.24);
+
+  /* Motion */
+  --ease-heritage: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 180ms;
+  --duration-base: 300ms;
+  --duration-slow: 520ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

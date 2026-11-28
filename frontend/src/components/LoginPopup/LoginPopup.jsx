@@ -1,72 +1,187 @@
-import React, { useContext, useState } from 'react'
-import './LoginPopup.css'
-import { assets } from '../../assets/assets'
-import { StoreContext } from '../../Context/StoreContext'
-import axios from 'axios'
-import { toast } from 'react-toastify'
+import React, { useContext, useEffect, useState } from 'react';
+import axios from 'axios';
+import { Eye, EyeOff, X } from 'lucide-react';
+import { toast } from 'react-toastify';
+import { StoreContext } from '../../Context/StoreContext';
+import HeritageButton from '../ui/HeritageButton';
+import './LoginPopup.css';
 
 const LoginPopup = ({ setShowLogin }) => {
+  const { setToken, url, syncAndLoadCartOnLogin } = useContext(StoreContext);
+  const [currState, setCurrState] = useState('Login');
+  const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [data, setData] = useState({
+    name: '',
+    email: '',
+    password: '',
+  });
 
-    const { setToken, url,loadCartData } = useContext(StoreContext)
-    const [currState, setCurrState] = useState("Sign Up");
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowLogin(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [setShowLogin]);
 
-    const [data, setData] = useState({
-        name: "",
-        email: "",
-        password: ""
-    })
+  const onChangeHandler = (event) => {
+    const { name, value } = event.target;
+    setData((prev) => ({ ...prev, [name]: value }));
+  };
 
-    const onChangeHandler = (event) => {
-        const name = event.target.name
-        const value = event.target.value
-        setData(data => ({ ...data, [name]: value }))
+  const onLogin = async (e) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+
+    const endpoint = currState === 'Login' ? '/api/user/login' : '/api/user/register';
+    const payload =
+      currState === 'Login'
+        ? { email: data.email.trim(), password: data.password }
+        : { name: data.name.trim(), email: data.email.trim(), password: data.password };
+
+    try {
+      setIsSubmitting(true);
+      const response = await axios.post(`${url}${endpoint}`, payload);
+      if (response.data?.success && response.data.token) {
+        setToken(response.data.token);
+        localStorage.setItem('token', response.data.token);
+        await syncAndLoadCartOnLogin(response.data.token);
+        toast.success(
+          currState === 'Login'
+            ? 'Welcome back to The Utopia Resort.'
+            : 'Account created! Welcome to The Utopia Resort.'
+        );
+        setShowLogin(false);
+      } else {
+        toast.error(response.data?.message || 'Authentication failed.');
+      }
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || 'Unable to sign in right now. Please try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
     }
+  };
 
-    const onLogin = async (e) => {
-        e.preventDefault()
-
-        let new_url = url;
-        if (currState === "Login") {
-            new_url += "/api/user/login";
-        }
-        else {
-            new_url += "/api/user/register"
-        }
-        const response = await axios.post(new_url, data);
-        if (response.data.success) {
-            setToken(response.data.token)
-            localStorage.setItem("token", response.data.token)
-            loadCartData({token:response.data.token})
-            setShowLogin(false)
-        }
-        else {
-            toast.error(response.data.message)
-        }
-    }
-
-    return (
-        <div className='login-popup'>
-            <form onSubmit={onLogin} className="login-popup-container">
-                <div className="login-popup-title">
-                    <h2>{currState}</h2> <img onClick={() => setShowLogin(false)} src={assets.cross_icon} alt="" />
-                </div>
-                <div className="login-popup-inputs">
-                    {currState === "Sign Up" ? <input name='name' onChange={onChangeHandler} value={data.name} type="text" placeholder='Your name' required /> : <></>}
-                    <input name='email' onChange={onChangeHandler} value={data.email} type="email" placeholder='Your email' />
-                    <input name='password' onChange={onChangeHandler} value={data.password} type="password" placeholder='Password' required />
-                </div>
-                <button>{currState === "Login" ? "Login" : "Create account"}</button>
-                <div className="login-popup-condition">
-                    <input type="checkbox" name="" id="" required/>
-                    <p>By continuing, i agree to the terms of use & privacy policy.</p>
-                </div>
-                {currState === "Login"
-                    ? <p>Create a new account? <span onClick={() => setCurrState('Sign Up')}>Click here</span></p>
-                    : <p>Already have an account? <span onClick={() => setCurrState('Login')}>Login here</span></p>
-                }
-            </form>
+  return (
+    <div
+      className="login-popup"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-modal-title"
+      onClick={() => setShowLogin(false)}
+    >
+      <form
+        onSubmit={onLogin}
+        className="login-popup-container"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="login-popup-title">
+          <div>
+            <span className="login-popup-eyebrow">The Utopia Resort</span>
+            <h2 id="auth-modal-title">{currState === 'Login' ? 'Welcome Back' : 'Create Account'}</h2>
+          </div>
+          <button
+            type="button"
+            className="login-popup-close"
+            onClick={() => setShowLogin(false)}
+            aria-label="Close sign in dialog"
+          >
+            <X size={20} />
+          </button>
         </div>
-    )
-}
 
-export default LoginPopup
+        <div className="login-popup-inputs">
+          {currState === 'Sign Up' && (
+            <div className="login-field">
+              <label htmlFor="auth-name">Full Name</label>
+              <input
+                id="auth-name"
+                name="name"
+                onChange={onChangeHandler}
+                value={data.name}
+                type="text"
+                placeholder="Your full name"
+                required
+              />
+            </div>
+          )}
+
+          <div className="login-field">
+            <label htmlFor="auth-email">Email Address</label>
+            <input
+              id="auth-email"
+              name="email"
+              onChange={onChangeHandler}
+              value={data.email}
+              type="email"
+              placeholder="guest@example.com"
+              required
+            />
+          </div>
+
+          <div className="login-field">
+            <label htmlFor="auth-password">Password</label>
+            <div className="login-password-wrap">
+              <input
+                id="auth-password"
+                name="password"
+                onChange={onChangeHandler}
+                value={data.password}
+                type={showPassword ? 'text' : 'password'}
+                placeholder="At least 8 characters"
+                minLength={8}
+                required
+              />
+              <button
+                type="button"
+                className="login-password-toggle"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {currState === 'Sign Up' && (
+          <label className="login-popup-condition">
+            <input type="checkbox" required />
+            <span>I agree to the terms of use &amp; privacy policy.</span>
+          </label>
+        )}
+
+        <HeritageButton type="submit" variant="primary" size="md" fullWidth disabled={isSubmitting}>
+          {isSubmitting
+            ? 'Please wait...'
+            : currState === 'Login'
+            ? 'Sign In'
+            : 'Create Account'}
+        </HeritageButton>
+
+        <p className="login-popup-switch">
+          {currState === 'Login' ? (
+            <>
+              New to The Utopia Resort?{' '}
+              <button type="button" onClick={() => setCurrState('Sign Up')}>
+                Create an account
+              </button>
+            </>
+          ) : (
+            <>
+              Already have an account?{' '}
+              <button type="button" onClick={() => setCurrState('Login')}>
+                Sign in here
+              </button>
+            </>
+          )}
+        </p>
+      </form>
+    </div>
+  );
+};
+
+export default LoginPopup;
