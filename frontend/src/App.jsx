@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -80,6 +80,7 @@ const App = () => {
                 <Route path="/order" element={<PageTransition><PlaceOrder /></PageTransition>} />
                 <Route path="/myorders" element={<PageTransition><MyOrders /></PageTransition>} />
                 <Route path="/verify" element={<PageTransition><Verify /></PageTransition>} />
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </AnimatePresence>
           </Suspense>

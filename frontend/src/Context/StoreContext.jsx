@@ -27,10 +27,19 @@ const writeGuestCart = (cart) => {
 };
 
 const StoreContextProvider = ({ children }) => {
-  const url =
+  const rawApiUrl =
     import.meta.env.VITE_API_URL ||
     import.meta.env.VITE_API_BASE_URL ||
-    'http://localhost:4000';
+    (import.meta.env.DEV ? 'http://localhost:4000' : '');
+  const url = rawApiUrl.replace(/\/+$/, '');
+
+  useEffect(() => {
+    if (import.meta.env.PROD && !url) {
+      console.error(
+        'VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings.'
+      );
+    }
+  }, [url]);
 
   const [food_list, setFoodList] = useState([]);
   const [foodLoading, setFoodLoading] = useState(true);
