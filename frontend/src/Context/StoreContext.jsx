@@ -46,7 +46,32 @@ const StoreContextProvider = ({ children }) => {
   const [foodError, setFoodError] = useState('');
   const [cartItems, setCartItems] = useState(() => readGuestCart());
   const [token, setToken] = useState(() => localStorage.getItem('token') || '');
+  const [userProfile, setUserProfile] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const fetchUserProfile = useCallback(
+    async (authToken) => {
+      const resolved = typeof authToken === 'string' ? authToken : '';
+      if (!resolved) {
+        setUserProfile(null);
+        return null;
+      }
+      try {
+        const res = await axios.get(`${url}/api/user/profile`, {
+          headers: { Authorization: `Bearer ${resolved}`, token: resolved },
+        });
+        if (res.data?.success && (res.data.profile || res.data.user)) {
+          const prof = res.data.profile || res.data.user;
+          setUserProfile(prof);
+          return prof;
+        }
+      } catch {
+        // Handled by cart/auth 401 guard
+      }
+      return null;
+    },
+    [url]
+  );
 
   const currency = '₹';
   const deliveryCharge = 50;
@@ -265,13 +290,20 @@ const StoreContextProvider = ({ children }) => {
 
   const logout = () => {
     const activeToken = token;
+    const storedRefresh = localStorage.getItem('refreshToken') || '';
     if (activeToken && url) {
       axios
-        .post(`${url}/api/user/logout`, {}, { headers: { token: activeToken } })
+        .post(
+          `${url}/api/user/logout`,
+          storedRefresh ? { refreshToken: storedRefresh } : {},
+          { headers: { Authorization: `Bearer ${activeToken}`, token: activeToken } }
+        )
         .catch(() => {});
     }
     localStorage.removeItem('token');
+    localStorage.removeItem('refreshToken');
     setToken('');
+    setUserProfile(null);
     setCartItems(readGuestCart());
     toast.info('Signed out successfully.');
   };
@@ -283,8 +315,11 @@ const StoreContextProvider = ({ children }) => {
   useEffect(() => {
     if (token) {
       loadCartData(token);
+      fetchUserProfile(token);
+    } else {
+      setUserProfile(null);
     }
-  }, [token, loadCartData]);
+  }, [token, loadCartData, fetchUserProfile]);
 
   const contextValue = {
     url,
@@ -303,6 +338,9 @@ const StoreContextProvider = ({ children }) => {
     getTotalCartCount,
     token,
     setToken,
+    userProfile,
+    setUserProfile,
+    fetchUserProfile,
     loadCartData,
     syncAndLoadCartOnLogin,
     setCartItems,

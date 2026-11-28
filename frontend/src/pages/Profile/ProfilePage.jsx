@@ -22,10 +22,10 @@ const ProfilePage = () => {
       setLoading(true);
       const headers = { Authorization: `Bearer ${token}`, token };
       const [meRes, histRes] = await Promise.all([
-        axios.get(`${url}/api/user/me`, { headers }),
+        axios.get(`${url}/api/user/profile`, { headers }),
         axios.get(`${url}/api/user/history`, { headers }).catch(() => ({ data: { success: false } })),
       ]);
-      if (meRes.data?.success) setProfile(meRes.data.user);
+      if (meRes.data?.success) setProfile(meRes.data.profile || meRes.data.user);
       if (histRes.data?.success && histRes.data.data) {
         setHistory({
           orders: histRes.data.data.orders || [],
@@ -83,7 +83,30 @@ const ProfilePage = () => {
             <HeritageCard framed style={{ padding: '2.25rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               <span className="editorial-kicker">Guest Account</span>
               <h1 style={{ fontSize: '2.3rem' }}>{profile?.name || 'Valued Guest'}</h1>
-              <p style={{ color: 'var(--text-muted)' }}>{profile?.email}</p>
+              <p style={{ color: 'var(--text-muted)', margin: 0 }}>
+                {profile?.email}{' '}
+                <span
+                  style={{
+                    display: 'inline-block',
+                    marginLeft: '0.5rem',
+                    padding: '0.15rem 0.55rem',
+                    borderRadius: '999px',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    background: profile?.emailVerified ? '#ecfdf5' : '#fef3c7',
+                    color: profile?.emailVerified ? '#065f46' : '#92400e',
+                  }}
+                >
+                  {profile?.emailVerified ? 'Email Verified' : 'Email Unverified'}
+                </span>
+              </p>
+              <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
+                {profile?.phone && <span>Phone: <strong>{profile.phone}</strong></span>}
+                <span>Status: <strong>{profile?.status || (profile?.isActive === false ? 'suspended' : 'active')}</strong></span>
+                {profile?.createdAt && (
+                  <span>Member since: <strong>{new Date(profile.createdAt).toLocaleDateString('en-IN')}</strong></span>
+                )}
+              </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', marginTop: '0.5rem' }}>
                 <HeritageButton variant="primary" size="md" to="/myorders">
                   <UtensilsCrossed size={16} /> My Orders

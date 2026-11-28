@@ -1,21 +1,34 @@
 import React, { useContext, useEffect, useState } from 'react';
 import axios from 'axios';
-import { Eye, EyeOff, X } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Mail, ShieldCheck, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { StoreContext } from '../../Context/StoreContext';
 import HeritageButton from '../ui/HeritageButton';
 import './LoginPopup.css';
 
 const LoginPopup = ({ setShowLogin }) => {
-  const { setToken, url, syncAndLoadCartOnLogin } = useContext(StoreContext);
+  const { setToken, url, syncAndLoadCartOnLogin, fetchUserProfile } = useContext(StoreContext);
+
+  // 'password' keeps existing Sign In / Create Account flows intact; 'otp' provides Email OTP sign-in
+  const [authMode, setAuthMode] = useState('password');
   const [currState, setCurrState] = useState('Login');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  // Password form state
   const [data, setData] = useState({
     name: '',
     email: '',
     password: '',
   });
+
+  // Email OTP state
+  const [otpEmail, setOtpEmail] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpStep, setOtpStep] = useState('request'); // 'request' | 'verify'
+  const [otpInfo, setOtpInfo] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -25,14 +38,35 @@ const LoginPopup = ({ setShowLogin }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [setShowLogin]);
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return undefined;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
   const onChangeHandler = (event) => {
     const { name, value } = event.target;
+    setErrorMessage('');
     setData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const onLogin = async (e) => {
+  const completeAuthenticatedSession = async (authToken, refreshToken, successMessage) => {
+    setToken(authToken);
+    localStorage.setItem('token', authToken);
+    if (refreshToken) {
+      localStorage.setItem('refreshToken', refreshToken);
+    }
+    await Promise.all([syncAndLoadCartOnLogin(authToken), fetchUserProfile(authToken)]);
+    toast.success(successMessage);
+    setShowLogin(false);
+  };
+
+  const onPasswordSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
+    setErrorMessage('');
 
     const endpoint = currState === 'Login' ? '/api/user/login' : '/api/user/register';
     const payload =
@@ -44,22 +78,104 @@ const LoginPopup = ({ setShowLogin }) => {
       setIsSubmitting(true);
       const response = await axios.post(`${url}${endpoint}`, payload);
       if (response.data?.success && response.data.token) {
-        setToken(response.data.token);
-        localStorage.setItem('token', response.data.token);
-        await syncAndLoadCartOnLogin(response.data.token);
-        toast.success(
+        await completeAuthenticatedSession(
+          response.data.token,
+          response.data.refreshToken,
           currState === 'Login'
             ? 'Welcome back to The Utopia Resort.'
             : 'Account created! Welcome to The Utopia Resort.'
         );
-        setShowLogin(false);
       } else {
-        toast.error(response.data?.message || 'Authentication failed.');
+        const msg = response.data?.message || 'Authentication failed.';
+        setErrorMessage(msg);
+        toast.error(msg);
       }
     } catch (error) {
-      toast.error(
-        error.response?.data?.message || 'Unable to sign in right now. Please try again.'
-      );
+      const msg =
+        error.response?.data?.message || 'Unable to sign in right now. Please try again.';
+      setErrorMessage(msg);
+      toast.error(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleRequestOtp = async (e) => {
+    if (e) e.preventDefault();
+    if (isSubmitting || resendCooldown > 0) return;
+
+    const cleanEmail = otpEmail.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setErrorMessage('Please enter a valid email address.');
+      return;
+    }
+
+    setErrorMessage('');
+    try {
+      setIsSubmitting(true);
+      const response = await axios.post(`${url}/api/user/request-otp`, { email: cleanEmail });
+      if (response.data?.success) {
+        setOtpStep('verify');
+        setOtpCode('');
+        setResendCooldown(Number(response.data.cooldownSeconds) || 60);
+        setOtpInfo(
+          response.data.message ||
+            'A 6-digit verification code has been sent to your email address.'
+        );
+        toast.success('Verification code sent. Please check your email.');
+      } else {
+        const msg = response.data?.message || 'Unable to send verification code.';
+        setErrorMessage(msg);
+        toast.error(msg);
+      }
+    } catch (error) {
+      const retryAfter = Number(error.response?.data?.retryAfterSeconds || 0);
+      if (retryAfter > 0) setResendCooldown(retryAfter);
+      const msg =
+        error.response?.data?.message || 'Unable to send verification code. Please try again.';
+      setErrorMessage(msg);
+      toast.error(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+
+    const cleanEmail = otpEmail.trim().toLowerCase();
+    const cleanOtp = otpCode.replace(/\D/g, '').trim();
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      setErrorMessage('Please enter the 6-digit verification code.');
+      return;
+    }
+
+    setErrorMessage('');
+    try {
+      setIsSubmitting(true);
+      const response = await axios.post(`${url}/api/user/verify-otp`, {
+        email: cleanEmail,
+        otp: cleanOtp,
+      });
+      if (response.data?.success && response.data.token) {
+        await completeAuthenticatedSession(
+          response.data.token,
+          response.data.refreshToken,
+          response.data.isNewUser
+            ? 'Email verified! Welcome to The Utopia Resort.'
+            : 'Email verified! Welcome back to The Utopia Resort.'
+        );
+      } else {
+        const msg = response.data?.message || 'Invalid verification code.';
+        setErrorMessage(msg);
+        toast.error(msg);
+      }
+    } catch (error) {
+      const msg =
+        error.response?.data?.message || 'Verification failed. Please check the code and retry.';
+      setErrorMessage(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -73,15 +189,17 @@ const LoginPopup = ({ setShowLogin }) => {
       aria-labelledby="auth-modal-title"
       onClick={() => setShowLogin(false)}
     >
-      <form
-        onSubmit={onLogin}
-        className="login-popup-container"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="login-popup-container" onClick={(e) => e.stopPropagation()}>
         <div className="login-popup-title">
           <div>
             <span className="login-popup-eyebrow">The Utopia Resort</span>
-            <h2 id="auth-modal-title">{currState === 'Login' ? 'Welcome Back' : 'Create Account'}</h2>
+            <h2 id="auth-modal-title">
+              {authMode === 'otp'
+                ? 'Email OTP Sign In'
+                : currState === 'Login'
+                ? 'Welcome Back'
+                : 'Create Account'}
+            </h2>
           </div>
           <button
             type="button"
@@ -93,93 +211,237 @@ const LoginPopup = ({ setShowLogin }) => {
           </button>
         </div>
 
-        <div className="login-popup-inputs">
-          {currState === 'Sign Up' && (
-            <div className="login-field">
-              <label htmlFor="auth-name">Full Name</label>
-              <input
-                id="auth-name"
-                name="name"
-                onChange={onChangeHandler}
-                value={data.name}
-                type="text"
-                placeholder="Your full name"
-                required
-              />
-            </div>
-          )}
-
-          <div className="login-field">
-            <label htmlFor="auth-email">Email Address</label>
-            <input
-              id="auth-email"
-              name="email"
-              onChange={onChangeHandler}
-              value={data.email}
-              type="email"
-              placeholder="guest@example.com"
-              required
-            />
-          </div>
-
-          <div className="login-field">
-            <label htmlFor="auth-password">Password</label>
-            <div className="login-password-wrap">
-              <input
-                id="auth-password"
-                name="password"
-                onChange={onChangeHandler}
-                value={data.password}
-                type={showPassword ? 'text' : 'password'}
-                placeholder="At least 8 characters"
-                minLength={8}
-                required
-              />
-              <button
-                type="button"
-                className="login-password-toggle"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-          </div>
+        <div className="login-mode-tabs" role="tablist" aria-label="Sign in method">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={authMode === 'password'}
+            className={`login-mode-tab ${authMode === 'password' ? 'is-active' : ''}`}
+            onClick={() => {
+              setAuthMode('password');
+              setErrorMessage('');
+            }}
+          >
+            <KeyRound size={15} /> Password
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={authMode === 'otp'}
+            className={`login-mode-tab ${authMode === 'otp' ? 'is-active' : ''}`}
+            onClick={() => {
+              setAuthMode('otp');
+              setErrorMessage('');
+            }}
+          >
+            <Mail size={15} /> Email OTP
+          </button>
         </div>
 
-        {currState === 'Sign Up' && (
-          <label className="login-popup-condition">
-            <input type="checkbox" required />
-            <span>I agree to the terms of use &amp; privacy policy.</span>
-          </label>
+        {errorMessage && (
+          <div className="login-error-banner" role="alert">
+            {errorMessage}
+          </div>
         )}
 
-        <HeritageButton type="submit" variant="primary" size="md" fullWidth disabled={isSubmitting}>
-          {isSubmitting
-            ? 'Please wait...'
-            : currState === 'Login'
-            ? 'Sign In'
-            : 'Create Account'}
-        </HeritageButton>
+        {authMode === 'otp' ? (
+          otpStep === 'request' ? (
+            <form onSubmit={handleRequestOtp} className="login-popup-form">
+              <div className="login-popup-inputs">
+                <div className="login-field">
+                  <label htmlFor="otp-email">Email Address</label>
+                  <input
+                    id="otp-email"
+                    name="otpEmail"
+                    type="email"
+                    value={otpEmail}
+                    onChange={(e) => {
+                      setOtpEmail(e.target.value);
+                      setErrorMessage('');
+                    }}
+                    placeholder="guest@example.com"
+                    autoComplete="email"
+                    required
+                  />
+                </div>
+              </div>
 
-        <p className="login-popup-switch">
-          {currState === 'Login' ? (
-            <>
-              New to The Utopia Resort?{' '}
-              <button type="button" onClick={() => setCurrState('Sign Up')}>
-                Create an account
-              </button>
-            </>
+              <p className="login-otp-hint">
+                <ShieldCheck size={14} /> We will send a one-time 6-digit code valid for 5 minutes.
+                No password required.
+              </p>
+
+              <HeritageButton
+                type="submit"
+                variant="primary"
+                size="md"
+                fullWidth
+                disabled={isSubmitting || resendCooldown > 0}
+              >
+                {isSubmitting
+                  ? 'Sending OTP...'
+                  : resendCooldown > 0
+                  ? `Resend available in ${resendCooldown}s`
+                  : 'Send OTP'}
+              </HeritageButton>
+            </form>
           ) : (
-            <>
-              Already have an account?{' '}
-              <button type="button" onClick={() => setCurrState('Login')}>
-                Sign in here
-              </button>
-            </>
-          )}
-        </p>
-      </form>
+            <form onSubmit={handleVerifyOtp} className="login-popup-form">
+              {otpInfo && <p className="login-otp-info">{otpInfo}</p>}
+
+              <div className="login-popup-inputs">
+                <div className="login-field">
+                  <label htmlFor="otp-code">6-Digit Verification Code</label>
+                  <input
+                    id="otp-code"
+                    name="otpCode"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="\d{6}"
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={(e) => {
+                      setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                      setErrorMessage('');
+                    }}
+                    placeholder="Enter 6-digit code"
+                    className="login-otp-input"
+                    autoComplete="one-time-code"
+                    required
+                  />
+                </div>
+              </div>
+
+              <HeritageButton
+                type="submit"
+                variant="primary"
+                size="md"
+                fullWidth
+                disabled={isSubmitting || otpCode.length !== 6}
+              >
+                {isSubmitting ? 'Verifying...' : 'Verify OTP'}
+              </HeritageButton>
+
+              <div className="login-otp-actions">
+                <button
+                  type="button"
+                  className="login-otp-link"
+                  disabled={isSubmitting || resendCooldown > 0}
+                  onClick={handleRequestOtp}
+                >
+                  {resendCooldown > 0 ? `Resend OTP in ${resendCooldown}s` : 'Resend OTP'}
+                </button>
+                <button
+                  type="button"
+                  className="login-otp-link"
+                  onClick={() => {
+                    setOtpStep('request');
+                    setOtpCode('');
+                    setErrorMessage('');
+                  }}
+                >
+                  Change email
+                </button>
+              </div>
+            </form>
+          )
+        ) : (
+          <form onSubmit={onPasswordSubmit} className="login-popup-form">
+            <div className="login-popup-inputs">
+              {currState === 'Sign Up' && (
+                <div className="login-field">
+                  <label htmlFor="auth-name">Full Name</label>
+                  <input
+                    id="auth-name"
+                    name="name"
+                    onChange={onChangeHandler}
+                    value={data.name}
+                    type="text"
+                    placeholder="Your full name"
+                    required
+                  />
+                </div>
+              )}
+
+              <div className="login-field">
+                <label htmlFor="auth-email">Email Address</label>
+                <input
+                  id="auth-email"
+                  name="email"
+                  onChange={onChangeHandler}
+                  value={data.email}
+                  type="email"
+                  placeholder="guest@example.com"
+                  required
+                />
+              </div>
+
+              <div className="login-field">
+                <label htmlFor="auth-password">Password</label>
+                <div className="login-password-wrap">
+                  <input
+                    id="auth-password"
+                    name="password"
+                    onChange={onChangeHandler}
+                    value={data.password}
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="At least 8 characters"
+                    minLength={8}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="login-password-toggle"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {currState === 'Sign Up' && (
+              <label className="login-popup-condition">
+                <input type="checkbox" required />
+                <span>I agree to the terms of use &amp; privacy policy.</span>
+              </label>
+            )}
+
+            <HeritageButton
+              type="submit"
+              variant="primary"
+              size="md"
+              fullWidth
+              disabled={isSubmitting}
+            >
+              {isSubmitting
+                ? 'Please wait...'
+                : currState === 'Login'
+                ? 'Sign In'
+                : 'Create Account'}
+            </HeritageButton>
+
+            <p className="login-popup-switch">
+              {currState === 'Login' ? (
+                <>
+                  New to The Utopia Resort?{' '}
+                  <button type="button" onClick={() => setCurrState('Sign Up')}>
+                    Create an account
+                  </button>
+                </>
+              ) : (
+                <>
+                  Already have an account?{' '}
+                  <button type="button" onClick={() => setCurrState('Login')}>
+                    Sign in here
+                  </button>
+                </>
+              )}
+            </p>
+          </form>
+        )}
+      </div>
     </div>
   );
 };

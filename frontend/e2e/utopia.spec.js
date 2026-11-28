@@ -277,6 +277,31 @@ test.describe('Phase 4 — Full End-to-End Customer & Admin Workflows (Live Expr
     await page.goto('/profile', { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: /Sign Out/i }).click();
     await page.waitForURL('**/');
+
+    // 9. Email OTP Passwordless Sign-In Flow (Prototype Mock Delivery)
+    await page.getByRole('button', { name: /Sign In/i }).click();
+    await page.getByRole('tab', { name: /Email OTP/i }).click();
+    await page.fill('#otp-email', 'e2e-otp-guest@example.com');
+    await page.getByRole('button', { name: /Send OTP/i }).click();
+    await expect(page.locator('#otp-code')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Resend OTP in/i })).toBeVisible();
+
+    const otpRes = await page.request.get(
+      'http://127.0.0.1:4001/api/user/dev/last-otp?email=e2e-otp-guest@example.com'
+    );
+    expect(otpRes.status()).toBe(200);
+    const otpPayload = await otpRes.json();
+    expect(otpPayload.otp).toMatch(/^\d{6}$/);
+
+    await page.fill('#otp-code', otpPayload.otp);
+    await page.getByRole('button', { name: /Verify OTP/i }).click();
+    await expect(page.locator('.login-popup')).not.toBeVisible();
+
+    await page.goto('/profile', { waitUntil: 'networkidle' });
+    await expect(page.getByText('e2e-otp-guest@example.com')).toBeVisible();
+    await expect(page.getByText('Email Verified')).toBeVisible();
+    await page.getByRole('button', { name: /Sign Out/i }).click();
+    await page.waitForURL('**/');
   });
 
   test('executes complete admin workflow against live backend, blocks customer login, and verifies all records', async ({
