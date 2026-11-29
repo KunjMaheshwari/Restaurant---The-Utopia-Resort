@@ -15,10 +15,12 @@ services:
         value: production
       - key: PROTOTYPE_MODE
         value: "true"
-      - key: PORT
-        value: 10000
+      # REQUIRED SECRET: Must be entered in Render Dashboard -> Service -> Environment
+      # Format: mongodb+srv://<db_user>:<db_password>@<cluster>.mongodb.net/utopia-resort-prototype?retryWrites=true&w=majority
       - key: MONGODB_URI
         sync: false
+      - key: MONGODB_DB_NAME
+        value: utopia-resort-prototype
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_EXPIRES_IN

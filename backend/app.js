@@ -88,7 +88,9 @@ export const createApp = () => {
     res.status(dbConnected ? 200 : 503).json({
       success: dbConnected,
       status: dbConnected ? 'ok' : 'degraded',
+      service: 'utopia-resort-api',
       database: dbConnected ? 'connected' : 'disconnected',
+      databaseName: dbConnected ? mongoose.connection.name || null : null,
       prototypeMode: getPrototypeConfig().prototypeMode,
       uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),

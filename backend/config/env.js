@@ -1,12 +1,26 @@
+import { isPrototypeMode } from './prototypeConfig.js';
+
+export const sanitizeEnvValue = (raw) => {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+};
+
 export const getAllowedOrigins = () => {
-  const raw = process.env.ALLOWED_ORIGINS || '';
+  const raw = sanitizeEnvValue(process.env.ALLOWED_ORIGINS);
   const configured = raw
     .split(',')
-    .map((o) => o.trim().replace(/\/$/, ''))
+    .map((o) => sanitizeEnvValue(o).replace(/\/$/, ''))
     .filter(Boolean);
 
   const explicitUrls = [process.env.FRONTEND_URL, process.env.ADMIN_URL]
-    .map((u) => (u || '').trim().replace(/\/$/, ''))
+    .map((u) => sanitizeEnvValue(u).replace(/\/$/, ''))
     .filter(Boolean);
 
   const combined = Array.from(new Set([...configured, ...explicitUrls]));
@@ -20,17 +34,72 @@ export const getAllowedOrigins = () => {
   ];
 };
 
+export const resolveMongoUri = (uriOverride) => {
+  const direct = sanitizeEnvValue(uriOverride);
+  if (direct) return { uri: direct, source: 'override' };
+
+  const primary = sanitizeEnvValue(process.env.MONGODB_URI);
+  if (primary) return { uri: primary, source: 'MONGODB_URI' };
+
+  for (const alias of ['MONGO_URI', 'MONGO_URL', 'DATABASE_URL']) {
+    const val = sanitizeEnvValue(process.env[alias]);
+    if (val) return { uri: val, source: alias };
+  }
+
+  return { uri: '', source: null };
+};
+
+export const extractUriDatabaseName = (mongoUri) => {
+  const clean = sanitizeEnvValue(mongoUri);
+  if (!clean) return '';
+  const match = clean.match(/^mongodb(?:\+srv)?:\/\/[^/]+\/([^?]*)/i);
+  if (!match) return '';
+  return decodeURIComponent((match[1] || '').trim());
+};
+
+export const resolveMongoDbName = (mongoUri) => {
+  const explicitEnvDb = sanitizeEnvValue(process.env.MONGODB_DB_NAME);
+  if (explicitEnvDb) return explicitEnvDb;
+
+  const uriDb = extractUriDatabaseName(mongoUri);
+  if (uriDb) return '';
+
+  if (process.env.NODE_ENV === 'test') return '';
+  return isPrototypeMode() ? 'utopia-resort-prototype' : 'utopia-resort';
+};
+
 export const validateEnv = () => {
   const missing = [];
-  if (!process.env.JWT_SECRET) missing.push('JWT_SECRET');
-  if (process.env.NODE_ENV !== 'test' && !process.env.MONGODB_URI) {
+  const jwtSecret = sanitizeEnvValue(process.env.JWT_SECRET);
+  const { uri: mongoUri } = resolveMongoUri();
+
+  if (!jwtSecret) missing.push('JWT_SECRET');
+  if (process.env.NODE_ENV !== 'test' && !mongoUri) {
     missing.push('MONGODB_URI');
   }
+
   if (missing.length > 0) {
-    throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
+    throw new Error(
+      `Missing required environment variables: ${missing.join(', ')}. ` +
+        'On Render, open Dashboard -> Service -> Environment and set MONGODB_URI (MongoDB Atlas URI for utopia-resort-prototype) and JWT_SECRET.'
+    );
   }
-  if (process.env.NODE_ENV === 'production' && process.env.JWT_SECRET.length < 24) {
+
+  if (process.env.NODE_ENV === 'production' && jwtSecret.length < 24) {
     throw new Error('JWT_SECRET must be at least 24 characters in production.');
+  }
+
+  if (process.env.NODE_ENV !== 'test' && mongoUri) {
+    if (!/^mongodb(?:\+srv)?:\/\//i.test(mongoUri)) {
+      throw new Error(
+        'Invalid MONGODB_URI format: connection string must begin with "mongodb://" or "mongodb+srv://".'
+      );
+    }
+    if (/<username>|<password>|<cluster>/i.test(mongoUri)) {
+      throw new Error(
+        'Invalid MONGODB_URI: contains unreplaced placeholder tokens (<username>, <password>, or <cluster>). Replace with real MongoDB Atlas credentials in Render Environment settings.'
+      );
+    }
   }
 };
 
