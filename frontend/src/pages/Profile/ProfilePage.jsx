@@ -1,7 +1,7 @@
 import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { BedDouble, CalendarDays, LogOut, ShoppingBag, UserCircle, UtensilsCrossed } from 'lucide-react';
+import { BedDouble, CalendarDays, LogOut, ShoppingBag, Sparkles, UserCircle, UtensilsCrossed } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { StoreContext } from '../../Context/StoreContext';
 import HeritageButton from '../../components/ui/HeritageButton';
@@ -12,7 +12,12 @@ import './ProfilePage.css';
 const ProfilePage = () => {
   const { url, token, logout } = useContext(StoreContext);
   const [profile, setProfile] = useState(null);
-  const [history, setHistory] = useState({ orders: [], reservations: [], stayInquiries: [] });
+  const [history, setHistory] = useState({
+    orders: [],
+    reservations: [],
+    stayInquiries: [],
+    eventInquiries: [],
+  });
   const [loading, setLoading] = useState(Boolean(token));
   const [cancellingId, setCancellingId] = useState(null);
   const navigate = useNavigate();
@@ -32,6 +37,7 @@ const ProfilePage = () => {
           orders: histRes.data.data.orders || [],
           reservations: histRes.data.data.reservations || [],
           stayInquiries: histRes.data.data.stayInquiries || [],
+          eventInquiries: histRes.data.data.eventInquiries || [],
         });
       }
     } catch {
@@ -70,13 +76,21 @@ const ProfilePage = () => {
     <div className="heritage-section profile-page">
       <div className="heritage-container profile-container">
         {!token ? (
-          <EmptyState
-            icon={UserCircle}
-            title="Sign In to View Your Profile"
-            description="Access your saved account details, order history, reservations, and stay inquiries."
-            actionLabel="Return Home"
-            actionTo="/"
-          />
+          <>
+            <div className="cart-page__header" style={{ marginBottom: '0.5rem' }}>
+              <div>
+                <span className="cart-page__eyebrow">Guest Account</span>
+                <h1>My Profile</h1>
+              </div>
+            </div>
+            <EmptyState
+              icon={UserCircle}
+              title="Sign In to View Your Profile"
+              description="Access your saved account details, order history, reservations, stay inquiries, and event inquiries."
+              actionLabel="Return Home"
+              actionTo="/"
+            />
+          </>
         ) : loading ? (
           <LoadingState count={2} label="Loading profile" />
         ) : (
@@ -240,6 +254,30 @@ const ProfilePage = () => {
                       </div>
                       <div className="profile-record__sub">
                         Status: <strong>{s.status}</strong> · Inquiry only (confirmed via resort front desk)
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </HeritageCard>
+
+            <HeritageCard className="profile-section-card">
+              <div className="profile-section-title">
+                <Sparkles size={18} />
+                <h2>My Wedding &amp; Event Inquiries ({history.eventInquiries.length})</h2>
+              </div>
+              {history.eventInquiries.length === 0 ? (
+                <p className="profile-empty">No wedding or event inquiries yet.</p>
+              ) : (
+                <div className="profile-records">
+                  {history.eventInquiries.map((ev) => (
+                    <div key={ev._id} className="profile-record">
+                      <div>
+                        <strong>{ev.eventType}</strong> ({ev.eventDate} · {ev.guestCount} guests)
+                      </div>
+                      <div className="profile-record__sub">
+                        Status: <strong>{ev.status}</strong>
+                        {ev.budgetRange ? ` · Budget: ${ev.budgetRange}` : ''}
                       </div>
                     </div>
                   ))}

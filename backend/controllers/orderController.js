@@ -215,6 +215,20 @@ const placeOrderUpi = async (req, res, next) => {
         return res.status(400).json({ success: false, message: utrCheck.message });
       }
       normalizedUtr = utrCheck.value;
+      const duplicateUtr = await orderModel
+        .findOne({
+          upiTransactionReference: normalizedUtr,
+          paymentStatus: { $in: ['submitted', 'verified'] },
+          status: { $ne: 'Cancelled' },
+        })
+        .select('_id')
+        .lean();
+      if (duplicateUtr) {
+        return res.status(409).json({
+          success: false,
+          message: 'This UPI transaction reference (UTR) has already been submitted for another order.',
+        });
+      }
     }
 
     const { verifiedItems, subtotal, taxRate, taxAmount, deliveryCharge, totalAmount } =
@@ -327,6 +341,22 @@ const submitUpiPayment = async (req, res, next) => {
       return res.status(409).json({
         success: false,
         message: 'A UPI transaction reference has already been submitted and is awaiting verification.',
+      });
+    }
+
+    const duplicateUtr = await orderModel
+      .findOne({
+        _id: { $ne: id },
+        upiTransactionReference: utrCheck.value,
+        paymentStatus: { $in: ['submitted', 'verified'] },
+        status: { $ne: 'Cancelled' },
+      })
+      .select('_id')
+      .lean();
+    if (duplicateUtr) {
+      return res.status(409).json({
+        success: false,
+        message: 'This UPI transaction reference (UTR) has already been submitted for another order.',
       });
     }
 
@@ -897,7 +927,7 @@ const updateStatus = async (req, res, next) => {
 
     const previousStatus = order.status;
     const setFields = { status };
-    if (status === 'Delivered') {
+    if (status === 'Delivered' && order.paymentMethod !== 'UPI_QR') {
       setFields.payment = true;
       setFields.paymentStatus = 'paid';
     } else if (status === 'Cancelled') {
@@ -961,6 +991,10 @@ const getOrderAnalytics = async (req, res, next) => {
     ]);
 
     let totalSales = 0;
+    let paidRevenue = 0;
+    let codSales = 0;
+    let verifiedUpiSales = 0;
+    let pendingUpiSales = 0;
     let todaysOrders = 0;
     let pendingOrders = 0;
     let completedOrders = 0;
@@ -968,8 +1002,23 @@ const getOrderAnalytics = async (req, res, next) => {
     const itemCounts = new Map();
 
     for (const order of allOrders) {
+      const amount = Number(order.amount || 0);
       if (order.status !== 'Cancelled') {
-        totalSales += Number(order.amount || 0);
+        totalSales += amount;
+        const isPaidOrVerified =
+          order.payment === true || order.paymentStatus === 'paid' || order.paymentStatus === 'verified';
+        if (isPaidOrVerified) {
+          paidRevenue += amount;
+        }
+        if (order.paymentMethod === 'UPI_QR') {
+          if (order.payment === true || order.paymentStatus === 'verified') {
+            verifiedUpiSales += amount;
+          } else if (['pending', 'submitted'].includes(order.paymentStatus)) {
+            pendingUpiSales += amount;
+          }
+        } else {
+          codSales += amount;
+        }
       } else {
         cancelledOrders += 1;
       }
@@ -1003,6 +1052,10 @@ const getOrderAnalytics = async (req, res, next) => {
         completedOrders,
         cancelledOrders,
         totalSales: Number(totalSales.toFixed(2)),
+        paidRevenue: Number(paidRevenue.toFixed(2)),
+        codSales: Number(codSales.toFixed(2)),
+        verifiedUpiSales: Number(verifiedUpiSales.toFixed(2)),
+        pendingUpiSales: Number(pendingUpiSales.toFixed(2)),
         recentOrders,
         popularItems,
       },

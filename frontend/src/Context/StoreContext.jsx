@@ -85,6 +85,12 @@ const StoreContextProvider = ({ children }) => {
   }, [cartItems, token]);
 
   const fetchFoodList = useCallback(async () => {
+    if (import.meta.env.PROD && !url) {
+      setFoodList([]);
+      setFoodError('Our online dining menu service is being connected. Please check back shortly.');
+      setFoodLoading(false);
+      return;
+    }
     try {
       setFoodLoading(true);
       setFoodError('');
