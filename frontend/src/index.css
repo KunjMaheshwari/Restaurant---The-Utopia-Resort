@@ -30,6 +30,9 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
 }
 
 h1,
@@ -39,7 +42,7 @@ h4,
 h5,
 h6 {
   font-family: var(--font-sans);
-  color: var(--color-charcoal);
+  color: var(--text-heading);
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
@@ -73,6 +76,11 @@ optgroup {
   font-family: var(--font-sans);
 }
 
+select option {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
 code,
 kbd,
 samp {
@@ -80,11 +88,23 @@ samp {
   font-variant-numeric: tabular-nums;
 }
 
-.Toastify__toast,
-.Toastify__toast-body {
+.Toastify__toast {
   font-family: var(--font-sans) !important;
   font-size: 0.9rem;
   line-height: 1.45;
+  background: var(--bg-surface-elevated) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-sandstone);
+  box-shadow: var(--shadow-md) !important;
+}
+
+.Toastify__toast-body {
+  font-family: var(--font-sans) !important;
+}
+
+.Toastify__close-button {
+  color: var(--text-muted) !important;
+  opacity: 0.85;
 }
 
 .skip-link {
@@ -92,8 +112,8 @@ samp {
   top: -100px;
   left: 1rem;
   z-index: 2000;
-  background: var(--color-royal-brown);
-  color: var(--color-ivory);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
   padding: 0.75rem 1.25rem;
   border-radius: var(--radius-sm);
   font-weight: 600;
@@ -117,6 +137,82 @@ samp {
   flex: 1;
   width: 100%;
   min-width: 0;
+}
+
+/* Theme Toggle Controls */
+.theme-toggle-btn {
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: 50%;
+  border: 1px solid rgba(214, 183, 122, 0.45);
+  background: rgba(33, 28, 25, 0.48);
+  color: var(--color-gold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease,
+    transform var(--duration-fast) ease;
+}
+
+.theme-toggle-btn:hover {
+  border-color: var(--color-gold);
+  background: rgba(214, 183, 122, 0.2);
+  color: var(--color-ivory);
+}
+
+.theme-toggle-btn:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
+}
+
+.theme-toggle-drawer {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0.65rem 0.95rem;
+  border-radius: var(--radius-control);
+  border: 1px solid rgba(214, 183, 122, 0.42);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-ivory);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+}
+
+.theme-toggle-drawer:hover {
+  background: rgba(214, 183, 122, 0.14);
+  border-color: var(--color-gold);
+}
+
+.theme-toggle-drawer__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.theme-toggle-drawer__label svg {
+  color: var(--color-gold);
+  flex-shrink: 0;
+}
+
+.theme-toggle-drawer__pill {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: rgba(214, 183, 122, 0.2);
+  color: var(--color-gold);
+  white-space: nowrap;
 }
 
 @keyframes fadeIn {

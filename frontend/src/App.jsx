@@ -10,6 +10,7 @@ import ScrollProgress from './components/ui/ScrollProgress';
 import PrototypeBanner from './components/ui/PrototypeBanner';
 import Home from './pages/Home/Home';
 import { LoadingState } from './components/ui/StateViews';
+import { useTheme } from './Context/ThemeContext';
 
 const StayPage = lazy(() => import('./pages/Stay/StayPage'));
 const DiningPage = lazy(() => import('./pages/Dining/DiningPage'));
@@ -52,6 +53,7 @@ const PageTransition = ({ children }) => (
 
 const App = () => {
   const [showLogin, setShowLogin] = useState(false);
+  const { isDark } = useTheme();
   const location = useLocation();
 
   return (
@@ -62,7 +64,7 @@ const App = () => {
         <a href="#main-content" className="skip-link">
           Skip to content
         </a>
-        <ToastContainer position="bottom-right" autoClose={3200} theme="colored" />
+        <ToastContainer position="bottom-right" autoClose={3200} theme={isDark ? 'dark' : 'light'} />
         {showLogin && <LoginPopup setShowLogin={setShowLogin} />}
         <PrototypeBanner />
         <Navbar setShowLogin={setShowLogin} />

@@ -14,6 +14,7 @@ import { assets } from '../../assets/assets';
 import { RESORT_INFO } from '../../config/resortInfo';
 import { StoreContext } from '../../Context/StoreContext';
 import HeritageButton from '../ui/HeritageButton';
+import ThemeToggle from '../ui/ThemeToggle';
 import './Navbar.css';
 
 const NAV_LINKS = [
@@ -95,6 +96,8 @@ const Navbar = ({ setShowLogin }) => {
           <Link to="/stay#stay-inquiry" className="royal-nav__book-cta">
             {RESORT_INFO.booking.modeLabel}
           </Link>
+
+          <ThemeToggle />
 
           <Link
             to="/cart"
@@ -208,6 +211,7 @@ const Navbar = ({ setShowLogin }) => {
             </nav>
 
             <div className="royal-nav__drawer-ctas">
+              <ThemeToggle variant="drawer" />
               <HeritageButton
                 variant="gold"
                 size="md"

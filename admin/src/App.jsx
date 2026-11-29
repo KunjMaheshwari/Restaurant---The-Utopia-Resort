@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext';
+import { useTheme } from './context/ThemeContext';
 import Navbar from './components/Navbar/Navbar';
 import Sidebar from './components/Sidebar/Sidebar';
 import AdminLogin from './pages/Login/AdminLogin';
@@ -77,12 +78,15 @@ const AdminRoutes = () => {
   );
 };
 
-const App = () => (
-  <AdminAuthProvider>
-    <AdminPrototypeBanner />
-    <ToastContainer position="bottom-right" autoClose={3000} theme="colored" />
-    <AdminRoutes />
-  </AdminAuthProvider>
-);
+const App = () => {
+  const { isDark } = useTheme();
+  return (
+    <AdminAuthProvider>
+      <AdminPrototypeBanner />
+      <ToastContainer position="bottom-right" autoClose={3000} theme={isDark ? 'dark' : 'light'} />
+      <AdminRoutes />
+    </AdminAuthProvider>
+  );
+};
 
 export default App;

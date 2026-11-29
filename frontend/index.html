@@ -10,7 +10,24 @@
       content="Interactive prototype website for THE UTOPIA RESORT management review. Explore sample room categories, pure vegetarian dining demo, swimming pool, and celebration venues."
     />
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="theme-color" content="#49362B" />
+    <meta name="theme-color" content="#F5F0E6" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('utopia-theme');
+          var theme =
+            saved === 'light' || saved === 'dark'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+          document.documentElement.style.colorScheme = theme;
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
 
     <!-- Open Graph (Prototype Preview) -->
     <meta property="og:type" content="website" />

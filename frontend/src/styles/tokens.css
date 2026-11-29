@@ -1,15 +1,18 @@
 /* ==========================================================================
-   THE UTOPIA RESORT & RESTAURANT — UNIFIED MOBILE-FIRST DESIGN TOKENS
+   THE UTOPIA RESORT & RESTAURANT — UNIFIED LIGHT & DARK DESIGN SYSTEM TOKENS
    Global Font System: Manrope (400, 500, 600, 700, 800)
    ========================================================================== */
 
-:root {
-  /* Core Brand Palette */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  /* Immutable Brand Identity Accents */
   --color-sandstone: #C6A77B;
   --color-sandstone-light: #DFCBAE;
-  --color-sandstone-muted: rgba(198, 167, 123, 0.22);
+  --color-sandstone-muted: rgba(198, 167, 123, 0.2);
   --color-ivory: #F5F0E6;
-  --color-ivory-elevated: #FBF8F2;
+  --color-ivory-elevated: #FFFFFF;
   --color-ivory-deep: #ECE3D3;
   --color-gold: #D6B77A;
   --color-gold-deep: #B5924C;
@@ -20,36 +23,69 @@
   --color-terracotta: #A65E43;
   --color-terracotta-dark: #874831;
   --color-pool-blue: #91C9D5;
-  --color-pool-blue-deep: #4E8B98;
+  --color-pool-blue-deep: #3E7B88;
 
-  /* Semantic Surfaces & Text */
-  --bg-page: var(--color-ivory);
-  --bg-surface: var(--color-ivory-elevated);
-  --bg-surface-alt: var(--color-ivory-deep);
-  --bg-dark: var(--color-charcoal);
+  /* Theme-Aware Semantic Surfaces */
+  --bg-page: #F5F0E6;
+  --bg-secondary: #FFFFFF;
+  --bg-surface: #FFFFFF;
+  --bg-surface-elevated: #FBF8F2;
+  --bg-surface-alt: #EFE7D8;
+  --bg-input: #FFFFFF;
+  --bg-input-focus: #FFFEFB;
+  --bg-input-disabled: #ECE3D3;
+  --bg-chip: #F5F0E6;
+  --bg-pool-gradient: linear-gradient(180deg, #F5F0E6 0%, rgba(145, 201, 213, 0.18) 50%, #F5F0E6 100%);
+  --bg-dark: #211C19;
   --bg-dark-elevated: #2B2420;
 
-  --text-primary: var(--color-charcoal);
-  --text-secondary: var(--color-royal-brown);
+  /* Theme-Aware Semantic Typography Colors */
+  --text-primary: #211C19;
+  --text-heading: #211C19;
+  --text-secondary: #49362B;
   --text-muted: #69564A;
-  --text-on-dark: var(--color-ivory);
+  --text-placeholder: #857366;
+  --text-accent: #A65E43;
+  --text-on-dark: #F5F0E6;
   --text-on-dark-muted: #DED3C1;
 
-  /* Borders & Dividers */
-  --border-subtle: rgba(73, 54, 43, 0.14);
-  --border-sandstone: rgba(198, 167, 123, 0.52);
-  --border-control: rgba(166, 134, 92, 0.65);
+  /* Theme-Aware Buttons */
+  --btn-primary-bg: #49362B;
+  --btn-primary-text: #F5F0E6;
+  --btn-primary-border: #49362B;
+  --btn-primary-hover-bg: #211C19;
+  --btn-primary-hover-border: #D6B77A;
+  --btn-secondary-text: #49362B;
+  --btn-secondary-border: #C6A77B;
+  --btn-secondary-hover-bg: rgba(198, 167, 123, 0.2);
+
+  /* Theme-Aware Borders & Dividers */
+  --border-subtle: #E4D8C5;
+  --border-sandstone: rgba(198, 167, 123, 0.62);
+  --border-control: #CBB697;
+  --border-focus: #49362B;
   --border-gold: rgba(214, 183, 122, 0.65);
 
-  /* Status Colors */
-  --status-success: #2F6F4E;
-  --status-success-bg: #E7F3EC;
-  --status-warning: #9A661F;
-  --status-warning-bg: #FBF1DF;
+  /* Status Colors (Light Mode) */
+  --status-success: #266343;
+  --status-success-bg: #E5F3EB;
+  --status-warning: #8E5C18;
+  --status-warning-bg: #FBF0DC;
   --status-danger: #9B362C;
   --status-danger-bg: #FCEBE9;
-  --status-info: var(--color-pool-blue-deep);
-  --status-info-bg: rgba(145, 201, 213, 0.22);
+  --status-info: #3A7683;
+  --status-info-bg: rgba(145, 201, 213, 0.25);
+
+  /* Elevation & Focus */
+  --shadow-sm: 0 2px 10px rgba(33, 28, 25, 0.05);
+  --shadow-md: 0 10px 28px rgba(33, 28, 25, 0.09);
+  --shadow-lg: 0 20px 48px rgba(33, 28, 25, 0.16);
+  --shadow-gold: 0 6px 24px rgba(214, 183, 122, 0.24);
+  --focus-ring: 0 0 0 3px rgba(214, 183, 122, 0.38);
+
+  /* Custom Select Chevron */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2349362B' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --shimmer-gradient: linear-gradient(90deg, #ECE3D3 25%, #F7F2E8 50%, #ECE3D3 75%);
 
   /* Global Single-Family Typography (Manrope Everywhere) */
   --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -57,18 +93,18 @@
   --font-body: var(--font-sans);
 
   /* Responsive Mobile-First Type Scale */
-  --text-xs: 0.8125rem;                                /* 13px supporting captions */
-  --text-sm: 0.875rem;                                 /* 14px labels & secondary text */
-  --text-label: 0.875rem;                              /* 14px form labels */
-  --text-input: 1rem;                                  /* 16px inputs (prevents iOS zoom) */
-  --text-btn: 0.9375rem;                               /* 15px primary CTA text */
-  --text-base: clamp(0.9375rem, 0.95vw, 1rem);         /* 15px mobile -> 16px desktop */
-  --text-lg: clamp(1rem, 1.2vw, 1.15rem);              /* 16px mobile -> 18.4px desktop */
-  --text-card: clamp(1.0625rem, 1.45vw, 1.3125rem);    /* 17px mobile -> 21px desktop */
-  --text-xl: clamp(1.125rem, 1.6vw, 1.375rem);         /* 18px mobile -> 22px desktop */
-  --text-2xl: clamp(1.375rem, 2.6vw, 2.125rem);        /* 22px mobile -> 34px desktop (Section H2) */
-  --text-3xl: clamp(1.75rem, 3.4vw, 2.75rem);          /* 28px mobile -> 44px desktop (Main Page H1) */
-  --text-hero: clamp(2.05rem, 4.5vw, 3.65rem);         /* 32.8px mobile -> 58.4px desktop (Hero H1) */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-label: 0.875rem;
+  --text-input: 1rem;
+  --text-btn: 0.9375rem;
+  --text-base: clamp(0.9375rem, 0.95vw, 1rem);
+  --text-lg: clamp(1rem, 1.2vw, 1.15rem);
+  --text-card: clamp(1.0625rem, 1.45vw, 1.3125rem);
+  --text-xl: clamp(1.125rem, 1.6vw, 1.375rem);
+  --text-2xl: clamp(1.375rem, 2.6vw, 2.125rem);
+  --text-3xl: clamp(1.75rem, 3.4vw, 2.75rem);
+  --text-hero: clamp(2.05rem, 4.5vw, 3.65rem);
 
   /* Spacing Scale */
   --space-1: 0.25rem;
@@ -101,18 +137,84 @@
   --radius-arch: 999px 999px 14px 14px;
   --radius-pill: 9999px;
 
-  /* Elevation */
-  --shadow-sm: 0 2px 10px rgba(33, 28, 25, 0.06);
-  --shadow-md: 0 10px 28px rgba(33, 28, 25, 0.09);
-  --shadow-lg: 0 20px 48px rgba(33, 28, 25, 0.16);
-  --shadow-gold: 0 6px 24px rgba(214, 183, 122, 0.24);
-  --focus-ring: 0 0 0 3px rgba(214, 183, 122, 0.38);
-
   /* Motion */
   --ease-heritage: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-fast: 180ms;
   --duration-base: 300ms;
   --duration-slow: 520ms;
+}
+
+/* ==========================================================================
+   DARK THEME — REFINED RAJASTHANI EVENING PALACE PALETTE
+   ========================================================================== */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-sandstone-muted: rgba(214, 183, 122, 0.14);
+  --color-ivory-elevated: #29231F;
+  --color-ivory-deep: #211C19;
+  --color-pool-blue-deep: #86C5D2;
+
+  /* Semantic Surfaces */
+  --bg-page: #171513;
+  --bg-secondary: #211C19;
+  --bg-surface: #29231F;
+  --bg-surface-elevated: #332B25;
+  --bg-surface-alt: #211C19;
+  --bg-input: #29231F;
+  --bg-input-focus: #332B25;
+  --bg-input-disabled: #1E1A17;
+  --bg-chip: #332B25;
+  --bg-pool-gradient: linear-gradient(180deg, #171513 0%, rgba(78, 139, 152, 0.16) 50%, #171513 100%);
+  --bg-dark: #14110F;
+  --bg-dark-elevated: #211C19;
+
+  /* Semantic Text (High-Contrast Warm Ivory & Sandstone) */
+  --text-primary: #F5F0E6;
+  --text-heading: #F5F0E6;
+  --text-secondary: #D0C3B3;
+  --text-muted: #B6A796;
+  --text-placeholder: #8D7E6F;
+  --text-accent: #E2A889;
+  --text-on-dark: #F5F0E6;
+  --text-on-dark-muted: #D5C8B6;
+
+  /* Semantic Buttons */
+  --btn-primary-bg: #D6B77A;
+  --btn-primary-text: #171513;
+  --btn-primary-border: #D6B77A;
+  --btn-primary-hover-bg: #E3C891;
+  --btn-primary-hover-border: #F5F0E6;
+  --btn-secondary-text: #F5F0E6;
+  --btn-secondary-border: #5E5043;
+  --btn-secondary-hover-bg: rgba(214, 183, 122, 0.16);
+
+  /* Semantic Borders */
+  --border-subtle: #3A322B;
+  --border-sandstone: #493F35;
+  --border-control: #5B4E42;
+  --border-focus: #D6B77A;
+  --border-gold: rgba(214, 183, 122, 0.55);
+
+  /* Status Colors (Dark Mode High-Contrast Surfaces) */
+  --status-success: #6FD09C;
+  --status-success-bg: rgba(47, 111, 78, 0.28);
+  --status-warning: #F0BE6D;
+  --status-warning-bg: rgba(181, 130, 48, 0.24);
+  --status-danger: #F4938A;
+  --status-danger-bg: rgba(155, 54, 44, 0.28);
+  --status-info: #8CD0DD;
+  --status-info-bg: rgba(78, 139, 152, 0.26);
+
+  /* Elevation & Focus */
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.62);
+  --shadow-gold: 0 6px 24px rgba(214, 183, 122, 0.18);
+  --focus-ring: 0 0 0 3px rgba(214, 183, 122, 0.32);
+
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23F5F0E6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --shimmer-gradient: linear-gradient(90deg, #211C19 25%, #332B25 50%, #211C19 75%);
 }
 
 @media (max-width: 640px) {

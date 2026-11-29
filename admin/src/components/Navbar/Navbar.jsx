@@ -2,6 +2,7 @@ import React from 'react';
 import { LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import { assets } from '../../assets/assets';
 import { useAdminAuth } from '../../context/AdminAuthContext';
+import ThemeToggle from '../ThemeToggle/ThemeToggle';
 import './Navbar.css';
 
 const Navbar = ({ sidebarOpen = false, onToggleSidebar }) => {
@@ -34,6 +35,7 @@ const Navbar = ({ sidebarOpen = false, onToggleSidebar }) => {
           <ShieldCheck size={16} />
           <span>{adminUser?.name || 'Administrator'}</span>
         </div>
+        <ThemeToggle />
         <button type="button" className="admin-navbar__logout" onClick={logout}>
           <LogOut size={15} /> <span>Sign Out</span>
         </button>

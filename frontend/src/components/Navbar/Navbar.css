@@ -234,8 +234,8 @@
   right: 0;
   top: calc(100% + 10px);
   min-width: 185px;
-  background: var(--bg-surface);
-  color: var(--color-charcoal);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
   border: 1px solid var(--border-sandstone);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-lg);
@@ -256,7 +256,7 @@
   padding: 0.6rem 0.75rem;
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--color-charcoal);
+  color: var(--text-primary);
   cursor: pointer;
   text-align: left;
   border-radius: 6px;
@@ -341,12 +341,19 @@
   }
 
   .royal-nav__actions {
-    gap: 0.4rem;
+    gap: 0.35rem;
+  }
+
+  .royal-nav__icon-btn,
+  .royal-nav__mobile-toggle,
+  .royal-nav__actions .theme-toggle-btn {
+    width: 40px;
+    height: 40px;
   }
 
   .royal-nav__signin {
-    min-height: 42px;
-    padding: 0.42rem 0.68rem;
+    min-height: 40px;
+    padding: 0.38rem 0.62rem;
     font-size: 0.8125rem;
   }
 }

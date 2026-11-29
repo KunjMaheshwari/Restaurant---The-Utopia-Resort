@@ -13,6 +13,7 @@ import {
   UtensilsCrossed,
   X,
 } from 'lucide-react';
+import ThemeToggle from '../ThemeToggle/ThemeToggle';
 import './Sidebar.css';
 
 const LINKS = [
@@ -70,6 +71,10 @@ const Sidebar = ({ isOpen = false, onClose }) => {
             </NavLink>
           ))}
         </nav>
+
+        <div className="admin-sidebar__mobile-theme">
+          <ThemeToggle variant="drawer" />
+        </div>
       </aside>
     </>
   );
