@@ -18,8 +18,9 @@ const startServer = async () => {
     validateEnv();
     await connectDB();
     const app = createApp();
-    const server = app.listen(port, () => {
-      logger.info('Server started', { port, env: process.env.NODE_ENV || 'development' });
+    const host = process.env.HOST || '0.0.0.0';
+    const server = app.listen(port, host, () => {
+      logger.info('Server started', { host, port, env: process.env.NODE_ENV || 'development' });
     });
 
     const shutdown = (signal) => {

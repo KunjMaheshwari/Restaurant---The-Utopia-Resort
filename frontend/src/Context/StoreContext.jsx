@@ -46,6 +46,7 @@ const StoreContextProvider = ({ children }) => {
   const [foodError, setFoodError] = useState('');
   const [cartItems, setCartItems] = useState(() => readGuestCart());
   const [token, setToken] = useState(() => localStorage.getItem('token') || '');
+  const [cartLoading, setCartLoading] = useState(() => Boolean(localStorage.getItem('token')));
   const [userProfile, setUserProfile] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -107,8 +108,12 @@ const StoreContextProvider = ({ children }) => {
     async (tokenInput) => {
       const resolvedToken =
         typeof tokenInput === 'string' ? tokenInput : tokenInput?.token || '';
-      if (!resolvedToken) return;
+      if (!resolvedToken) {
+        setCartLoading(false);
+        return;
+      }
       try {
+        setCartLoading(true);
         const response = await axios.post(
           `${url}/api/cart/get`,
           {},
@@ -123,6 +128,8 @@ const StoreContextProvider = ({ children }) => {
           localStorage.removeItem('token');
           setToken('');
         }
+      } finally {
+        setCartLoading(false);
       }
     },
     [url]
@@ -329,6 +336,7 @@ const StoreContextProvider = ({ children }) => {
     url,
     food_list,
     foodLoading,
+    cartLoading,
     foodError,
     fetchFoodList,
     menu_list,

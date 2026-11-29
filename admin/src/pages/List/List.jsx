@@ -162,7 +162,7 @@ const List = () => {
         ) : filtered.length === 0 ? (
           <div className="admin-empty">No menu items found.</div>
         ) : (
-          <table className="list-table">
+          <table className="list-table list-table--responsive">
             <thead>
               <tr>
                 <th>Dish</th>
@@ -175,7 +175,7 @@ const List = () => {
             <tbody>
               {filtered.map((item) => (
                 <tr key={item._id}>
-                  <td>
+                  <td data-label="Dish">
                     <div className="list-dish-cell">
                       <img
                         src={
@@ -191,12 +191,12 @@ const List = () => {
                       </div>
                     </div>
                   </td>
-                  <td>{item.category}</td>
-                  <td>
+                  <td data-label="Category">{item.category}</td>
+                  <td data-label="Price">
                     {currency}
                     {item.price}
                   </td>
-                  <td>
+                  <td data-label="Availability">
                     <button
                       type="button"
                       className={`admin-badge ${
@@ -207,7 +207,7 @@ const List = () => {
                       {item.available !== false ? 'Available' : 'Unavailable'}
                     </button>
                   </td>
-                  <td>
+                  <td data-label="Actions" data-stack="true">
                     <div className="list-actions">
                       <button
                         type="button"
@@ -252,8 +252,9 @@ const List = () => {
               </button>
             </div>
             <div className="add-field">
-              <label>Name</label>
+              <label htmlFor="edit-dish-name">Name</label>
               <input
+                id="edit-dish-name"
                 type="text"
                 value={editing.name}
                 onChange={(e) => setEditing((p) => ({ ...p, name: e.target.value }))}
@@ -261,8 +262,9 @@ const List = () => {
               />
             </div>
             <div className="add-field">
-              <label>Category</label>
+              <label htmlFor="edit-dish-category">Category</label>
               <input
+                id="edit-dish-category"
                 type="text"
                 value={editing.category}
                 onChange={(e) => setEditing((p) => ({ ...p, category: e.target.value }))}
@@ -270,8 +272,9 @@ const List = () => {
               />
             </div>
             <div className="add-field">
-              <label>Price (₹)</label>
+              <label htmlFor="edit-dish-price">Price (₹)</label>
               <input
+                id="edit-dish-price"
                 type="number"
                 min="1"
                 value={editing.price}
@@ -280,8 +283,9 @@ const List = () => {
               />
             </div>
             <div className="add-field">
-              <label>Description</label>
+              <label htmlFor="edit-dish-desc">Description</label>
               <textarea
+                id="edit-dish-desc"
                 rows={3}
                 value={editing.description}
                 onChange={(e) => setEditing((p) => ({ ...p, description: e.target.value }))}
@@ -289,8 +293,9 @@ const List = () => {
               />
             </div>
             <div className="add-field">
-              <label>Replace Image (Optional)</label>
+              <label htmlFor="edit-dish-image">Replace Image (Optional)</label>
               <input
+                id="edit-dish-image"
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 onChange={(e) => setEditImage(e.target.files?.[0] || null)}

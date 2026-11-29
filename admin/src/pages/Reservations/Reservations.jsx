@@ -94,7 +94,7 @@ const Reservations = () => {
         ) : items.length === 0 ? (
           <div className="admin-empty">No table reservation inquiries matching this filter.</div>
         ) : (
-          <table className="list-table">
+          <table className="list-table list-table--responsive">
             <thead>
               <tr>
                 <th>Guest</th>
@@ -108,15 +108,17 @@ const Reservations = () => {
             <tbody>
               {items.map((r) => (
                 <tr key={r._id}>
-                  <td><strong>{r.name}</strong></td>
-                  <td>
-                    <div>{r.phone}</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{r.email}</div>
+                  <td data-label="Guest"><strong>{r.name}</strong></td>
+                  <td data-label="Contact">
+                    <div>
+                      <div>{r.phone}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{r.email}</div>
+                    </div>
                   </td>
-                  <td>{r.date} · {r.time}</td>
-                  <td>{r.guests}</td>
-                  <td>{r.specialRequests || '—'}</td>
-                  <td>
+                  <td data-label="Date & Time">{r.date} · {r.time}</td>
+                  <td data-label="Guests">{r.guests}</td>
+                  <td data-label="Notes">{r.specialRequests || '—'}</td>
+                  <td data-label="Status" data-stack="true">
                     <select
                       className="admin-select"
                       value={r.status}

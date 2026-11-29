@@ -13,21 +13,44 @@ html {
   scroll-behavior: smooth;
   background-color: var(--bg-page);
   color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   min-height: 100vh;
-  font-family: var(--font-body);
+  min-height: 100dvh;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 400;
   background-color: var(--bg-page);
   color: var(--text-primary);
-  line-height: 1.6;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
 }
 
-h1, h2, h3, h4 {
-  font-family: var(--font-display);
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-sans);
   color: var(--color-charcoal);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+}
+
+p,
+li,
+dd,
+dt {
+  overflow-wrap: break-word;
 }
 
 a {
@@ -35,7 +58,9 @@ a {
   color: inherit;
 }
 
-img {
+img,
+svg,
+video {
   max-width: 100%;
   display: block;
 }
@@ -43,8 +68,23 @@ img {
 button,
 input,
 select,
-textarea {
-  font-family: inherit;
+textarea,
+optgroup {
+  font-family: var(--font-sans);
+}
+
+code,
+kbd,
+samp {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.Toastify__toast,
+.Toastify__toast-body {
+  font-family: var(--font-sans) !important;
+  font-size: 0.9rem;
+  line-height: 1.45;
 }
 
 .skip-link {
@@ -54,7 +94,7 @@ textarea {
   z-index: 2000;
   background: var(--color-royal-brown);
   color: var(--color-ivory);
-  padding: 0.7rem 1.2rem;
+  padding: 0.75rem 1.25rem;
   border-radius: var(--radius-sm);
   font-weight: 600;
   font-size: var(--text-sm);
@@ -66,12 +106,17 @@ textarea {
 
 .app-shell {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 100%;
 }
 
 .app-main {
   flex: 1;
+  width: 100%;
+  min-width: 0;
 }
 
 @keyframes fadeIn {
@@ -91,8 +136,8 @@ textarea {
 
 .heritage-reveal {
   opacity: 0;
-  transform: translateY(18px);
-  transition: opacity 620ms var(--ease-heritage), transform 620ms var(--ease-heritage);
+  transform: translateY(16px);
+  transition: opacity 560ms var(--ease-heritage), transform 560ms var(--ease-heritage);
 }
 
 .heritage-reveal.is-visible {

@@ -1,70 +1,10 @@
-.admin-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-
-.admin-search {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex: 1;
-  min-width: 240px;
-  max-width: 420px;
-  padding: 0.55rem 0.9rem;
-  background: var(--color-ivory-elevated);
-  border: 1px solid var(--border-sandstone);
-  border-radius: var(--radius-sm);
-}
-
-.admin-search input {
-  border: none;
-  background: transparent;
-  width: 100%;
-  font-size: 0.88rem;
-}
-
-.admin-search input:focus {
-  outline: none;
-}
-
-.admin-select {
-  padding: 0.55rem 0.9rem;
-  background: var(--color-ivory-elevated);
-  border: 1px solid var(--border-sandstone);
-  border-radius: var(--radius-sm);
-  font-size: 0.88rem;
-}
-
-.list-table-wrap {
-  overflow-x: auto;
-}
-
-.list-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-}
-
-.list-table th,
-.list-table td {
-  text-align: left;
-  padding: 0.9rem 1rem;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.list-table th {
-  font-size: 0.74rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-}
-
+/* Shared toolbar, table, and modal classes live in admin/src/index.css */
 .list-dish-cell {
   display: flex;
   align-items: center;
   gap: 0.85rem;
+  min-width: 0;
+  text-align: left;
 }
 
 .list-dish-cell img {
@@ -72,44 +12,10 @@
   height: 42px;
   object-fit: cover;
   border-radius: 6px;
+  flex-shrink: 0;
 }
 
 .list-dish-cell strong {
   display: block;
-}
-
-.avail-toggle {
-  border: none;
-  cursor: pointer;
-}
-
-.list-actions {
-  display: flex;
-  gap: 0.45rem;
-}
-
-.edit-modal {
-  display: flex;
-  flex-direction: column;
-  gap: 0.95rem;
-}
-
-.edit-modal__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.edit-modal__close {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--text-muted);
-}
-
-.edit-modal__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.65rem;
-  margin-top: 0.5rem;
+  font-weight: 700;
 }

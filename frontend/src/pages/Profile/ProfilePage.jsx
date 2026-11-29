@@ -7,6 +7,7 @@ import { StoreContext } from '../../Context/StoreContext';
 import HeritageButton from '../../components/ui/HeritageButton';
 import HeritageCard from '../../components/ui/HeritageCard';
 import { EmptyState, LoadingState } from '../../components/ui/StateViews';
+import './ProfilePage.css';
 
 const ProfilePage = () => {
   const { url, token, logout } = useContext(StoreContext);
@@ -66,8 +67,8 @@ const ProfilePage = () => {
   };
 
   return (
-    <div className="heritage-section" style={{ paddingTop: 'calc(var(--nav-height) + 3rem)' }}>
-      <div className="heritage-container" style={{ maxWidth: '820px', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div className="heritage-section profile-page">
+      <div className="heritage-container profile-container">
         {!token ? (
           <EmptyState
             icon={UserCircle}
@@ -80,34 +81,37 @@ const ProfilePage = () => {
           <LoadingState count={2} label="Loading profile" />
         ) : (
           <>
-            <HeritageCard framed style={{ padding: '2.25rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              <span className="editorial-kicker">Guest Account</span>
-              <h1 style={{ fontSize: '2.3rem' }}>{profile?.name || 'Valued Guest'}</h1>
-              <p style={{ color: 'var(--text-muted)', margin: 0 }}>
-                {profile?.email}{' '}
+            <HeritageCard framed className="profile-hero-card">
+              <div>
+                <span className="editorial-kicker">Guest Account</span>
+                <h1>{profile?.name || 'Valued Guest'}</h1>
+              </div>
+              <div className="profile-email-row">
+                <span>{profile?.email}</span>
                 <span
-                  style={{
-                    display: 'inline-block',
-                    marginLeft: '0.5rem',
-                    padding: '0.15rem 0.55rem',
-                    borderRadius: '999px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    background: profile?.emailVerified ? '#ecfdf5' : '#fef3c7',
-                    color: profile?.emailVerified ? '#065f46' : '#92400e',
-                  }}
+                  className={`profile-verify-pill ${
+                    profile?.emailVerified ? 'profile-verify-pill--ok' : 'profile-verify-pill--warn'
+                  }`}
                 >
                   {profile?.emailVerified ? 'Email Verified' : 'Email Unverified'}
                 </span>
-              </p>
-              <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
-                {profile?.phone && <span>Phone: <strong>{profile.phone}</strong></span>}
-                <span>Status: <strong>{profile?.status || (profile?.isActive === false ? 'suspended' : 'active')}</strong></span>
+              </div>
+              <div className="profile-meta-row">
+                {profile?.phone && (
+                  <span>
+                    Phone: <strong>{profile.phone}</strong>
+                  </span>
+                )}
+                <span>
+                  Status: <strong>{profile?.status || (profile?.isActive === false ? 'suspended' : 'active')}</strong>
+                </span>
                 {profile?.createdAt && (
-                  <span>Member since: <strong>{new Date(profile.createdAt).toLocaleDateString('en-IN')}</strong></span>
+                  <span>
+                    Member since: <strong>{new Date(profile.createdAt).toLocaleDateString('en-IN')}</strong>
+                  </span>
                 )}
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', marginTop: '0.5rem' }}>
+              <div className="profile-actions">
                 <HeritageButton variant="primary" size="md" to="/myorders">
                   <UtensilsCrossed size={16} /> My Orders
                 </HeritageButton>
@@ -127,11 +131,11 @@ const ProfilePage = () => {
               </div>
             </HeritageCard>
 
-            <HeritageCard style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <HeritageCard className="profile-section-card">
+              <div className="profile-section-head">
+                <div className="profile-section-title">
                   <UtensilsCrossed size={18} />
-                  <h2 style={{ fontSize: '1.35rem', margin: 0 }}>My Recent Orders &amp; Payments ({history.orders.length})</h2>
+                  <h2>My Recent Orders &amp; Payments ({history.orders.length})</h2>
                 </div>
                 {history.orders.length > 0 && (
                   <HeritageButton variant="ghost" size="sm" to="/myorders">
@@ -140,9 +144,9 @@ const ProfilePage = () => {
                 )}
               </div>
               {history.orders.length === 0 ? (
-                <p style={{ color: 'var(--text-muted)', margin: 0 }}>No dining orders yet.</p>
+                <p className="profile-empty">No dining orders yet.</p>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <div className="profile-records">
                   {history.orders.slice(0, 5).map((o) => {
                     const isUpi = o.paymentMethod === 'UPI_QR';
                     const payStatusLabel = isUpi
@@ -158,31 +162,23 @@ const ProfilePage = () => {
                         : 'Cash on Delivery (Pending)';
 
                     return (
-                      <div
-                        key={o._id}
-                        style={{
-                          padding: '0.85rem 1rem',
-                          border: '1px solid var(--border-subtle, rgba(198,167,123,0.35))',
-                          borderRadius: '8px',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '0.3rem',
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-                          <strong>Order #{String(o._id).slice(-6).toUpperCase()} · ₹{Number(o.amount || 0).toFixed(2)}</strong>
-                          <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{o.status}</span>
+                      <div key={o._id} className="profile-record">
+                        <div className="profile-record__top">
+                          <strong>
+                            Order #{String(o._id).slice(-6).toUpperCase()} · ₹{Number(o.amount || 0).toFixed(2)}
+                          </strong>
+                          <span className="profile-record__status">{o.status}</span>
                         </div>
-                        <div style={{ fontSize: '0.86rem', color: 'var(--text-muted)' }}>
+                        <div className="profile-record__sub">
                           Payment: <strong>{isUpi ? 'UPI QR' : 'COD'}</strong> · Status: <strong>{payStatusLabel}</strong>
                         </div>
                         {isUpi && o.upiTransactionReference && (
-                          <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                            Submitted UTR: <code style={{ fontWeight: 600 }}>{o.upiTransactionReference}</code>
+                          <div className="profile-record__sub">
+                            Submitted UTR: <code>{o.upiTransactionReference}</code>
                           </div>
                         )}
                         {isUpi && o.paymentStatus === 'rejected' && o.paymentRejectionReason && (
-                          <div style={{ fontSize: '0.84rem', color: '#991b1b' }}>
+                          <div className="profile-record__reject">
                             Rejection reason: {o.paymentRejectionReason} — visit <strong>My Orders</strong> to resubmit a corrected UTR.
                           </div>
                         )}
@@ -193,32 +189,22 @@ const ProfilePage = () => {
               )}
             </HeritageCard>
 
-            <HeritageCard style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <HeritageCard className="profile-section-card">
+              <div className="profile-section-title">
                 <CalendarDays size={18} />
-                <h2 style={{ fontSize: '1.35rem', margin: 0 }}>My Table Reservations ({history.reservations.length})</h2>
+                <h2>My Table Reservations ({history.reservations.length})</h2>
               </div>
               {history.reservations.length === 0 ? (
-                <p style={{ color: 'var(--text-muted)', margin: 0 }}>No table reservations yet.</p>
+                <p className="profile-empty">No table reservations yet.</p>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <div className="profile-records">
                   {history.reservations.map((r) => (
-                    <div
-                      key={r._id}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: '0.75rem',
-                        padding: '0.85rem 1rem',
-                        border: '1px solid var(--border-subtle, rgba(198,167,123,0.35))',
-                        borderRadius: '8px',
-                      }}
-                    >
+                    <div key={r._id} className="profile-record profile-record--split">
                       <div>
-                        <strong>{r.date} · {r.time}</strong>
-                        <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+                        <strong>
+                          {r.date} · {r.time}
+                        </strong>
+                        <div className="profile-record__sub">
                           {r.guests} guest(s) · Status: <strong>{r.status}</strong>
                         </div>
                       </div>
@@ -238,26 +224,21 @@ const ProfilePage = () => {
               )}
             </HeritageCard>
 
-            <HeritageCard style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <HeritageCard className="profile-section-card">
+              <div className="profile-section-title">
                 <BedDouble size={18} />
-                <h2 style={{ fontSize: '1.35rem', margin: 0 }}>My Stay Inquiries ({history.stayInquiries.length})</h2>
+                <h2>My Stay Inquiries ({history.stayInquiries.length})</h2>
               </div>
               {history.stayInquiries.length === 0 ? (
-                <p style={{ color: 'var(--text-muted)', margin: 0 }}>No stay inquiries yet.</p>
+                <p className="profile-empty">No stay inquiries yet.</p>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <div className="profile-records">
                   {history.stayInquiries.map((s) => (
-                    <div
-                      key={s._id}
-                      style={{
-                        padding: '0.85rem 1rem',
-                        border: '1px solid var(--border-subtle, rgba(198,167,123,0.35))',
-                        borderRadius: '8px',
-                      }}
-                    >
-                      <strong>{s.roomCategory}</strong> ({s.checkIn} → {s.checkOut})
-                      <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+                    <div key={s._id} className="profile-record">
+                      <div>
+                        <strong>{s.roomCategory}</strong> ({s.checkIn} → {s.checkOut})
+                      </div>
+                      <div className="profile-record__sub">
                         Status: <strong>{s.status}</strong> · Inquiry only (confirmed via resort front desk)
                       </div>
                     </div>

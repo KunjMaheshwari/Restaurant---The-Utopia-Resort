@@ -83,7 +83,7 @@ const ExperiencesPage = () => (
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
             gap: '1.25rem',
           }}
         >
@@ -92,8 +92,10 @@ const ExperiencesPage = () => (
               key={f.id}
               style={{
                 background: 'var(--bg-surface)',
-                padding: '1.6rem',
-                borderTop: '2px solid var(--color-gold)',
+                padding: 'clamp(1.25rem, 3vw, 1.6rem)',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--border-subtle)',
+                borderTop: '3px solid var(--color-gold)',
                 boxShadow: 'var(--shadow-sm)',
               }}
             >
@@ -107,7 +109,9 @@ const ExperiencesPage = () => (
                 }}
               >
                 <CheckCircle2 size={17} />
-                <h3 style={{ fontSize: '1.35rem', color: 'var(--color-charcoal)' }}>{f.title}</h3>
+                <h3 style={{ fontSize: 'var(--text-card)', fontWeight: 700, color: 'var(--color-charcoal)' }}>
+                  {f.title}
+                </h3>
               </div>
               <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', lineHeight: 1.65 }}>
                 {f.description}

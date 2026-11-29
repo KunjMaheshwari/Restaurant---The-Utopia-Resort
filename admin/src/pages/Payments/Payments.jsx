@@ -139,7 +139,7 @@ const Payments = () => {
         ) : orders.length === 0 ? (
           <div className="admin-empty">No UPI orders matching this filter.</div>
         ) : (
-          <table className="list-table">
+          <table className="list-table list-table--responsive">
             <thead>
               <tr>
                 <th>Order</th>
@@ -153,45 +153,53 @@ const Payments = () => {
             <tbody>
               {orders.map((order) => (
                 <tr key={order._id}>
-                  <td>
-                    <strong>#{String(order._id).slice(-8).toUpperCase()}</strong>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {order.status}
+                  <td data-label="Order">
+                    <div>
+                      <strong>#{String(order._id).slice(-8).toUpperCase()}</strong>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        {order.status}
+                      </div>
                     </div>
                   </td>
-                  <td>
-                    <strong>
-                      {`${order.address?.firstName || ''} ${order.address?.lastName || ''}`.trim() || 'Guest'}
-                    </strong>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {order.address?.email} · {order.address?.phone}
+                  <td data-label="Customer">
+                    <div>
+                      <strong>
+                        {`${order.address?.firstName || ''} ${order.address?.lastName || ''}`.trim() || 'Guest'}
+                      </strong>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        {order.address?.email} · {order.address?.phone}
+                      </div>
                     </div>
                   </td>
-                  <td>
+                  <td data-label="Amount">
                     <strong>
                       {currency}
                       {Number(order.amount || 0).toFixed(2)}
                     </strong>
                   </td>
-                  <td>
-                    <code>{order.upiTransactionReference || '—'}</code>
-                    {order.paymentSubmittedAt && (
-                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                        {new Date(order.paymentSubmittedAt).toLocaleString('en-IN')}
-                      </div>
-                    )}
+                  <td data-label="Submitted UTR">
+                    <div>
+                      <code>{order.upiTransactionReference || '—'}</code>
+                      {order.paymentSubmittedAt && (
+                        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                          {new Date(order.paymentSubmittedAt).toLocaleString('en-IN')}
+                        </div>
+                      )}
+                    </div>
                   </td>
-                  <td>
-                    <span className={`admin-badge ${STATUS_BADGE[order.paymentStatus] || 'admin-badge--warning'}`}>
-                      {order.paymentStatus}
-                    </span>
-                    {order.paymentRejectionReason && (
-                      <div style={{ fontSize: '0.76rem', color: '#9b2c2c', marginTop: '0.25rem' }}>
-                        {order.paymentRejectionReason}
-                      </div>
-                    )}
+                  <td data-label="Payment Status">
+                    <div>
+                      <span className={`admin-badge ${STATUS_BADGE[order.paymentStatus] || 'admin-badge--warning'}`}>
+                        {order.paymentStatus}
+                      </span>
+                      {order.paymentRejectionReason && (
+                        <div style={{ fontSize: '0.76rem', color: '#9b2c2c', marginTop: '0.25rem' }}>
+                          {order.paymentRejectionReason}
+                        </div>
+                      )}
+                    </div>
                   </td>
-                  <td>
+                  <td data-label="Audit / Actions" data-stack="true">
                     {order.paymentStatus === 'submitted' && order.status !== 'Cancelled' ? (
                       <div className="list-actions">
                         <button

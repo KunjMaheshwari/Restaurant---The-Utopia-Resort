@@ -179,7 +179,7 @@ const Orders = () => {
                 </div>
 
                 <div className="order-admin-card__body">
-                  <div>
+                  <div className="order-admin-card__info">
                     <p className="order-admin-items">
                       {(order.items || [])
                         .map((item) => `${item.name} × ${item.quantity}`)

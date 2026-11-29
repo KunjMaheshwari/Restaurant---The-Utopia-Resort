@@ -1,7 +1,7 @@
 .page-hero {
   position: relative;
-  padding-top: calc(var(--nav-height) + clamp(2.25rem, 4.5vw, 3.5rem));
-  padding-bottom: clamp(2.5rem, 5vw, 4rem);
+  padding-top: calc(var(--nav-height) + clamp(1.85rem, 4.5vw, 3.25rem));
+  padding-bottom: clamp(2.25rem, 5vw, 3.75rem);
   background: linear-gradient(145deg, #211C19 0%, #2E221C 58%, #3B2B22 100%);
   border-bottom: 1px solid rgba(214, 183, 122, 0.28);
   overflow: hidden;
@@ -19,7 +19,7 @@
   z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
-  gap: clamp(1.75rem, 4.5vw, 3.75rem);
+  gap: clamp(1.5rem, 4.5vw, 3.5rem);
   align-items: center;
 }
 
@@ -27,29 +27,31 @@
   color: var(--color-ivory);
   display: flex;
   flex-direction: column;
-  gap: 0.95rem;
+  gap: 0.9rem;
+  min-width: 0;
 }
 
 .page-hero__eyebrow {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.14em;
   color: var(--color-gold);
 }
 
 .page-hero__title {
-  font-family: var(--font-display);
-  font-size: clamp(2.2rem, 4.5vw, 3.75rem);
-  font-weight: 500;
-  line-height: 1.07;
+  font-family: var(--font-sans);
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  line-height: 1.14;
+  letter-spacing: -0.022em;
   color: var(--color-ivory);
 }
 
 .page-hero__subtitle {
   max-width: 56ch;
-  font-size: clamp(0.95rem, 1.25vw, 1.06rem);
-  line-height: 1.75;
+  font-size: var(--text-lg);
+  line-height: 1.68;
   color: var(--text-on-dark-muted);
 }
 
@@ -57,7 +59,7 @@
   margin-top: 0.45rem;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.85rem;
+  gap: 0.8rem;
 }
 
 .page-hero__frame {
@@ -65,7 +67,7 @@
   width: 100%;
   padding: 8px;
   border: 1px solid rgba(214, 183, 122, 0.45);
-  border-radius: 8px;
+  border-radius: 10px;
   background: #1A1512;
   box-shadow: 0 22px 48px rgba(0, 0, 0, 0.36);
 }
@@ -82,17 +84,27 @@
   width: 100%;
   height: auto;
   display: block;
-  border-radius: 4px;
+  border-radius: 6px;
   object-fit: contain;
 }
 
 @media (max-width: 860px) {
   .page-hero__grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.75rem;
   }
 
   .page-hero__frame--portrait {
     max-width: 300px;
+  }
+}
+
+@media (max-width: 520px) {
+  .page-hero__actions {
+    width: 100%;
+  }
+
+  .page-hero__actions .h-btn {
+    flex: 1 1 100%;
   }
 }

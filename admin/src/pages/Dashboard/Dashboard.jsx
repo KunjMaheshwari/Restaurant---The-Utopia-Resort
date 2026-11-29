@@ -67,7 +67,7 @@ const Dashboard = () => {
           <span className="admin-page-eyebrow">Live Operations</span>
           <h1>Restaurant Dashboard</h1>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+        <div className="dashboard-filter-bar">
           <input
             type="date"
             className="admin-select"
@@ -174,7 +174,7 @@ const Dashboard = () => {
                 <p className="dashboard-muted">No orders recorded yet.</p>
               ) : (
                 <div className="dashboard-table-wrap">
-                  <table className="dashboard-table">
+                  <table className="list-table list-table--responsive">
                     <thead>
                       <tr>
                         <th>Order ID</th>
@@ -187,17 +187,17 @@ const Dashboard = () => {
                     <tbody>
                       {metrics.recentOrders.map((order) => (
                         <tr key={order._id}>
-                          <td>#{String(order._id).slice(-6).toUpperCase()}</td>
-                          <td>
+                          <td data-label="Order ID">#{String(order._id).slice(-6).toUpperCase()}</td>
+                          <td data-label="Customer">
                             {`${order.address?.firstName || ''} ${order.address?.lastName || ''}`.trim() ||
                               'Guest'}
                           </td>
-                          <td>{(order.items || []).length}</td>
-                          <td>
+                          <td data-label="Items">{(order.items || []).length}</td>
+                          <td data-label="Total">
                             {currency}
                             {order.amount}
                           </td>
-                          <td>
+                          <td data-label="Status">
                             <span
                               className={`admin-badge ${
                                 order.status === 'Delivered'

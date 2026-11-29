@@ -98,7 +98,7 @@ const Customers = () => {
         ) : users.length === 0 ? (
           <div className="admin-empty">No customers matching this search.</div>
         ) : (
-          <table className="list-table">
+          <table className="list-table list-table--responsive">
             <thead>
               <tr>
                 <th>Name</th>
@@ -116,9 +116,9 @@ const Customers = () => {
                 const active = u.isActive !== false;
                 return (
                   <tr key={u._id}>
-                    <td><strong>{u.name}</strong></td>
-                    <td>{u.email}</td>
-                    <td>
+                    <td data-label="Name"><strong>{u.name}</strong></td>
+                    <td data-label="Email">{u.email}</td>
+                    <td data-label="Role">
                       <span
                         className={`admin-badge ${
                           u.role === 'admin' ? 'admin-badge--info' : 'admin-badge--success'
@@ -127,10 +127,10 @@ const Customers = () => {
                         {u.role || 'customer'}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Orders / Spend">
                       {u.orderCount || 0} · {currency}{Number(u.totalSpent || 0).toLocaleString('en-IN')}
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <button
                         type="button"
                         disabled={isSelf}
@@ -143,8 +143,8 @@ const Customers = () => {
                         {active ? 'Active' : 'Suspended'}
                       </button>
                     </td>
-                    <td>{u.createdAt ? new Date(u.createdAt).toLocaleDateString('en-IN') : '—'}</td>
-                    <td>
+                    <td data-label="Joined">{u.createdAt ? new Date(u.createdAt).toLocaleDateString('en-IN') : '—'}</td>
+                    <td data-label="Actions" data-stack="true">
                       <button
                         type="button"
                         className="admin-btn admin-btn--secondary"

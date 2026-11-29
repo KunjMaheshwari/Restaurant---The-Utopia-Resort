@@ -1,5 +1,6 @@
 /* ==========================================================================
-   THE UTOPIA RESORT & RESTAURANT — RAJASTHANI HERITAGE DESIGN TOKENS
+   THE UTOPIA RESORT & RESTAURANT — UNIFIED MOBILE-FIRST DESIGN TOKENS
+   Global Font System: Manrope (400, 500, 600, 700, 800)
    ========================================================================== */
 
 :root {
@@ -30,13 +31,14 @@
 
   --text-primary: var(--color-charcoal);
   --text-secondary: var(--color-royal-brown);
-  --text-muted: #705D51;
+  --text-muted: #69564A;
   --text-on-dark: var(--color-ivory);
-  --text-on-dark-muted: #D8CCB8;
+  --text-on-dark-muted: #DED3C1;
 
   /* Borders & Dividers */
   --border-subtle: rgba(73, 54, 43, 0.14);
-  --border-sandstone: rgba(198, 167, 123, 0.45);
+  --border-sandstone: rgba(198, 167, 123, 0.52);
+  --border-control: rgba(166, 134, 92, 0.65);
   --border-gold: rgba(214, 183, 122, 0.65);
 
   /* Status Colors */
@@ -49,21 +51,26 @@
   --status-info: var(--color-pool-blue-deep);
   --status-info-bg: rgba(145, 201, 213, 0.22);
 
-  /* Typography */
-  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  --font-body: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  /* Global Single-Family Typography (Manrope Everywhere) */
+  --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--font-sans);
+  --font-body: var(--font-sans);
 
-  /* Type Scale */
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.375rem;
-  --text-2xl: clamp(1.75rem, 2.5vw, 2.25rem);
-  --text-3xl: clamp(2.25rem, 3.8vw, 3.25rem);
-  --text-hero: clamp(2.5rem, 5.2vw, 4.5rem);
+  /* Responsive Mobile-First Type Scale */
+  --text-xs: 0.8125rem;                                /* 13px supporting captions */
+  --text-sm: 0.875rem;                                 /* 14px labels & secondary text */
+  --text-label: 0.875rem;                              /* 14px form labels */
+  --text-input: 1rem;                                  /* 16px inputs (prevents iOS zoom) */
+  --text-btn: 0.9375rem;                               /* 15px primary CTA text */
+  --text-base: clamp(0.9375rem, 0.95vw, 1rem);         /* 15px mobile -> 16px desktop */
+  --text-lg: clamp(1rem, 1.2vw, 1.15rem);              /* 16px mobile -> 18.4px desktop */
+  --text-card: clamp(1.0625rem, 1.45vw, 1.3125rem);    /* 17px mobile -> 21px desktop */
+  --text-xl: clamp(1.125rem, 1.6vw, 1.375rem);         /* 18px mobile -> 22px desktop */
+  --text-2xl: clamp(1.375rem, 2.6vw, 2.125rem);        /* 22px mobile -> 34px desktop (Section H2) */
+  --text-3xl: clamp(1.75rem, 3.4vw, 2.75rem);          /* 28px mobile -> 44px desktop (Main Page H1) */
+  --text-hero: clamp(2.05rem, 4.5vw, 3.65rem);         /* 32.8px mobile -> 58.4px desktop (Hero H1) */
 
-  /* Spacing */
+  /* Spacing Scale */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -74,29 +81,44 @@
   --space-10: 4.5rem;
   --space-12: 6rem;
 
-  /* Layout */
+  /* Controls & Touch Targets */
+  --touch-target: 44px;
+  --control-height: 48px;
+  --control-height-lg: 52px;
+  --textarea-min-height: 120px;
+
+  /* Layout & Safe Areas */
   --container-max: 1280px;
   --container-narrow: 920px;
-  --nav-height: 78px;
+  --nav-height: 72px;
+  --banner-height: 42px;
 
   /* Radii */
-  --radius-sm: 6px;
+  --radius-sm: 8px;
+  --radius-control: 8px;
   --radius-md: 12px;
-  --radius-lg: 18px;
+  --radius-lg: 16px;
   --radius-arch: 999px 999px 14px 14px;
   --radius-pill: 9999px;
 
   /* Elevation */
   --shadow-sm: 0 2px 10px rgba(33, 28, 25, 0.06);
-  --shadow-md: 0 10px 30px rgba(33, 28, 25, 0.09);
-  --shadow-lg: 0 20px 50px rgba(33, 28, 25, 0.16);
+  --shadow-md: 0 10px 28px rgba(33, 28, 25, 0.09);
+  --shadow-lg: 0 20px 48px rgba(33, 28, 25, 0.16);
   --shadow-gold: 0 6px 24px rgba(214, 183, 122, 0.24);
+  --focus-ring: 0 0 0 3px rgba(214, 183, 122, 0.38);
 
   /* Motion */
   --ease-heritage: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-fast: 180ms;
   --duration-base: 300ms;
   --duration-slow: 520ms;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --nav-height: 66px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

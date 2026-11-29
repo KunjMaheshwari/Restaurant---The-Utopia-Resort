@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import { StoreContext } from '../../Context/StoreContext';
 import HeritageButton from '../../components/ui/HeritageButton';
 import HeritageCard from '../../components/ui/HeritageCard';
+import { LoadingState } from '../../components/ui/StateViews';
 import UpiQrPanel from '../../components/ui/UpiQrPanel';
 import './PlaceOrder.css';
 
@@ -33,6 +34,8 @@ const PlaceOrder = () => {
     getTotalCartAmount,
     token,
     food_list,
+    foodLoading,
+    cartLoading,
     cartItems,
     url,
     setCartItems,
@@ -59,16 +62,17 @@ const PlaceOrder = () => {
 
   const subtotal = getTotalCartAmount();
   const total = subtotal === 0 ? 0 : subtotal + deliveryCharge;
+  const isHydrating = Boolean(token) && (foodLoading || cartLoading);
 
   useEffect(() => {
     if (orderPlacedRef.current) return;
     if (!token) {
       toast.error('Please sign in first to place an order.');
       navigate('/cart');
-    } else if (subtotal === 0) {
+    } else if (!isHydrating && subtotal === 0) {
       navigate('/cart');
     }
-  }, [token, subtotal, navigate]);
+  }, [token, isHydrating, subtotal, navigate]);
 
   const onChangeHandler = (event) => {
     const { name, value } = event.target;
@@ -181,6 +185,9 @@ const PlaceOrder = () => {
           <h1>Complete Your Dining Order</h1>
         </div>
 
+        {isHydrating ? (
+          <LoadingState count={2} label="Preparing checkout" />
+        ) : (
         <form onSubmit={placeOrder} className="checkout-grid" noValidate>
           <HeritageCard className="checkout-form-card">
             <h2>Delivery Details</h2>
@@ -414,6 +421,7 @@ const PlaceOrder = () => {
             </HeritageCard>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

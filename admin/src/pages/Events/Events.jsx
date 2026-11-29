@@ -93,7 +93,7 @@ const Events = () => {
         ) : items.length === 0 ? (
           <div className="admin-empty">No event inquiries matching this filter.</div>
         ) : (
-          <table className="list-table">
+          <table className="list-table list-table--responsive">
             <thead>
               <tr>
                 <th>Contact</th>
@@ -107,24 +107,28 @@ const Events = () => {
             <tbody>
               {items.map((ev) => (
                 <tr key={ev._id}>
-                  <td>
-                    <strong>{ev.name}</strong>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {ev.phone} · {ev.email}
+                  <td data-label="Contact">
+                    <div>
+                      <strong>{ev.name}</strong>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        {ev.phone} · {ev.email}
+                      </div>
                     </div>
                   </td>
-                  <td>
-                    <div>{ev.eventType}</div>
-                    {ev.venuePreference && (
-                      <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                        {ev.venuePreference}
-                      </div>
-                    )}
+                  <td data-label="Event Type">
+                    <div>
+                      <div>{ev.eventType}</div>
+                      {ev.venuePreference && (
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                          {ev.venuePreference}
+                        </div>
+                      )}
+                    </div>
                   </td>
-                  <td>{ev.eventDate}</td>
-                  <td>{ev.guestCount}</td>
-                  <td>{ev.requirements || '—'}</td>
-                  <td>
+                  <td data-label="Preferred Date">{ev.eventDate}</td>
+                  <td data-label="Est. Guests">{ev.guestCount}</td>
+                  <td data-label="Requirements">{ev.requirements || '—'}</td>
+                  <td data-label="Status" data-stack="true">
                     <select
                       className="admin-select"
                       value={ev.status}

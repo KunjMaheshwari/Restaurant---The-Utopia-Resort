@@ -119,7 +119,7 @@ const StayInquiries = () => {
         ) : inquiries.length === 0 ? (
           <div className="admin-empty">No room stay inquiries matching this filter.</div>
         ) : (
-          <table className="list-table">
+          <table className="list-table list-table--responsive">
             <thead>
               <tr>
                 <th>Guest</th>
@@ -132,23 +132,27 @@ const StayInquiries = () => {
             <tbody>
               {inquiries.map((item) => (
                 <tr key={item._id}>
-                  <td>
-                    <strong>{item.guestName}</strong>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {item.phone} · {item.email}
-                    </div>
-                  </td>
-                  <td>{item.roomCategory}</td>
-                  <td>
+                  <td data-label="Guest">
                     <div>
-                      {item.checkIn} → {item.checkOut} ({item.nights || 1}n)
-                    </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {item.adults || 2} adult(s), {item.children || 0} child(ren)
+                      <strong>{item.guestName}</strong>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        {item.phone} · {item.email}
+                      </div>
                     </div>
                   </td>
-                  <td>{item.specialRequests || '—'}</td>
-                  <td>
+                  <td data-label="Room Category">{item.roomCategory}</td>
+                  <td data-label="Stay Dates">
+                    <div>
+                      <div>
+                        {item.checkIn} → {item.checkOut} ({item.nights || 1}n)
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        {item.adults || 2} adult(s), {item.children || 0} child(ren)
+                      </div>
+                    </div>
+                  </td>
+                  <td data-label="Notes">{item.specialRequests || '—'}</td>
+                  <td data-label="Status" data-stack="true">
                     <select
                       className="admin-select"
                       value={item.status}

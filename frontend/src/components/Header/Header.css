@@ -1,10 +1,10 @@
 .royal-hero {
   position: relative;
-  min-height: min(92svh, 840px);
+  min-height: min(90dvh, 820px);
   display: flex;
   align-items: center;
-  padding-top: calc(var(--nav-height) + clamp(2rem, 4vw, 3.25rem));
-  padding-bottom: clamp(2.75rem, 5vw, 4.25rem);
+  padding-top: calc(var(--nav-height) + clamp(1.75rem, 4vw, 3rem));
+  padding-bottom: clamp(2.5rem, 5vw, 4rem);
   background: linear-gradient(145deg, #211C19 0%, #2D211B 52%, #3B2B21 100%);
   overflow: hidden;
   color: var(--color-ivory);
@@ -54,15 +54,16 @@
 }
 
 .royal-hero__tilt-wrap {
-  max-width: 490px;
+  max-width: 480px;
+  width: 100%;
 }
 
 .royal-hero__grid {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
-  gap: clamp(2rem, 5vw, 4.5rem);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(2rem, 5vw, 4.25rem);
   align-items: center;
 }
 
@@ -70,60 +71,62 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 1.35rem;
+  gap: 1.25rem;
+  min-width: 0;
 }
 
 .royal-hero__eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  font-family: var(--font-body);
-  font-size: 0.72rem;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--color-gold);
 }
 
 .royal-hero__title {
-  font-family: var(--font-display);
-  font-size: clamp(2.65rem, 5.2vw, 4.65rem);
-  font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
+  font-family: var(--font-sans);
+  font-size: var(--text-hero);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
   color: var(--color-ivory);
 }
 
 .royal-hero__subtitle {
-  max-width: 52ch;
-  font-size: clamp(0.98rem, 1.25vw, 1.1rem);
-  line-height: 1.78;
+  max-width: 54ch;
+  font-size: var(--text-lg);
+  line-height: 1.7;
   color: var(--text-on-dark-muted);
 }
 
 .royal-hero__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.9rem;
-  margin-top: 0.35rem;
+  gap: 0.85rem;
+  margin-top: 0.25rem;
 }
 
 .royal-hero__pillars {
-  margin-top: 1.25rem;
-  padding-top: 1.35rem;
+  margin-top: 1.1rem;
+  padding-top: 1.25rem;
   border-top: 1px solid rgba(214, 183, 122, 0.24);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.1rem;
+  gap: 1rem;
   width: 100%;
   max-width: 580px;
 }
 
 .royal-hero__pillars span {
   display: block;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.1em;
   color: var(--color-gold);
   margin-bottom: 0.2rem;
 }
@@ -133,9 +136,10 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-family: var(--font-display);
-  font-size: 1.12rem;
-  font-weight: 600;
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.35;
   color: var(--color-ivory);
 }
 
@@ -148,12 +152,13 @@
   display: flex;
   justify-content: center;
   align-items: center;
+  min-width: 0;
 }
 
 .royal-hero__building-frame {
   position: relative;
   width: 100%;
-  max-width: 490px;
+  max-width: 480px;
   background: #1A1512;
   padding: 10px;
   border: 1px solid rgba(214, 183, 122, 0.52);
@@ -175,9 +180,11 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.7rem 0.45rem 0.2rem;
+  gap: 0.5rem;
+  padding: 0.65rem 0.4rem 0.2rem;
   font-size: 0.72rem;
-  letter-spacing: 0.14em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-gold);
 }
@@ -188,8 +195,8 @@
   }
 
   .royal-hero__grid {
-    grid-template-columns: 1fr;
-    gap: 2.25rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
   }
 
   .royal-hero__copy {
@@ -201,14 +208,23 @@
     justify-content: center;
   }
 
+  .royal-hero__pillars {
+    margin-inline: auto;
+  }
+
+  .royal-hero__pillars strong,
+  .royal-hero__pillars a {
+    justify-content: center;
+  }
+
   .royal-hero__building-frame {
-    max-width: 440px;
+    max-width: 420px;
   }
 }
 
 @media (max-width: 560px) {
   .royal-hero__pillars {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.85rem;
     text-align: center;
   }
@@ -219,5 +235,10 @@
 
   .royal-hero__actions .h-btn {
     flex: 1 1 100%;
+  }
+
+  .royal-hero__caption {
+    flex-direction: column;
+    text-align: center;
   }
 }

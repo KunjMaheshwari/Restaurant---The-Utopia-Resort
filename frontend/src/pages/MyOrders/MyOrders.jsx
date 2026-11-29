@@ -218,18 +218,7 @@ const MyOrders = () => {
                   </div>
 
                   {order.paymentMethod === 'UPI_QR' && (
-                    <div
-                      style={{
-                        fontSize: '0.84rem',
-                        color: 'var(--text-muted)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.35rem',
-                        padding: '0.65rem 0.85rem',
-                        background: 'rgba(198, 167, 123, 0.1)',
-                        borderRadius: '6px',
-                      }}
-                    >
+                    <div className="order-upi-box">
                       <div>
                         <strong>Payment Method:</strong> Direct UPI QR ·{' '}
                         <strong>Status:</strong> {order.paymentStatus}
@@ -241,12 +230,12 @@ const MyOrders = () => {
                         )}
                       </div>
                       {order.paymentStatus === 'rejected' && order.paymentRejectionReason && (
-                        <div style={{ color: '#9b2c2c' }}>
+                        <div className="order-upi-box__reject">
                           <strong>Rejection Reason:</strong> {order.paymentRejectionReason}
                         </div>
                       )}
                       {canSubmitUtr && (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.35rem' }}>
+                        <div className="order-utr-resubmit">
                           <input
                             type="text"
                             aria-label={`Submit corrected UTR for order ${order._id}`}
@@ -255,13 +244,6 @@ const MyOrders = () => {
                             onChange={(e) =>
                               setUtrInputs((prev) => ({ ...prev, [order._id]: e.target.value }))
                             }
-                            style={{
-                              flex: '1 1 200px',
-                              padding: '0.45rem 0.65rem',
-                              border: '1px solid rgba(73,54,43,0.3)',
-                              borderRadius: '6px',
-                              textTransform: 'uppercase',
-                            }}
                           />
                           <HeritageButton
                             variant="primary"

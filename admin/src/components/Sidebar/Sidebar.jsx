@@ -11,6 +11,7 @@ import {
   Sparkles,
   Users,
   UtensilsCrossed,
+  X,
 } from 'lucide-react';
 import './Sidebar.css';
 
@@ -27,25 +28,50 @@ const LINKS = [
   { to: '/customers', label: 'Customers', icon: Users },
 ];
 
-const Sidebar = () => {
+const Sidebar = ({ isOpen = false, onClose }) => {
   return (
-    <aside className="admin-sidebar" aria-label="Admin navigation">
-      <nav className="admin-sidebar__nav">
-        {LINKS.map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={({ isActive }) =>
-              `admin-sidebar__link ${isActive ? 'is-active' : ''}`
-            }
+    <>
+      {isOpen && (
+        <div
+          className="admin-sidebar-backdrop"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`admin-sidebar ${isOpen ? 'is-open' : ''}`}
+        aria-label="Admin navigation"
+      >
+        <div className="admin-sidebar__mobile-head">
+          <span>Navigation</span>
+          <button
+            type="button"
+            className="admin-sidebar__close"
+            onClick={onClose}
+            aria-label="Close navigation drawer"
           >
-            <Icon size={18} />
-            <span>{label}</span>
-          </NavLink>
-        ))}
-      </nav>
-    </aside>
+            <X size={18} />
+          </button>
+        </div>
+
+        <nav className="admin-sidebar__nav">
+          {LINKS.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={onClose}
+              className={({ isActive }) =>
+                `admin-sidebar__link ${isActive ? 'is-active' : ''}`
+              }
+            >
+              <Icon size={18} />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
+    </>
   );
 };
 

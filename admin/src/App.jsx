@@ -1,5 +1,5 @@
-import React from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext';
@@ -21,36 +21,25 @@ import { ADMIN_PROTOTYPE_CONFIG } from './config/prototypeConfig';
 const AdminPrototypeBanner = () => {
   if (!ADMIN_PROTOTYPE_CONFIG.isPrototype) return null;
   return (
-    <div
-      role="region"
-      aria-label="Admin prototype notice"
-      style={{
-        background: '#211c19',
-        color: '#f5f0e6',
-        borderBottom: '1px solid rgba(214, 183, 122, 0.45)',
-        padding: '0.45rem 1rem',
-        fontSize: '0.78rem',
-        display: 'flex',
-        flexWrap: 'wrap',
-        justifyContent: 'center',
-        gap: '0.4rem 0.85rem',
-        textAlign: 'center',
-      }}
-    >
-      <strong style={{ color: '#d6b77a', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-        {ADMIN_PROTOTYPE_CONFIG.bannerTitle}
-      </strong>
-      <span style={{ opacity: 0.85 }}>{ADMIN_PROTOTYPE_CONFIG.bannerSubtext}</span>
+    <div role="region" aria-label="Admin prototype notice" className="admin-proto-banner">
+      <strong>{ADMIN_PROTOTYPE_CONFIG.bannerTitle}</strong>
+      <span>{ADMIN_PROTOTYPE_CONFIG.bannerSubtext}</span>
     </div>
   );
 };
 
 const AdminRoutes = () => {
   const { isAuthenticated, checkingAuth } = useAdminAuth();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const location = useLocation();
+
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname]);
 
   if (checkingAuth) {
     return (
-      <div className="admin-empty" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
+      <div className="admin-empty" style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center' }}>
         Verifying administrator session...
       </div>
     );
@@ -62,9 +51,12 @@ const AdminRoutes = () => {
 
   return (
     <div className="admin-shell">
-      <Navbar />
+      <Navbar
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
+      />
       <div className="admin-body">
-        <Sidebar />
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
         <main className="admin-main">
           <Routes>
             <Route path="/" element={<Dashboard />} />

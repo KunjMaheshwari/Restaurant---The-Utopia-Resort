@@ -93,7 +93,7 @@ const Contacts = () => {
         ) : messages.length === 0 ? (
           <div className="admin-empty">No contact messages matching this filter.</div>
         ) : (
-          <table className="list-table">
+          <table className="list-table list-table--responsive">
             <thead>
               <tr>
                 <th>Guest</th>
@@ -105,15 +105,17 @@ const Contacts = () => {
             <tbody>
               {messages.map((item) => (
                 <tr key={item._id}>
-                  <td>
-                    <strong>{item.name}</strong>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {item.email} {item.phone ? `· ${item.phone}` : ''}
+                  <td data-label="Guest">
+                    <div>
+                      <strong>{item.name}</strong>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        {item.email} {item.phone ? `· ${item.phone}` : ''}
+                      </div>
                     </div>
                   </td>
-                  <td>{item.subject}</td>
-                  <td>{item.message}</td>
-                  <td>
+                  <td data-label="Subject">{item.subject}</td>
+                  <td data-label="Message">{item.message}</td>
+                  <td data-label="Status" data-stack="true">
                     <select
                       className="admin-select"
                       value={item.status}

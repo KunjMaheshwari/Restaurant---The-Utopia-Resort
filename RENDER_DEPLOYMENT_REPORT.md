@@ -13,7 +13,10 @@
 | Root Directory | `backend` | **VERIFIED** |
 | Build Command | `npm ci --omit=dev` | **VERIFIED** |
 | Start Command | `npm start` (`node server.js`) | **VERIFIED** |
-| Node.js Engine | `>=20.0.0` (`backend/package.json`) | **VERIFIED** |
+| Node.js Engine | `NODE_VERSION: 20.18.0` pinned in `render.yaml` + `>=20.0.0` in `backend/package.json` (ensures prebuilt `bcrypt` binary on Linux x64) | **VERIFIED** |
+| Host & Port Binding | `0.0.0.0` + `PORT: 10000` (`backend/server.js` + `render.yaml`) | **VERIFIED** |
+| Auto-Generated Secret | `JWT_SECRET` set to `generateValue: true` in `render.yaml` | **VERIFIED** |
+| Pre-Configured CORS | `FRONTEND_URL`, `ADMIN_URL`, and `ALLOWED_ORIGINS` pre-populated with live Vercel Customer & Admin domains in `render.yaml` | **VERIFIED** |
 | Health Check Path | `/api/health` (returns HTTP `200` + `{ status: "ok", database: "connected", prototypeMode: true }`) | **VERIFIED** |
 | MongoDB Retry Logic | Exponential backoff retry in `backend/config/db.js` | **VERIFIED** |
 | Graceful Shutdown | `SIGTERM` / `SIGINT` closes HTTP server & MongoDB cleanly with 10s force-exit timeout (`backend/server.js`) | **VERIFIED** |
