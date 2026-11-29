@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import axios from 'axios';
 import StoreContextProvider from '../Context/StoreContext';
+import { ThemeProvider, THEME_STORAGE_KEY } from '../Context/ThemeContext';
 import App from '../App';
 
 vi.mock('axios');
@@ -45,6 +46,7 @@ const MOCK_FOODS = [
 
 beforeEach(() => {
   localStorage.clear();
+  document.documentElement.removeAttribute('data-theme');
   vi.clearAllMocks();
   axios.get.mockImplementation((endpoint) => {
     if (endpoint.includes('/api/food/list')) {
@@ -84,11 +86,13 @@ beforeEach(() => {
 
 const renderApp = (route = '/') =>
   render(
-    <MemoryRouter initialEntries={[route]}>
-      <StoreContextProvider>
-        <App />
-      </StoreContextProvider>
-    </MemoryRouter>
+    <ThemeProvider>
+      <MemoryRouter initialEntries={[route]}>
+        <StoreContextProvider>
+          <App />
+        </StoreContextProvider>
+      </MemoryRouter>
+    </ThemeProvider>
   );
 
 describe('THE UTOPIA RESORT — Customer Frontend Comprehensive Suite', () => {
@@ -262,5 +266,76 @@ describe('THE UTOPIA RESORT — Customer Frontend Comprehensive Suite', () => {
       expect(screen.getByRole('heading', { level: 1, name: /Where Heritage Meets Hospitality/i })).toBeInTheDocument()
     );
     u6();
+  });
+
+  it('defaults to system prefers-color-scheme when no saved theme exists', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query) => ({
+      matches: query === '(prefers-color-scheme: dark)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+
+    try {
+      const { unmount } = renderApp('/');
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+      const toggleBtn = screen.getByRole('button', { name: /Switch to light mode/i });
+      expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
+      expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
+      unmount();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it('respects saved light or dark preference in localStorage over system preference', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query) => ({
+      matches: query === '(prefers-color-scheme: dark)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, 'light');
+      const { unmount } = renderApp('/');
+      expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+      expect(screen.getByRole('button', { name: /Switch to dark mode/i })).toHaveAttribute('aria-pressed', 'false');
+      unmount();
+
+      localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+      const { unmount: unmountDark } = renderApp('/contact');
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+      expect(screen.getByRole('button', { name: /Switch to light mode/i })).toHaveAttribute('aria-pressed', 'true');
+      unmountDark();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it('toggles between light and dark mode and persists selection across routes and remounts', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderApp('/');
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    await user.click(screen.getByRole('button', { name: /Switch to dark mode/i }));
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+
+    await user.click(screen.getByRole('link', { name: /^Stay$/i }));
+    await waitFor(() => expect(screen.getByText(/Request a Sample Stay Inquiry/i)).toBeInTheDocument());
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+
+    unmount();
+
+    const { unmount: u2 } = renderApp('/dining');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    await user.click(screen.getByRole('button', { name: /Switch to light mode/i }));
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+    u2();
   });
 });

@@ -4,14 +4,25 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import axios from 'axios';
+import { ThemeProvider, THEME_STORAGE_KEY } from '../context/ThemeContext';
 import App from '../App';
 
 vi.mock('axios');
 
 beforeEach(() => {
   localStorage.clear();
+  document.documentElement.removeAttribute('data-theme');
   vi.clearAllMocks();
 });
+
+const renderAdmin = (route = '/') =>
+  render(
+    <ThemeProvider>
+      <MemoryRouter initialEntries={[route]}>
+        <App />
+      </MemoryRouter>
+    </ThemeProvider>
+  );
 
 const mockAuthenticatedAdmin = () => {
   localStorage.setItem('utopia_admin_token', 'mock-admin-jwt');
@@ -236,5 +247,52 @@ describe('Utopia Resort Admin Console — Comprehensive Suite', () => {
       { status: 'rejected' },
       expect.any(Object)
     );
+  });
+
+  it('toggles Light and Dark mode across Admin Login and Dashboard with localStorage persistence', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderAdmin('/');
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    await user.click(screen.getByRole('button', { name: /Switch to dark mode/i }));
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    unmount();
+
+    mockAuthenticatedAdmin();
+    const { unmount: u2 } = renderAdmin('/');
+    await waitFor(() => {
+      expect(screen.getByText(/Restaurant Dashboard/i)).toBeInTheDocument();
+    });
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+
+    const headerToggle = screen.getAllByRole('button', { name: /Switch to light mode/i })[0];
+    await user.click(headerToggle);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+    u2();
+  });
+
+  it('honors system dark color-scheme on first visit without overwriting saved admin preference', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query) => ({
+      matches: query === '(prefers-color-scheme: dark)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+
+    try {
+      const { unmount } = renderAdmin('/');
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+      unmount();
+
+      localStorage.setItem(THEME_STORAGE_KEY, 'light');
+      const { unmount: u2 } = renderAdmin('/');
+      expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+      u2();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });
