@@ -17,7 +17,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: var(--color-terracotta);
+  color: var(--text-accent);
   margin-bottom: 0.25rem;
 }
 
@@ -81,7 +81,7 @@
   padding: 0.22rem;
   border: 1px solid var(--border-sandstone);
   border-radius: var(--radius-control);
-  background: var(--color-ivory);
+  background: var(--bg-chip);
 }
 
 .cart-row__stepper button {
@@ -89,8 +89,8 @@
   height: 36px;
   border: none;
   border-radius: 6px;
-  background: var(--color-royal-brown);
-  color: var(--color-ivory);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -103,12 +103,13 @@
   font-size: 0.9375rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
 }
 
 .cart-row__subtotal {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: var(--color-charcoal);
+  color: var(--text-heading);
   min-width: 66px;
   text-align: right;
 }
@@ -162,7 +163,7 @@
   border-top: 1px solid var(--border-sandstone);
   font-size: 1.15rem;
   font-weight: 800;
-  color: var(--color-charcoal);
+  color: var(--text-heading);
 }
 
 .cart-summary__note {
@@ -212,7 +213,7 @@
 
 .cart-rec-card__body p {
   font-weight: 800;
-  color: var(--color-terracotta);
+  color: var(--text-accent);
 }
 
 @media (max-width: 900px) {

@@ -106,7 +106,7 @@
   font-size: var(--text-card);
   font-weight: 700;
   line-height: 1.28;
-  color: var(--color-charcoal);
+  color: var(--text-heading);
 }
 
 .food-card__price {
@@ -114,7 +114,7 @@
   font-variant-numeric: tabular-nums;
   font-size: 1.0625rem;
   font-weight: 800;
-  color: var(--color-terracotta);
+  color: var(--text-accent);
   white-space: nowrap;
 }
 
@@ -161,9 +161,9 @@
   gap: 0.35rem;
   padding: 0.55rem 1.05rem;
   border-radius: var(--radius-control);
-  border: 1px solid var(--color-royal-brown);
-  background: var(--color-royal-brown);
-  color: var(--color-ivory);
+  border: 1px solid var(--btn-primary-border);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
   font-family: var(--font-sans);
   font-size: 0.84375rem;
   font-weight: 700;
@@ -173,8 +173,8 @@
 }
 
 .food-card__add-btn:hover:not(:disabled) {
-  background: var(--color-charcoal);
-  border-color: var(--color-gold);
+  background: var(--btn-primary-hover-bg);
+  border-color: var(--btn-primary-hover-border);
 }
 
 .food-card__add-btn:disabled {
@@ -188,8 +188,8 @@
   gap: 0.65rem;
   padding: 0.22rem;
   border-radius: var(--radius-control);
-  border: 1px solid var(--color-sandstone);
-  background: var(--color-ivory);
+  border: 1px solid var(--border-sandstone);
+  background: var(--bg-chip);
 }
 
 .food-card__stepper button {
@@ -197,8 +197,8 @@
   height: 36px;
   border-radius: 6px;
   border: none;
-  background: var(--color-royal-brown);
-  color: var(--color-ivory);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -206,7 +206,7 @@
 }
 
 .food-card__stepper button:hover {
-  background: var(--color-charcoal);
+  background: var(--btn-primary-hover-bg);
 }
 
 .food-card__stepper span {
@@ -215,5 +215,5 @@
   font-variant-numeric: tabular-nums;
   min-width: 22px;
   text-align: center;
-  color: var(--color-charcoal);
+  color: var(--text-primary);
 }

@@ -193,7 +193,7 @@ const Payments = () => {
                         {order.paymentStatus}
                       </span>
                       {order.paymentRejectionReason && (
-                        <div style={{ fontSize: '0.76rem', color: '#9b2c2c', marginTop: '0.25rem' }}>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--status-danger)', marginTop: '0.25rem' }}>
                           {order.paymentRejectionReason}
                         </div>
                       )}

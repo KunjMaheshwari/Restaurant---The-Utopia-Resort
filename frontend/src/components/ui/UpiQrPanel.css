@@ -1,8 +1,8 @@
 .upi-qr-panel {
   margin-top: 0.75rem;
   padding: clamp(1rem, 3vw, 1.35rem);
-  background: var(--bg-surface, #fbf8f2);
-  border: 1px solid rgba(198, 167, 123, 0.55);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-sandstone);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -23,7 +23,7 @@
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--color-terracotta, #8c4a2f);
+  color: var(--text-accent);
   font-weight: 700;
 }
 
@@ -31,14 +31,14 @@
   font-size: var(--text-card);
   font-weight: 700;
   margin: 0.15rem 0 0;
-  color: var(--color-charcoal, #211c19);
+  color: var(--text-heading);
 }
 
 .upi-qr-panel__apps {
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--text-muted, #69564a);
-  background: rgba(198, 167, 123, 0.18);
+  color: var(--text-secondary);
+  background: var(--color-sandstone-muted);
   padding: 0.3rem 0.65rem;
   border-radius: var(--radius-pill);
 }
@@ -49,17 +49,17 @@
   align-items: flex-start;
   padding: 0.8rem 0.95rem;
   border-radius: var(--radius-sm);
-  background: rgba(214, 183, 122, 0.18);
-  border: 1px solid rgba(214, 183, 122, 0.6);
+  background: var(--status-warning-bg);
+  border: 1px solid rgba(214, 183, 122, 0.52);
   font-size: var(--text-xs);
   line-height: 1.55;
-  color: var(--color-charcoal, #211c19);
+  color: var(--text-primary);
 }
 
 .upi-qr-panel__demo-alert svg {
   flex-shrink: 0;
   margin-top: 2px;
-  color: var(--color-terracotta, #8c4a2f);
+  color: var(--text-accent);
 }
 
 .upi-qr-panel__qr-stage {
@@ -69,12 +69,13 @@
   gap: 0.75rem;
 }
 
+/* Official UPI QR codes require a crisp white quiet-zone border in both themes */
 .upi-qr-panel__qr-frame {
   background: #ffffff;
   padding: 18px;
   border-radius: var(--radius-md);
   border: 1px solid rgba(33, 28, 25, 0.14);
-  box-shadow: 0 4px 16px rgba(33, 28, 25, 0.08);
+  box-shadow: var(--shadow-sm);
   width: min(240px, 100%);
   aspect-ratio: 1 / 1;
   display: flex;
@@ -90,27 +91,28 @@
 }
 
 .upi-qr-panel__placeholder {
-  background: #ffffff;
+  background: var(--bg-surface);
   padding: 1.35rem 1.15rem;
   border-radius: var(--radius-md);
-  border: 2px dashed rgba(198, 167, 123, 0.85);
+  border: 2px dashed var(--border-sandstone);
   width: min(250px, 100%);
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
-  color: var(--color-royal-brown, #49362b);
+  color: var(--text-secondary);
 }
 
 .upi-qr-panel__placeholder strong {
   font-size: 0.84rem;
   letter-spacing: 0.05em;
+  color: var(--text-heading);
 }
 
 .upi-qr-panel__placeholder span {
   font-size: var(--text-xs);
-  color: var(--text-muted, #69564a);
+  color: var(--text-muted);
   line-height: 1.5;
 }
 
@@ -123,7 +125,7 @@
   gap: 0.4rem;
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--color-royal-brown, #49362b);
+  color: var(--text-accent);
   text-decoration: underline;
 }
 
@@ -132,7 +134,7 @@
   padding-left: 1.25rem;
   font-size: var(--text-sm);
   line-height: 1.65;
-  color: var(--color-royal-brown, #49362b);
+  color: var(--text-secondary);
 }
 
 .upi-qr-panel__utr-field input {
@@ -145,5 +147,5 @@
   margin: 0;
   font-size: var(--text-xs);
   line-height: 1.55;
-  color: var(--text-muted, #69564a);
+  color: var(--text-muted);
 }

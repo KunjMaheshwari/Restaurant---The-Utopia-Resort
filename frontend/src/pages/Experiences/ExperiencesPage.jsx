@@ -104,12 +104,12 @@ const ExperiencesPage = () => (
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.5rem',
-                  color: 'var(--color-terracotta)',
+                  color: 'var(--text-accent)',
                   marginBottom: '0.5rem',
                 }}
               >
                 <CheckCircle2 size={17} />
-                <h3 style={{ fontSize: 'var(--text-card)', fontWeight: 700, color: 'var(--color-charcoal)' }}>
+                <h3 style={{ fontSize: 'var(--text-card)', fontWeight: 700, color: 'var(--text-heading)' }}>
                   {f.title}
                 </h3>
               </div>

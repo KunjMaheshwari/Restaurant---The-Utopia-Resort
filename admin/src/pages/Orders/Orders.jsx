@@ -308,7 +308,7 @@ const Orders = () => {
                 {detailOrder.upiTransactionReference ? ` · UTR: ${detailOrder.upiTransactionReference}` : ''}
               </div>
               {detailOrder.paymentRejectionReason && (
-                <div style={{ color: '#9b2c2c' }}>
+                <div style={{ color: 'var(--status-danger)' }}>
                   <strong>Rejection Reason:</strong> {detailOrder.paymentRejectionReason}
                 </div>
               )}

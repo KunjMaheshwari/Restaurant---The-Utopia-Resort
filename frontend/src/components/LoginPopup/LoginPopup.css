@@ -16,7 +16,7 @@
   max-width: 430px;
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
-  background: var(--bg-surface);
+  background: var(--bg-surface-elevated);
   border: 1px solid var(--border-sandstone);
   border-radius: var(--radius-lg);
   padding: clamp(1.35rem, 4vw, 2rem);
@@ -40,7 +40,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: var(--color-terracotta);
+  color: var(--text-accent);
   margin-bottom: 0.25rem;
 }
 
@@ -48,12 +48,12 @@
   font-family: var(--font-sans);
   font-size: clamp(1.4rem, 3vw, 1.75rem);
   font-weight: 700;
-  color: var(--color-charcoal);
+  color: var(--text-heading);
   line-height: 1.2;
 }
 
 .login-popup-close {
-  background: var(--color-ivory);
+  background: var(--bg-chip);
   border: 1px solid var(--border-subtle);
   border-radius: 50%;
   width: 40px;
@@ -62,7 +62,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-royal-brown);
+  color: var(--text-primary);
   cursor: pointer;
   transition: background-color var(--duration-fast);
 }
@@ -118,7 +118,7 @@
   height: 18px;
   margin-top: 2px;
   flex-shrink: 0;
-  accent-color: var(--color-royal-brown);
+  accent-color: var(--border-focus);
 }
 
 .login-popup-switch {
@@ -130,7 +130,7 @@
 .login-popup-switch button {
   background: none;
   border: none;
-  color: var(--color-terracotta);
+  color: var(--text-accent);
   font-weight: 700;
   font-size: var(--text-sm);
   cursor: pointer;
@@ -149,7 +149,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.4rem;
   padding: 0.3rem;
-  background: var(--color-ivory);
+  background: var(--bg-chip);
   border: 1px solid var(--border-sandstone);
   border-radius: var(--radius-sm);
 }
@@ -164,7 +164,7 @@
   border: none;
   border-radius: calc(var(--radius-sm) - 2px);
   background: transparent;
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
   font-size: 0.84375rem;
   font-weight: 700;
   cursor: pointer;
@@ -172,16 +172,16 @@
 }
 
 .login-mode-tab.is-active {
-  background: var(--color-royal-brown);
-  color: var(--color-ivory);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
 }
 
 .login-error-banner {
   padding: 0.7rem 0.9rem;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
+  background: var(--status-danger-bg);
+  border: 1px solid var(--status-danger);
   border-radius: var(--radius-sm);
-  color: #991b1b;
+  color: var(--status-danger);
   font-size: var(--text-xs);
   line-height: 1.5;
 }
@@ -203,11 +203,11 @@
 
 .login-otp-info {
   padding: 0.7rem 0.9rem;
-  background: #f5efe6;
+  background: var(--bg-chip);
   border: 1px solid var(--border-sandstone);
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
   line-height: 1.5;
   margin: 0;
 }
@@ -234,7 +234,7 @@
   background: none;
   border: none;
   padding: 0.35rem 0;
-  color: var(--color-terracotta);
+  color: var(--text-accent);
   font-weight: 700;
   font-size: var(--text-xs);
   cursor: pointer;

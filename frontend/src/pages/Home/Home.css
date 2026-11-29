@@ -1,19 +1,19 @@
 .home-chapter--ivory {
-  background: var(--color-ivory);
+  background: var(--bg-page);
 }
 
 .home-chapter--sandstone {
-  background: #EFE7D8;
+  background: var(--bg-surface-alt);
   border-block: 1px solid var(--border-subtle);
 }
 
 .home-chapter--charcoal {
-  background: var(--color-charcoal);
-  color: var(--color-ivory);
+  background: var(--bg-dark);
+  color: var(--text-on-dark);
 }
 
 .home-chapter--pool {
-  background: linear-gradient(180deg, #F5F0E6 0%, rgba(145, 201, 213, 0.16) 50%, #F5F0E6 100%);
+  background: var(--bg-pool-gradient);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -23,7 +23,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: var(--color-terracotta);
+  color: var(--text-accent);
   margin-bottom: 0.55rem;
 }
 
@@ -37,18 +37,18 @@
   font-weight: 700;
   line-height: 1.18;
   letter-spacing: -0.02em;
-  color: var(--color-charcoal);
+  color: var(--text-heading);
   margin-bottom: 0.8rem;
 }
 
 .editorial-title--light {
-  color: var(--color-ivory);
+  color: var(--text-on-dark);
 }
 
 .editorial-lead {
   font-size: var(--text-lg);
   line-height: 1.7;
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
   max-width: 56ch;
   margin-bottom: 0.95rem;
 }
@@ -108,7 +108,7 @@
   grid-column: 7 / 13;
   grid-row: 1;
   transform: translateY(24px);
-  border: 5px solid var(--color-ivory);
+  border: 5px solid var(--bg-page);
   border-radius: var(--radius-sm);
   overflow: hidden;
   aspect-ratio: 4 / 3;
@@ -178,7 +178,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  color: var(--color-terracotta);
+  color: var(--text-accent);
 }
 
 .home-room-tile__meta h3 {
@@ -202,7 +202,7 @@
   margin-top: 0.35rem;
   font-size: var(--text-xs);
   font-weight: 700;
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
 }
 
 /* Charcoal Dining Chapter */
@@ -292,9 +292,9 @@
   font-weight: 600;
   padding: 0.38rem 0.8rem;
   border-radius: var(--radius-pill);
-  background: rgba(145, 201, 213, 0.24);
-  color: var(--color-royal-brown);
-  border: 1px solid rgba(78, 139, 152, 0.28);
+  background: var(--status-info-bg);
+  color: var(--text-primary);
+  border: 1px solid rgba(145, 201, 213, 0.34);
 }
 
 /* Weddings Triptych */
@@ -398,12 +398,12 @@
   gap: 0.45rem;
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
 
 .concierge-links a:hover {
-  color: var(--color-terracotta);
+  color: var(--text-accent);
 }
 
 .concierge-actions {

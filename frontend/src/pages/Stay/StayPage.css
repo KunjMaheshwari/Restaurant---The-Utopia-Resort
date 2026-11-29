@@ -72,7 +72,7 @@
   margin-bottom: 1.4rem;
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
 }
 
 .stay-room-spread__list li {
@@ -82,7 +82,7 @@
 }
 
 .stay-room-spread__list svg {
-  color: var(--color-terracotta);
+  color: var(--text-accent);
   flex-shrink: 0;
 }
 
@@ -108,11 +108,11 @@
   border-left: 3px solid var(--color-gold);
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
 }
 
 .stay-amenity-item svg {
-  color: var(--color-terracotta);
+  color: var(--text-accent);
   flex-shrink: 0;
 }
 

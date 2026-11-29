@@ -1,21 +1,30 @@
 .admin-login-page {
+  position: relative;
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: clamp(1rem, 4vw, 1.75rem);
-  background: linear-gradient(155deg, var(--color-charcoal) 0%, var(--color-royal-brown) 100%);
+  padding: clamp(3.5rem, 6vw, 4rem) clamp(1rem, 4vw, 1.75rem) clamp(1.25rem, 4vw, 1.75rem);
+  background: linear-gradient(155deg, #1b1714 0%, #3a2a21 100%);
+}
+
+.admin-login-topbar {
+  position: fixed;
+  top: 0.9rem;
+  right: 1rem;
+  z-index: 25;
 }
 
 .admin-login-card {
   width: 100%;
   max-width: 430px;
-  background: var(--color-ivory-elevated);
+  background: var(--bg-surface);
+  color: var(--text-primary);
   border: 1px solid var(--color-gold);
   border-radius: var(--radius-lg);
   padding: clamp(1.5rem, 4.5vw, 2.25rem) clamp(1.25rem, 4vw, 2rem);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
   display: flex;
   flex-direction: column;
   gap: 1.15rem;
@@ -46,13 +55,13 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  color: var(--color-terracotta);
+  color: var(--text-accent);
 }
 
 .admin-login-header h1 {
   font-size: clamp(1.55rem, 3.5vw, 1.95rem);
   font-weight: 800;
-  color: var(--color-charcoal);
+  color: var(--text-heading);
 }
 
 .admin-login-header p {
@@ -70,7 +79,7 @@
 .admin-login-field label {
   font-size: var(--text-label);
   font-weight: 600;
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
 }
 
 .admin-login-field input {
@@ -80,16 +89,21 @@
   padding: 0.68rem 0.95rem;
   border: 1.5px solid var(--border-control);
   border-radius: var(--radius-control);
-  background: #ffffff;
-  color: var(--color-charcoal);
+  background: var(--bg-input);
+  color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: var(--text-input);
   font-weight: 500;
 }
 
+.admin-login-field input::placeholder {
+  color: var(--text-placeholder);
+}
+
 .admin-login-field input:focus {
   outline: none;
-  border-color: var(--color-royal-brown);
+  border-color: var(--border-focus);
+  background: var(--bg-input-focus);
   box-shadow: var(--focus-ring);
 }
 

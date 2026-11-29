@@ -1,5 +1,5 @@
 .contact-section {
-  background: var(--color-ivory);
+  background: var(--bg-page);
 }
 
 .contact-layout {
@@ -23,7 +23,7 @@
   font-family: var(--font-sans);
   font-size: var(--text-2xl);
   font-weight: 700;
-  color: var(--color-charcoal);
+  color: var(--text-heading);
   margin-bottom: 0.5rem;
 }
 
@@ -63,7 +63,7 @@
   border-radius: 50%;
   background: var(--color-sandstone-muted);
   border: 1px solid var(--border-sandstone);
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -80,7 +80,7 @@
   font-family: var(--font-sans);
   font-size: var(--text-card);
   font-weight: 700;
-  color: var(--color-charcoal);
+  color: var(--text-heading);
   margin-bottom: 0.25rem;
 }
 
@@ -88,13 +88,13 @@
 .contact-detail-content a,
 .contact-detail-content span {
   font-size: var(--text-sm);
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
 .contact-detail-content a:hover {
-  color: var(--color-terracotta);
+  color: var(--text-accent);
   text-decoration: underline;
 }
 

@@ -37,7 +37,7 @@
   border-radius: var(--radius-pill);
   border: 1.5px solid var(--border-sandstone);
   background: var(--bg-surface);
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   font-weight: 600;
@@ -48,14 +48,14 @@
 }
 
 .menu-pill:hover {
-  border-color: var(--color-royal-brown);
-  background: var(--color-ivory);
+  border-color: var(--border-focus);
+  background: var(--bg-chip);
 }
 
 .menu-pill--active {
-  background: var(--color-royal-brown);
-  color: var(--color-ivory);
-  border-color: var(--color-royal-brown);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border-color: var(--btn-primary-border);
 }
 
 .menu-pill__thumb {

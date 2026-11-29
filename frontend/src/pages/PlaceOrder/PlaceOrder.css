@@ -12,7 +12,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: var(--color-terracotta);
+  color: var(--text-accent);
   margin-bottom: 0.25rem;
 }
 
@@ -89,7 +89,7 @@
   border-top: 1px solid var(--border-sandstone);
   font-size: 1.15rem;
   font-weight: 800;
-  color: var(--color-charcoal);
+  color: var(--text-heading);
 }
 
 .payment-options {
@@ -106,10 +106,10 @@
   padding: 0.95rem 1rem;
   border: 1.5px solid var(--border-sandstone);
   border-radius: var(--radius-md);
-  background: #ffffff;
+  background: var(--bg-input);
   text-align: left;
   cursor: pointer;
-  color: var(--color-charcoal);
+  color: var(--text-primary);
   transition: border-color var(--duration-fast), background-color var(--duration-fast), box-shadow var(--duration-fast);
 }
 
@@ -119,9 +119,9 @@
 }
 
 .payment-choice.is-selected {
-  border-color: var(--color-royal-brown);
-  background: rgba(198, 167, 123, 0.18);
-  box-shadow: 0 0 0 1px var(--color-royal-brown);
+  border-color: var(--border-focus);
+  background: var(--color-sandstone-muted);
+  box-shadow: 0 0 0 1px var(--border-focus);
 }
 
 .payment-choice strong {

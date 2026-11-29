@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { assets } from '../../assets/assets';
+import ThemeToggle from '../../components/ThemeToggle/ThemeToggle';
 import { useAdminAuth } from '../../context/AdminAuthContext';
 import './AdminLogin.css';
 
@@ -31,6 +32,9 @@ const AdminLogin = () => {
 
   return (
     <div className="admin-login-page">
+      <div className="admin-login-topbar">
+        <ThemeToggle />
+      </div>
       <form className="admin-login-card" onSubmit={handleSubmit}>
         <div className="admin-login-header">
           <img src={assets.logo} alt="The Utopia Resort" className="admin-login-logo" />

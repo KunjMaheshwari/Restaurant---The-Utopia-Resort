@@ -38,7 +38,7 @@
   font-size: 1.15rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: var(--color-terracotta);
+  color: var(--text-accent);
 }
 
 .order-admin-card__body {
@@ -62,7 +62,7 @@
 
 .order-admin-customer {
   font-size: var(--text-sm);
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
   font-weight: 600;
 }
 
@@ -83,7 +83,7 @@
 .order-admin-status-wrap label {
   font-size: var(--text-label);
   font-weight: 600;
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
 }
 
 .admin-pagination {

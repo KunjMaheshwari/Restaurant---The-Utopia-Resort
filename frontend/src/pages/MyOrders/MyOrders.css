@@ -17,7 +17,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: var(--color-terracotta);
+  color: var(--text-accent);
   margin-bottom: 0.25rem;
 }
 
@@ -52,7 +52,7 @@
   font-family: var(--font-sans);
   font-size: var(--text-card);
   font-weight: 700;
-  color: var(--color-charcoal);
+  color: var(--text-heading);
 }
 
 .order-card__date {
@@ -101,9 +101,9 @@
   font-weight: 600;
   padding: 0.35rem 0.75rem;
   border-radius: var(--radius-sm);
-  background: var(--color-ivory);
+  background: var(--bg-chip);
   border: 1px solid var(--border-subtle);
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
 }
 
 .order-upi-box {
@@ -139,8 +139,8 @@
   padding: 0.65rem 0.9rem;
   border: 1.5px solid var(--border-control);
   border-radius: var(--radius-control);
-  background: #ffffff;
-  color: var(--color-charcoal);
+  background: var(--bg-input);
+  color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: var(--text-input);
   font-weight: 600;
@@ -150,7 +150,8 @@
 
 .order-utr-resubmit input:focus {
   outline: none;
-  border-color: var(--color-royal-brown);
+  border-color: var(--border-focus);
+  background: var(--bg-input-focus);
   box-shadow: var(--focus-ring);
 }
 
@@ -174,7 +175,7 @@
   font-size: 1.2rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: var(--color-charcoal);
+  color: var(--text-heading);
 }
 
 .order-card__actions {

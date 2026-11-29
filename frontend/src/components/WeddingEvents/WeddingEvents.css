@@ -48,7 +48,7 @@
   gap: 0.6rem;
   padding-top: 0.45rem;
   font-size: var(--text-sm);
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
 }
 
 .wedding-highlights > div {
@@ -59,13 +59,13 @@
 }
 
 .wedding-highlights svg {
-  color: var(--color-terracotta);
+  color: var(--text-accent);
   flex-shrink: 0;
   margin-top: 3px;
 }
 
 .wedding-highlights a {
-  color: var(--color-terracotta);
+  color: var(--text-accent);
   font-weight: 600;
   text-decoration: underline;
 }
@@ -101,7 +101,7 @@
 .wedding-success h4 {
   font-size: var(--text-xl);
   font-weight: 700;
-  color: var(--color-charcoal);
+  color: var(--text-heading);
 }
 
 .wedding-success p {

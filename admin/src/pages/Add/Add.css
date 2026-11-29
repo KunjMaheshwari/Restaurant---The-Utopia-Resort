@@ -13,15 +13,15 @@
   min-height: 175px;
   border: 2px dashed var(--border-sandstone);
   border-radius: var(--radius-md);
-  background: #ffffff;
+  background: var(--bg-input);
   cursor: pointer;
   overflow: hidden;
   transition: border-color 0.18s ease, background-color 0.18s ease;
 }
 
 .add-upload__box:hover {
-  border-color: var(--color-royal-brown);
-  background: var(--color-ivory);
+  border-color: var(--border-focus);
+  background: var(--bg-elevated);
 }
 
 .add-upload__placeholder {
@@ -66,7 +66,7 @@
 .add-checkbox input[type='checkbox'] {
   width: 18px;
   height: 18px;
-  accent-color: var(--color-royal-brown);
+  accent-color: var(--border-focus);
   flex-shrink: 0;
 }
 

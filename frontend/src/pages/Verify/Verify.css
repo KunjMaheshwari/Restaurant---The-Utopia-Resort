@@ -24,8 +24,8 @@
 .verify-spinner {
   width: 52px;
   height: 52px;
-  border: 3px solid var(--color-ivory-deep);
-  border-top-color: var(--color-royal-brown);
+  border: 3px solid var(--border-subtle);
+  border-top-color: var(--border-focus);
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
 }

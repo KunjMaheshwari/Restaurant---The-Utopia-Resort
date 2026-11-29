@@ -31,7 +31,7 @@
   height: 38px;
   border-radius: 10px;
   background: var(--color-sandstone-muted);
-  color: var(--color-royal-brown);
+  color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -151,7 +151,7 @@
 .popular-list__rev {
   font-weight: 800 !important;
   font-variant-numeric: tabular-nums;
-  color: var(--color-terracotta) !important;
+  color: var(--text-accent) !important;
 }
 
 @media (max-width: 1200px) {
