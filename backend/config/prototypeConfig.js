@@ -82,6 +82,24 @@ export const getContactForNotifications = () => {
   return getProductionContactConfig();
 };
 
+export const getPricingConfig = () => {
+  const rawDelivery = cleanEnv(process.env.DELIVERY_CHARGE_INR);
+  const deliveryNum = rawDelivery === '' ? 50 : Number(rawDelivery);
+  const deliveryChargeInr = Number.isFinite(deliveryNum) && deliveryNum >= 0 ? deliveryNum : 50;
+
+  const rawTax = cleanEnv(process.env.TAX_RATE_PERCENT);
+  const taxNum = rawTax === '' ? 0 : Number(rawTax);
+  const taxRatePercent = Number.isFinite(taxNum) && taxNum >= 0 && taxNum <= 50 ? taxNum : 0;
+
+  return {
+    currency: 'INR',
+    currencySymbol: '₹',
+    deliveryChargeInr,
+    taxRatePercent,
+    authoritativeSource: 'server',
+  };
+};
+
 export const getPrototypeConfig = () => {
   const prototypeMode = isPrototypeMode();
   const productionContact = prototypeMode ? null : getProductionContactConfig();
@@ -94,6 +112,7 @@ export const getPrototypeConfig = () => {
     contact: prototypeMode ? DEMO_CONTACT : productionContact,
     contactConfigured: prototypeMode ? true : Boolean(productionContact),
     ...(missingProductionVars.length > 0 ? { missingProductionConfig: missingProductionVars } : {}),
+    pricing: getPricingConfig(),
     booking: prototypeMode
       ? {
           mode: 'prototype_demo',

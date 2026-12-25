@@ -42,6 +42,7 @@ const PlaceOrder = () => {
     setCartItems,
     currency,
     deliveryCharge,
+    computeOrderTotals,
   } = useContext(StoreContext);
 
   const navigate = useNavigate();
@@ -62,7 +63,16 @@ const PlaceOrder = () => {
   }, [food_list, cartItems]);
 
   const subtotal = getTotalCartAmount();
-  const total = subtotal === 0 ? 0 : subtotal + deliveryCharge;
+  const totals = computeOrderTotals
+    ? computeOrderTotals(subtotal)
+    : {
+        subtotal,
+        deliveryFee: subtotal === 0 ? 0 : deliveryCharge,
+        taxRatePercent: 0,
+        taxAmount: 0,
+        grandTotal: subtotal === 0 ? 0 : subtotal + deliveryCharge,
+      };
+  const total = totals.grandTotal;
   const isHydrating = Boolean(token) && (foodLoading || cartLoading);
 
   useEffect(() => {
@@ -356,9 +366,18 @@ const PlaceOrder = () => {
                   <span>Delivery Fee</span>
                   <span>
                     {currency}
-                    {subtotal === 0 ? 0 : deliveryCharge}
+                    {totals.deliveryFee}
                   </span>
                 </div>
+                {totals.taxRatePercent > 0 && (
+                  <div>
+                    <span>Tax ({totals.taxRatePercent}%)</span>
+                    <span>
+                      {currency}
+                      {totals.taxAmount.toFixed(2)}
+                    </span>
+                  </div>
+                )}
                 <div className="checkout-totals__grand">
                   <strong>Total</strong>
                   <strong>

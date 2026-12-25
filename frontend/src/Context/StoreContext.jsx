@@ -76,7 +76,46 @@ const StoreContextProvider = ({ children }) => {
   );
 
   const currency = '₹';
-  const deliveryCharge = 50;
+  const [deliveryCharge, setDeliveryCharge] = useState(50);
+  const [taxRatePercent, setTaxRatePercent] = useState(0);
+  const [pricingLoaded, setPricingLoaded] = useState(false);
+
+  const fetchPricingConfig = useCallback(async () => {
+    if (!url) return;
+    try {
+      const res = await axios.get(`${url}/api/config/mode`);
+      const pricing = res?.data?.data?.pricing;
+      if (pricing) {
+        if (Number.isFinite(Number(pricing.deliveryChargeInr)) && Number(pricing.deliveryChargeInr) >= 0) {
+          setDeliveryCharge(Number(pricing.deliveryChargeInr));
+        }
+        if (
+          Number.isFinite(Number(pricing.taxRatePercent)) &&
+          Number(pricing.taxRatePercent) >= 0 &&
+          Number(pricing.taxRatePercent) <= 50
+        ) {
+          setTaxRatePercent(Number(pricing.taxRatePercent));
+        }
+        setPricingLoaded(true);
+      }
+    } catch {
+      // Fall back to safe prototype preview values; backend remains authoritative at checkout.
+    }
+  }, [url]);
+
+  const computeOrderTotals = useCallback(
+    (rawSubtotal) => {
+      const subtotal = Number((Number(rawSubtotal) || 0).toFixed(2));
+      if (subtotal <= 0) {
+        return { subtotal: 0, deliveryFee: 0, taxRatePercent, taxAmount: 0, grandTotal: 0 };
+      }
+      const deliveryFee = Number(deliveryCharge.toFixed(2));
+      const taxAmount = Number(((subtotal * taxRatePercent) / 100).toFixed(2));
+      const grandTotal = Number((subtotal + taxAmount + deliveryFee).toFixed(2));
+      return { subtotal, deliveryFee, taxRatePercent, taxAmount, grandTotal };
+    },
+    [deliveryCharge, taxRatePercent]
+  );
 
   // Keep guest cart persisted in localStorage
   useEffect(() => {
@@ -343,7 +382,8 @@ const StoreContextProvider = ({ children }) => {
 
   useEffect(() => {
     fetchFoodList();
-  }, [fetchFoodList]);
+    fetchPricingConfig();
+  }, [fetchFoodList, fetchPricingConfig]);
 
   // Keep React state & localStorage synchronized when Supabase rotates or clears sessions.
   useEffect(() => {
@@ -405,6 +445,9 @@ const StoreContextProvider = ({ children }) => {
     logout,
     currency,
     deliveryCharge,
+    taxRatePercent,
+    pricingLoaded,
+    computeOrderTotals,
     searchQuery,
     setSearchQuery,
   };

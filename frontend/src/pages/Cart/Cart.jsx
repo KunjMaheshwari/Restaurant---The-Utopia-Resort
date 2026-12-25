@@ -22,6 +22,7 @@ const Cart = ({ setShowLogin }) => {
     url,
     currency,
     deliveryCharge,
+    computeOrderTotals,
   } = useContext(StoreContext);
 
   const navigate = useNavigate();
@@ -41,8 +42,17 @@ const Cart = ({ setShowLogin }) => {
   );
 
   const subtotal = getTotalCartAmount();
-  const shipping = subtotal === 0 ? 0 : deliveryCharge;
-  const grandTotal = subtotal + shipping;
+  const totals = computeOrderTotals
+    ? computeOrderTotals(subtotal)
+    : {
+        subtotal,
+        deliveryFee: subtotal === 0 ? 0 : deliveryCharge,
+        taxRatePercent: 0,
+        taxAmount: 0,
+        grandTotal: subtotal === 0 ? 0 : subtotal + deliveryCharge,
+      };
+  const shipping = totals.deliveryFee;
+  const grandTotal = totals.grandTotal;
 
   const handleCheckout = () => {
     if (!token) {
@@ -186,6 +196,15 @@ const Cart = ({ setShowLogin }) => {
                     {shipping}
                   </span>
                 </div>
+                {totals.taxRatePercent > 0 && (
+                  <div className="cart-summary__row">
+                    <span>Tax ({totals.taxRatePercent}%)</span>
+                    <span>
+                      {currency}
+                      {totals.taxAmount.toFixed(2)}
+                    </span>
+                  </div>
+                )}
                 <div className="cart-summary__row cart-summary__row--total">
                   <strong>Estimated Total</strong>
                   <strong>
