@@ -7,6 +7,9 @@ import { isSupabaseConfigured, supabase } from '../../lib/supabaseClient';
 import HeritageButton from '../ui/HeritageButton';
 import './LoginPopup.css';
 
+const OTP_LENGTH = 8;
+const sanitizeOtp = (value) => String(value || '').replace(/\D/g, '').slice(0, OTP_LENGTH);
+
 const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
   const { setToken, url, syncAndLoadCartOnLogin, fetchUserProfile } = useContext(StoreContext);
   const supabaseActive = isSupabaseConfigured();
@@ -131,7 +134,7 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
         setOtpStep('verify');
         setOtpCode('');
         setResendCooldown(60);
-        setOtpInfo('A 6-digit verification code has been sent via Supabase Auth. Please check your email.');
+        setOtpInfo('An 8-digit verification code has been sent via Supabase Auth. Please check your email.');
         toast.success('Verification code sent. Please check your email.');
         return;
       }
@@ -143,7 +146,7 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
         setResendCooldown(Number(response.data.cooldownSeconds) || 60);
         setOtpInfo(
           response.data.message ||
-            'A 6-digit verification code has been sent to your email address.'
+            'An 8-digit verification code has been sent to your email address.'
         );
         toast.success('Verification code sent. Please check your email.');
       } else {
@@ -168,9 +171,9 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
     if (isSubmitting) return;
 
     const cleanEmail = otpEmail.trim().toLowerCase();
-    const cleanOtp = otpCode.replace(/\D/g, '').trim();
-    if (!/^\d{6}$/.test(cleanOtp)) {
-      setErrorMessage('Please enter the 6-digit verification code.');
+    const cleanOtp = sanitizeOtp(otpCode);
+    if (!/^\d{8}$/.test(cleanOtp)) {
+      setErrorMessage('Please enter the complete 8-digit verification code.');
       return;
     }
 
@@ -323,7 +326,7 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
               </div>
 
               <p className="login-otp-hint">
-                <ShieldCheck size={14} /> We will send a one-time 6-digit code valid for 5 minutes.
+                <ShieldCheck size={14} /> We will send a one-time 8-digit code to your email.
                 No password required.
               </p>
 
@@ -347,24 +350,36 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
 
               <div className="login-popup-inputs">
                 <div className="login-field">
-                  <label htmlFor="otp-code">6-Digit Verification Code</label>
+                  <label htmlFor="otp-code">8-Digit Verification Code</label>
                   <input
                     id="otp-code"
                     name="otpCode"
                     type="text"
                     inputMode="numeric"
-                    pattern="\d{6}"
-                    maxLength={6}
+                    pattern="\d{8}"
+                    maxLength={8}
                     value={otpCode}
                     onChange={(e) => {
-                      setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                      setOtpCode(sanitizeOtp(e.target.value));
                       setErrorMessage('');
                     }}
-                    placeholder="Enter 6-digit code"
+                    onPaste={(e) => {
+                      e.preventDefault();
+                      const pasted = e.clipboardData?.getData('text') || '';
+                      setOtpCode(sanitizeOtp(pasted));
+                      setErrorMessage('');
+                    }}
+                    placeholder="Enter 8-digit code"
                     className="login-otp-input"
                     autoComplete="one-time-code"
+                    aria-describedby={otpCode.length > 0 && otpCode.length < OTP_LENGTH ? 'otp-length-hint' : undefined}
                     required
                   />
+                  {otpCode.length > 0 && otpCode.length < OTP_LENGTH && (
+                    <span id="otp-length-hint" className="login-otp-hint" role="status">
+                      Please enter all 8 digits ({otpCode.length}/{OTP_LENGTH}).
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -373,7 +388,7 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
                 variant="primary"
                 size="md"
                 fullWidth
-                disabled={isSubmitting || otpCode.length !== 6}
+                disabled={isSubmitting || otpCode.length !== OTP_LENGTH}
               >
                 {isSubmitting ? 'Verifying...' : 'Verify OTP'}
               </HeritageButton>

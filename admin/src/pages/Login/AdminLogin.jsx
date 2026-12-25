@@ -6,12 +6,16 @@ import ThemeToggle from '../../components/ThemeToggle/ThemeToggle';
 import { useAdminAuth } from '../../context/AdminAuthContext';
 import './AdminLogin.css';
 
+const OTP_LENGTH = 8;
+const sanitizeOtp = (value) => String(value || '').replace(/\D/g, '').slice(0, OTP_LENGTH);
+
 const AdminLogin = () => {
   const { login, requestAdminOtp, verifyAdminOtp, supabaseConfigured } = useAdminAuth();
   const [mode, setMode] = useState(supabaseConfigured ? 'otp' : 'password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
+  const [otpError, setOtpError] = useState('');
   const [otpStep, setOtpStep] = useState('request');
   const [cooldown, setCooldown] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -62,12 +66,19 @@ const AdminLogin = () => {
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
+    const cleanOtp = sanitizeOtp(otp);
+    if (!/^\d{8}$/.test(cleanOtp)) {
+      setOtpError('Please enter the complete 8-digit verification code.');
+      return;
+    }
+    setOtpError('');
     try {
       setIsSubmitting(true);
-      const res = await verifyAdminOtp(email, otp);
+      const res = await verifyAdminOtp(email, cleanOtp);
       if (res.success) {
         toast.success('Admin email verified. Welcome to Utopia Admin Console.');
       } else {
+        setOtpError(res.message || 'Administrator access denied.');
         toast.error(res.message || 'Administrator access denied.');
       }
     } finally {
@@ -170,25 +181,46 @@ const AdminLogin = () => {
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp}>
+            {otpError && (
+              <p role="alert" style={{ color: '#b42318', fontSize: '0.85rem', marginBottom: '0.75rem' }}>
+                {otpError}
+              </p>
+            )}
             <div className="admin-login-field">
-              <label htmlFor="admin-otp-code">6-Digit Verification Code</label>
+              <label htmlFor="admin-otp-code">8-Digit Verification Code</label>
               <input
                 id="admin-otp-code"
                 type="text"
                 inputMode="numeric"
-                pattern="\d{6}"
-                maxLength={6}
+                pattern="\d{8}"
+                maxLength={8}
                 value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="Enter 6-digit code"
+                onChange={(e) => {
+                  setOtp(sanitizeOtp(e.target.value));
+                  setOtpError('');
+                }}
+                onPaste={(e) => {
+                  e.preventDefault();
+                  const pasted = e.clipboardData?.getData('text') || '';
+                  setOtp(sanitizeOtp(pasted));
+                  setOtpError('');
+                }}
+                placeholder="Enter 8-digit code"
                 autoComplete="one-time-code"
+                aria-describedby={otp.length > 0 && otp.length < OTP_LENGTH ? 'admin-otp-length-hint' : undefined}
+                style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums', letterSpacing: '0.16em', fontWeight: 700 }}
                 required
               />
+              {otp.length > 0 && otp.length < OTP_LENGTH && (
+                <span id="admin-otp-length-hint" role="status" style={{ display: 'block', marginTop: '0.35rem', fontSize: '0.8rem', opacity: 0.8 }}>
+                  Please enter all 8 digits ({otp.length}/{OTP_LENGTH}).
+                </span>
+              )}
             </div>
             <button
               type="submit"
               className="admin-btn admin-btn--primary admin-login-submit"
-              disabled={isSubmitting || otp.length !== 6}
+              disabled={isSubmitting || otp.length !== OTP_LENGTH}
             >
               {isSubmitting ? 'Verifying...' : 'Verify & Access Console'}
             </button>
@@ -207,6 +239,7 @@ const AdminLogin = () => {
                 onClick={() => {
                   setOtpStep('request');
                   setOtp('');
+                  setOtpError('');
                 }}
               >
                 Change Email

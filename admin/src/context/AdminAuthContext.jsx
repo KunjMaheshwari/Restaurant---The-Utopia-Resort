@@ -98,6 +98,9 @@ export const AdminAuthProvider = ({ children }) => {
   const verifyAdminOtp = async (email, otp) => {
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanOtp = String(otp || '').replace(/\D/g, '').trim();
+    if (!/^\d{8}$/.test(cleanOtp)) {
+      return { success: false, message: 'Please enter the complete 8-digit verification code.' };
+    }
     if (!isSupabaseConfigured() || !supabase) {
       return { success: false, message: 'Supabase Auth is not yet configured.' };
     }

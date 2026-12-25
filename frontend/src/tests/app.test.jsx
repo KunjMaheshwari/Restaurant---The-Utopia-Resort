@@ -159,7 +159,7 @@ describe('THE UTOPIA RESORT — Customer Frontend Comprehensive Suite', () => {
           data: {
             success: true,
             cooldownSeconds: 60,
-            message: 'If this email is eligible, a 6-digit verification code has been sent.',
+            message: 'If this email is eligible, an 8-digit verification code has been sent.',
           },
         });
       }
@@ -183,13 +183,22 @@ describe('THE UTOPIA RESORT — Customer Frontend Comprehensive Suite', () => {
     await user.type(screen.getByLabelText(/Email Address/i), 'aarav.test1@example.com');
     await user.click(screen.getByRole('button', { name: /Send OTP/i }));
 
-    const otpInput = await screen.findByLabelText(/6-Digit Verification Code/i);
+    const otpInput = await screen.findByLabelText(/8-Digit Verification Code/i);
     expect(screen.getByRole('button', { name: /Resend OTP in/i })).toBeDisabled();
 
     await user.type(otpInput, '123456');
+    expect(screen.getByRole('button', { name: /Verify OTP/i })).toBeDisabled();
+    expect(screen.getByText(/Please enter all 8 digits \(6\/8\)/i)).toBeInTheDocument();
+
+    await user.type(otpInput, '78');
+    expect(screen.getByRole('button', { name: /Verify OTP/i })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: /Verify OTP/i }));
 
     await waitFor(() => {
+      expect(axios.post).toHaveBeenCalledWith(
+        expect.stringContaining('/api/user/verify-otp'),
+        { email: 'aarav.test1@example.com', otp: '12345678' }
+      );
       expect(localStorage.getItem('token')).toBe('otp-jwt-token');
       expect(localStorage.getItem('refreshToken')).toBe('otp-refresh-token');
     });
