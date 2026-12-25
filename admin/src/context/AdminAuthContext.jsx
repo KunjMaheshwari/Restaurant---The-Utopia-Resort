@@ -66,6 +66,27 @@ export const AdminAuthProvider = ({ children }) => {
     };
   }, [token, logout]);
 
+  // Keep admin token synchronized on Supabase TOKEN_REFRESHED / SIGNED_OUT.
+  // Role authorization is ALWAYS re-verified server-side via /api/user/me when token updates.
+  useEffect(() => {
+    if (!isSupabaseConfigured() || !supabase || typeof supabase.auth?.onAuthStateChange !== 'function') {
+      return undefined;
+    }
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'TOKEN_REFRESHED' && session?.access_token) {
+        localStorage.setItem(ADMIN_TOKEN_KEY, session.access_token);
+        setToken(session.access_token);
+      } else if (event === 'SIGNED_OUT') {
+        localStorage.removeItem(ADMIN_TOKEN_KEY);
+        setToken('');
+        setAdminUser(null);
+      }
+    });
+    return () => {
+      data?.subscription?.unsubscribe?.();
+    };
+  }, []);
+
   const login = async (identifier, password) => {
     const clean = String(identifier || '').trim();
     const res = await axios.post(`${url}/api/user/admin/login`, {

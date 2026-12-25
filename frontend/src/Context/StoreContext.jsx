@@ -345,6 +345,30 @@ const StoreContextProvider = ({ children }) => {
     fetchFoodList();
   }, [fetchFoodList]);
 
+  // Keep React state & localStorage synchronized when Supabase rotates or clears sessions.
+  useEffect(() => {
+    if (!isSupabaseConfigured() || !supabase || typeof supabase.auth?.onAuthStateChange !== 'function') {
+      return undefined;
+    }
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'TOKEN_REFRESHED' && session?.access_token) {
+        localStorage.setItem('token', session.access_token);
+        if (session.refresh_token) {
+          localStorage.setItem('refreshToken', session.refresh_token);
+        }
+        setToken(session.access_token);
+      } else if (event === 'SIGNED_OUT') {
+        localStorage.removeItem('token');
+        localStorage.removeItem('refreshToken');
+        setToken('');
+        setUserProfile(null);
+      }
+    });
+    return () => {
+      data?.subscription?.unsubscribe?.();
+    };
+  }, []);
+
   useEffect(() => {
     if (token) {
       loadCartData(token);
