@@ -1,4 +1,4 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useRef, useState } from 'react';
 import axios from 'axios';
 import { CheckCircle2, Mail, MapPin, Phone } from 'lucide-react';
 import { toast } from 'react-toastify';
@@ -15,7 +15,9 @@ const ContactPage = () => {
   const [form, setForm] = useState({ name: '', email: '', phone: '', message: '', website: '' });
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [sent, setSent] = useState(false);
+  const submitInFlightRef = useRef(false);
 
   const validate = () => {
     const next = {};
@@ -42,13 +44,15 @@ const ContactPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitInFlightRef.current || submitting) return;
+    setSubmitError('');
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
     }
 
+    submitInFlightRef.current = true;
     try {
       setSubmitting(true);
       const res = await axios.post(
@@ -68,11 +72,16 @@ const ContactPage = () => {
         setForm({ name: '', email: '', phone: '', message: '', website: '' });
         toast.success('Message received! Our resort team will get back to you shortly.');
       } else {
-        toast.error(res.data?.message || 'Unable to send message.');
+        const msg = res.data?.message || 'Unable to send message.';
+        setSubmitError(msg);
+        toast.error(msg);
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Unable to send message right now.');
+      const msg = error.response?.data?.message || 'Unable to send message right now.';
+      setSubmitError(msg);
+      toast.error(msg);
     } finally {
+      submitInFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -169,6 +178,11 @@ const ContactPage = () => {
                 </div>
               ) : (
                 <form className="heritage-form" onSubmit={handleSubmit} noValidate>
+                  {submitError && (
+                    <div className="stay-form-error" role="alert">
+                      {submitError}
+                    </div>
+                  )}
                   <input
                     type="text"
                     name="website"

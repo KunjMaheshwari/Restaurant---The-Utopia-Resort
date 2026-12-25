@@ -9,9 +9,9 @@ const GalleryPage = () => (
     <PageHero
       image="/assets/resort/resort-grounds-3.webp"
       imageAlt="The Utopia Resort signage and carved sandstone chhatris in Sanchi"
-      eyebrow="Official Photography"
+      eyebrow="Curated Preview Gallery"
       title="The Utopia Gallery"
-      subtitle="Explore verified photographs of our resort architecture, five room categories, pure vegetarian restaurant, swimming pool, and royal wedding venues."
+      subtitle="Explore curated preview imagery showcasing heritage-inspired architecture, five room categories, pure vegetarian dining, swimming pool, and celebration spaces."
       orientation="portrait"
     />
     <section className="heritage-section">
