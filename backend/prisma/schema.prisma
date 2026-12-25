@@ -1,0 +1,554 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// =============================================================================
+// Enums
+// =============================================================================
+
+enum AdminRole {
+  admin
+  super_admin
+}
+
+enum FoodOrderStatus {
+  Pending
+  Confirmed
+  Preparing
+  Ready
+  OutForDelivery
+  Delivered
+  Cancelled
+}
+
+enum PaymentMethod {
+  COD
+  UPI_QR
+  Stripe
+  PAY_AT_RESORT
+  NONE
+}
+
+enum PaymentStatus {
+  Pending
+  Submitted
+  Verified
+  Rejected
+  Refunded
+}
+
+enum RoomBookingStatus {
+  Pending
+  Confirmed
+  Rejected
+  Cancelled
+  CheckedIn
+  CheckedOut
+  Completed
+}
+
+enum RoomBookingMode {
+  booking_request
+  live_inventory
+}
+
+enum GuestType {
+  adult
+  child
+}
+
+enum ReservationStatus {
+  pending
+  confirmed
+  rejected
+  cancelled
+  completed
+}
+
+enum EventInquiryStatus {
+  new
+  contacted
+  confirmed
+  archived
+}
+
+enum ContactInquiryStatus {
+  new
+  in_progress
+  resolved
+  spam
+}
+
+enum NotificationStatus {
+  pending
+  sent
+  failed
+  skipped
+}
+
+// =============================================================================
+// 1. User Profiles & Auth Metadata (NO passwords, NO OTPs stored here)
+// =============================================================================
+
+model UserProfile {
+  id            String    @id @default(uuid()) @db.Uuid
+  authUserId    String?   @unique @map("auth_user_id") @db.Uuid
+  legacyMongoId String?   @unique @map("legacy_mongo_id") @db.VarChar(32)
+  fullName      String    @map("full_name") @db.VarChar(100)
+  email         String    @unique @db.VarChar(160)
+  phone         String    @default("") @db.VarChar(24)
+  street        String    @default("") @db.VarChar(200)
+  city          String    @default("") @db.VarChar(80)
+  state         String    @default("") @db.VarChar(80)
+  zipcode       String    @default("") @db.VarChar(20)
+  country       String    @default("India") @db.VarChar(80)
+  isActive      Boolean   @default(true) @map("is_active")
+  emailVerified Boolean   @default(false) @map("email_verified")
+  cartJson      Json      @default("{}") @map("cart_json")
+  lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  metadata          AuthProfileMetadata?
+  adminRecord       AdminUser?
+  foodOrders        FoodOrder[]
+  roomBookings      RoomBooking[]
+  tableReservations TableReservation[]
+  eventInquiries    EventInquiry[]
+  contactInquiries  ContactInquiry[]
+  notifications     Notification[]
+
+  @@index([isActive, createdAt])
+  @@map("user_profiles")
+}
+
+// 2. Separate Admin Users & Roles table (prevents self-promotion via profile update)
+model AdminUser {
+  id           String    @id @default(uuid()) @db.Uuid
+  authUserId   String?   @unique @map("auth_user_id") @db.Uuid
+  profileId    String?   @unique @map("profile_id") @db.Uuid
+  email        String    @unique @db.VarChar(160)
+  displayName  String    @map("display_name") @db.VarChar(100)
+  role         AdminRole @default(admin)
+  isActive     Boolean   @default(true) @map("is_active")
+  provisionedBy String   @default("env") @map("provisioned_by") @db.VarChar(40)
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  profile UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  @@index([role, isActive])
+  @@map("admin_users")
+}
+
+// 18. Authentication-related profile metadata (no secrets/OTPs/tokens)
+model AuthProfileMetadata {
+  id               String    @id @default(uuid()) @db.Uuid
+  profileId        String    @unique @map("profile_id") @db.Uuid
+  authProvider     String    @default("supabase_email_otp") @map("auth_provider") @db.VarChar(40)
+  firstSignedInAt  DateTime? @map("first_signed_in_at") @db.Timestamptz(6)
+  lastSignedInAt   DateTime? @map("last_signed_in_at") @db.Timestamptz(6)
+  signInCount      Int       @default(0) @map("sign_in_count")
+  marketingOptIn   Boolean   @default(false) @map("marketing_opt_in")
+  preferredLocale  String    @default("en-IN") @map("preferred_locale") @db.VarChar(16)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  profile UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("auth_profile_metadata")
+}
+
+// =============================================================================
+// 3-4. Food Menu Categories & Items
+// =============================================================================
+
+model FoodCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  slug        String   @unique @db.VarChar(80)
+  name        String   @unique @db.VarChar(80)
+  description String   @default("") @db.VarChar(400)
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  items FoodItem[]
+
+  @@index([isActive, sortOrder])
+  @@map("food_categories")
+}
+
+model FoodItem {
+  id            String   @id @default(uuid()) @db.Uuid
+  legacyMongoId String?  @unique @map("legacy_mongo_id") @db.VarChar(32)
+  categoryId    String   @map("category_id") @db.Uuid
+  name          String   @db.VarChar(120)
+  description   String   @db.VarChar(600)
+  price         Decimal  @db.Decimal(12, 2)
+  imageUrl      String   @map("image_url") @db.VarChar(500)
+  isVegetarian  Boolean  @default(true) @map("is_vegetarian")
+  dietaryTags   String[] @default(["Pure Veg"]) @map("dietary_tags")
+  available     Boolean  @default(true)
+  featured      Boolean  @default(false)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category   FoodCategory    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  orderItems FoodOrderItem[]
+
+  @@index([categoryId, available])
+  @@index([available, featured])
+  @@index([price])
+  @@map("food_items")
+}
+
+// =============================================================================
+// 5-7. Food Orders, Order Items & Payment Records
+// =============================================================================
+
+model FoodOrder {
+  id                  String          @id @default(uuid()) @db.Uuid
+  legacyMongoId       String?         @unique @map("legacy_mongo_id") @db.VarChar(32)
+  orderReference      String          @unique @map("order_reference") @db.VarChar(40)
+  userProfileId       String?         @map("user_profile_id") @db.Uuid
+  authUserId          String?         @map("auth_user_id") @db.Uuid
+  customerName        String          @map("customer_name") @db.VarChar(120)
+  email               String          @db.VarChar(160)
+  phone               String          @db.VarChar(24)
+  deliveryStreet      String          @map("delivery_street") @db.VarChar(200)
+  deliveryCity        String          @map("delivery_city") @db.VarChar(80)
+  deliveryState       String          @map("delivery_state") @db.VarChar(80)
+  deliveryZipcode     String          @map("delivery_zipcode") @db.VarChar(20)
+  deliveryCountry     String          @default("India") @map("delivery_country") @db.VarChar(80)
+  subtotal            Decimal         @default(0) @db.Decimal(12, 2)
+  taxRate             Decimal         @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  taxAmount           Decimal         @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  discount            Decimal         @default(0) @db.Decimal(12, 2)
+  deliveryCharge      Decimal         @default(50) @map("delivery_charge") @db.Decimal(12, 2)
+  grandTotal          Decimal         @map("grand_total") @db.Decimal(12, 2)
+  paymentMethod       PaymentMethod   @default(COD) @map("payment_method")
+  paymentStatus       PaymentStatus   @default(Pending) @map("payment_status")
+  orderStatus         FoodOrderStatus @default(Pending) @map("order_status")
+  specialInstructions String          @default("") @map("special_instructions") @db.VarChar(500)
+  adminNotes          String          @default("") @map("admin_notes") @db.VarChar(600)
+  statusHistoryJson   Json            @default("[]") @map("status_history_json")
+  idempotencyKey      String?         @map("idempotency_key") @db.VarChar(120)
+  cancelledAt         DateTime?       @map("cancelled_at") @db.Timestamptz(6)
+  cancellationReason  String          @default("") @map("cancellation_reason") @db.VarChar(300)
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  userProfile UserProfile?    @relation(fields: [userProfileId], references: [id], onDelete: SetNull)
+  items       FoodOrderItem[]
+  payments    FoodPayment[]
+
+  @@unique([userProfileId, idempotencyKey])
+  @@index([userProfileId, createdAt])
+  @@index([authUserId, createdAt])
+  @@index([orderStatus, createdAt])
+  @@index([paymentMethod, paymentStatus])
+  @@index([email])
+  @@map("food_orders")
+}
+
+model FoodOrderItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  orderId    String   @map("order_id") @db.Uuid
+  foodItemId String?  @map("food_item_id") @db.Uuid
+  itemName   String   @map("item_name") @db.VarChar(120)
+  category   String   @default("") @db.VarChar(80)
+  unitPrice  Decimal  @map("unit_price") @db.Decimal(12, 2)
+  quantity   Int
+  lineTotal  Decimal  @map("line_total") @db.Decimal(12, 2)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  order    FoodOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  foodItem FoodItem? @relation(fields: [foodItemId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([foodItemId])
+  @@map("food_order_items")
+}
+
+model FoodPayment {
+  id                      String        @id @default(uuid()) @db.Uuid
+  orderId                 String        @map("order_id") @db.Uuid
+  paymentMethod           PaymentMethod @map("payment_method")
+  paymentStatus           PaymentStatus @default(Pending) @map("payment_status")
+  amount                  Decimal       @db.Decimal(12, 2)
+  upiTransactionReference String?       @map("upi_transaction_reference") @db.VarChar(32)
+  stripeSessionId         String?       @map("stripe_session_id") @db.VarChar(160)
+  submittedAt             DateTime?     @map("submitted_at") @db.Timestamptz(6)
+  verifiedAt              DateTime?     @map("verified_at") @db.Timestamptz(6)
+  verifiedByAdminId       String?       @map("verified_by_admin_id") @db.Uuid
+  rejectionReason         String        @default("") @map("rejection_reason") @db.VarChar(300)
+  createdAt               DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  order FoodOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([paymentStatus, paymentMethod])
+  @@index([upiTransactionReference])
+  @@map("food_payments")
+}
+
+// =============================================================================
+// 8-12. Rooms, Availability, Room Bookings, Guests & Status History
+// =============================================================================
+
+model RoomCategory {
+  id                String   @id @default(uuid()) @db.Uuid
+  legacyMongoId     String?  @unique @map("legacy_mongo_id") @db.VarChar(32)
+  slug              String   @unique @db.VarChar(80)
+  name              String   @unique @db.VarChar(80)
+  description       String   @db.VarChar(1000)
+  images            String[] @default([])
+  facilities        String[] @default([])
+  sizeSqFt          Int?     @map("size_sq_ft")
+  bedType           String   @default("") @map("bed_type") @db.VarChar(120)
+  maxAdults         Int      @default(2) @map("max_adults")
+  maxChildren       Int      @default(1) @map("max_children")
+  // Illustrative sample tariff (Prototype Mode); NEVER used as live charge without management approval
+  sampleTariffInr   Decimal? @map("sample_tariff_inr") @db.Decimal(12, 2)
+  // Nullable until resort management supplies actual live rates
+  livePricePerNight Decimal? @map("live_price_per_night") @db.Decimal(12, 2)
+  // Nullable until resort management supplies actual room counts
+  totalInventory    Int?     @map("total_inventory")
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  availability RoomAvailability[]
+  bookings     RoomBooking[]
+
+  @@index([isActive])
+  @@map("room_categories")
+}
+
+model RoomAvailability {
+  id             String   @id @default(uuid()) @db.Uuid
+  roomCategoryId String   @map("room_category_id") @db.Uuid
+  date           DateTime @db.Date
+  totalRooms     Int      @map("total_rooms")
+  reservedRooms  Int      @default(0) @map("reserved_rooms")
+  blockedRooms   Int      @default(0) @map("blocked_rooms")
+  isBlocked      Boolean  @default(false) @map("is_blocked")
+  note           String   @default("") @db.VarChar(300)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  roomCategory RoomCategory @relation(fields: [roomCategoryId], references: [id], onDelete: Cascade)
+
+  @@unique([roomCategoryId, date])
+  @@index([date])
+  @@map("room_availability")
+}
+
+model RoomBooking {
+  id                      String            @id @default(uuid()) @db.Uuid
+  legacyMongoId           String?           @unique @map("legacy_mongo_id") @db.VarChar(32)
+  bookingReference        String            @unique @map("booking_reference") @db.VarChar(40)
+  userProfileId           String?           @map("user_profile_id") @db.Uuid
+  authUserId              String?           @map("auth_user_id") @db.Uuid
+  roomCategoryId          String            @map("room_category_id") @db.Uuid
+  customerName            String            @map("customer_name") @db.VarChar(100)
+  email                   String            @db.VarChar(160)
+  phone                   String            @db.VarChar(24)
+  numberOfRooms           Int               @default(1) @map("number_of_rooms")
+  checkIn                 DateTime          @map("check_in") @db.Date
+  checkOut                DateTime          @map("check_out") @db.Date
+  nights                  Int
+  adults                  Int               @default(2)
+  children                Int               @default(0)
+  specialRequests         String            @default("") @map("special_requests") @db.VarChar(800)
+  pricePerNight           Decimal?          @map("price_per_night") @db.Decimal(12, 2)
+  isSamplePricing         Boolean           @default(true) @map("is_sample_pricing")
+  taxRate                 Decimal           @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  taxAmount               Decimal           @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  totalAmount             Decimal           @default(0) @map("total_amount") @db.Decimal(12, 2)
+  paymentMethod           PaymentMethod     @default(PAY_AT_RESORT) @map("payment_method")
+  paymentStatus           PaymentStatus     @default(Pending) @map("payment_status")
+  upiTransactionReference String?           @map("upi_transaction_reference") @db.VarChar(32)
+  bookingStatus           RoomBookingStatus @default(Pending) @map("booking_status")
+  bookingMode             RoomBookingMode   @default(booking_request) @map("booking_mode")
+  adminNotes              String            @default("") @map("admin_notes") @db.VarChar(1000)
+  cancellationReason      String            @default("") @map("cancellation_reason") @db.VarChar(300)
+  cancelledAt             DateTime?         @map("cancelled_at") @db.Timestamptz(6)
+  idempotencyKey          String?           @map("idempotency_key") @db.VarChar(120)
+  createdAt               DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  userProfile   UserProfile?               @relation(fields: [userProfileId], references: [id], onDelete: SetNull)
+  roomCategory  RoomCategory               @relation(fields: [roomCategoryId], references: [id], onDelete: Restrict)
+  guests        RoomBookingGuest[]
+  statusHistory RoomBookingStatusHistory[]
+
+  @@unique([userProfileId, idempotencyKey])
+  @@index([userProfileId, createdAt])
+  @@index([authUserId, createdAt])
+  @@index([roomCategoryId, checkIn, checkOut, bookingStatus])
+  @@index([bookingStatus, checkIn])
+  @@index([paymentStatus])
+  @@index([email])
+  @@map("room_bookings")
+}
+
+model RoomBookingGuest {
+  id        String    @id @default(uuid()) @db.Uuid
+  bookingId String    @map("booking_id") @db.Uuid
+  fullName  String    @map("full_name") @db.VarChar(100)
+  guestType GuestType @default(adult) @map("guest_type")
+  age       Int?
+  notes     String    @default("") @db.VarChar(200)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  booking RoomBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@map("room_booking_guests")
+}
+
+model RoomBookingStatusHistory {
+  id                    String             @id @default(uuid()) @db.Uuid
+  bookingId             String             @map("booking_id") @db.Uuid
+  eventType             String             @map("event_type") @db.VarChar(40)
+  previousStatus        RoomBookingStatus? @map("previous_status")
+  newStatus             RoomBookingStatus? @map("new_status")
+  previousPaymentStatus PaymentStatus?     @map("previous_payment_status")
+  newPaymentStatus      PaymentStatus?     @map("new_payment_status")
+  changedByAuthUserId   String?            @map("changed_by_auth_user_id") @db.Uuid
+  changedByRole         String             @default("system") @map("changed_by_role") @db.VarChar(20)
+  note                  String             @default("") @db.VarChar(500)
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  booking RoomBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, createdAt])
+  @@map("room_booking_status_history")
+}
+
+// =============================================================================
+// 13-17. Reservations, Events, Contacts, Gallery & Notifications
+// =============================================================================
+
+model TableReservation {
+  id              String            @id @default(uuid()) @db.Uuid
+  legacyMongoId   String?           @unique @map("legacy_mongo_id") @db.VarChar(32)
+  userProfileId   String?           @map("user_profile_id") @db.Uuid
+  authUserId      String?           @map("auth_user_id") @db.Uuid
+  name            String            @db.VarChar(100)
+  phone           String            @db.VarChar(24)
+  email           String            @db.VarChar(160)
+  reservationDate DateTime          @map("reservation_date") @db.Date
+  timeSlot        String            @map("time_slot") @db.VarChar(24)
+  guests          Int
+  specialRequests String            @default("") @map("special_requests") @db.VarChar(500)
+  adminNotes      String            @default("") @map("admin_notes") @db.VarChar(500)
+  status          ReservationStatus @default(pending)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  userProfile UserProfile? @relation(fields: [userProfileId], references: [id], onDelete: SetNull)
+
+  @@index([userProfileId, createdAt])
+  @@index([authUserId, createdAt])
+  @@index([reservationDate, status])
+  @@index([email])
+  @@map("table_reservations")
+}
+
+model EventInquiry {
+  id              String             @id @default(uuid()) @db.Uuid
+  legacyMongoId   String?            @unique @map("legacy_mongo_id") @db.VarChar(32)
+  userProfileId   String?            @map("user_profile_id") @db.Uuid
+  authUserId      String?            @map("auth_user_id") @db.Uuid
+  name            String             @db.VarChar(100)
+  email           String             @db.VarChar(160)
+  phone           String             @db.VarChar(24)
+  eventType       String             @map("event_type") @db.VarChar(100)
+  eventDate       DateTime           @map("event_date") @db.Date
+  guestCount      Int                @map("guest_count")
+  venuePreference String             @default("") @map("venue_preference") @db.VarChar(120)
+  budgetRange     String             @default("") @map("budget_range") @db.VarChar(80)
+  requirements    String             @default("") @db.VarChar(1000)
+  adminNotes      String             @default("") @map("admin_notes") @db.VarChar(600)
+  status          EventInquiryStatus @default(new)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  userProfile UserProfile? @relation(fields: [userProfileId], references: [id], onDelete: SetNull)
+
+  @@index([userProfileId, createdAt])
+  @@index([eventDate, status])
+  @@index([email])
+  @@map("event_inquiries")
+}
+
+model ContactInquiry {
+  id            String               @id @default(uuid()) @db.Uuid
+  legacyMongoId String?              @unique @map("legacy_mongo_id") @db.VarChar(32)
+  userProfileId String?              @map("user_profile_id") @db.Uuid
+  authUserId    String?              @map("auth_user_id") @db.Uuid
+  name          String               @db.VarChar(100)
+  email         String               @db.VarChar(160)
+  phone         String               @default("") @db.VarChar(24)
+  subject       String               @db.VarChar(140)
+  message       String               @db.VarChar(2000)
+  adminNotes    String               @default("") @map("admin_notes") @db.VarChar(600)
+  status        ContactInquiryStatus @default(new)
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  userProfile UserProfile? @relation(fields: [userProfileId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([email])
+  @@map("contact_inquiries")
+}
+
+model GalleryItem {
+  id            String   @id @default(uuid()) @db.Uuid
+  legacyMongoId String?  @unique @map("legacy_mongo_id") @db.VarChar(32)
+  title         String   @db.VarChar(120)
+  category      String   @db.VarChar(40)
+  imageUrl      String   @map("image_url") @db.VarChar(500)
+  description   String   @default("") @db.VarChar(400)
+  sortOrder     Int      @default(0) @map("sort_order")
+  published     Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([category, published, sortOrder])
+  @@map("gallery_items")
+}
+
+model Notification {
+  id                String             @id @default(uuid()) @db.Uuid
+  userProfileId     String?            @map("user_profile_id") @db.Uuid
+  eventType         String             @map("event_type") @db.VarChar(60)
+  channel           String             @default("email") @db.VarChar(24)
+  recipientMasked   String             @map("recipient_masked") @db.VarChar(160)
+  subject           String             @db.VarChar(200)
+  dedupKey          String?            @unique @map("dedup_key") @db.VarChar(160)
+  status            NotificationStatus @default(pending)
+  provider          String             @default("resend") @db.VarChar(32)
+  providerMessageId String?            @map("provider_message_id") @db.VarChar(120)
+  errorMessage      String             @default("") @map("error_message") @db.VarChar(400)
+  sentAt            DateTime?          @map("sent_at") @db.Timestamptz(6)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  userProfile UserProfile? @relation(fields: [userProfileId], references: [id], onDelete: SetNull)
+
+  @@index([eventType, status])
+  @@index([createdAt])
+  @@map("notifications")
+}
