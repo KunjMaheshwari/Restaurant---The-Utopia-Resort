@@ -57,10 +57,10 @@
 }
 
 .royal-nav__brand-name {
-  font-family: var(--font-sans);
-  font-size: 0.98rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-family: var(--font-display);
+  font-size: 1.24rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   color: var(--color-ivory);
   white-space: nowrap;
 }
@@ -77,14 +77,15 @@
 .royal-nav__links {
   display: flex;
   align-items: center;
-  gap: 1.05rem;
+  gap: 1.25rem;
 }
 
 .royal-nav__link {
-  font-size: 0.8125rem;
+  font-size: 0.78rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
-  color: rgba(245, 240, 230, 0.86);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(245, 240, 230, 0.88);
   padding: 0.45rem 0;
   position: relative;
   transition: color var(--duration-fast);
@@ -97,11 +98,11 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 2px;
+  height: 1.5px;
   background: var(--color-gold);
   transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 260ms var(--ease-heritage);
+  transform-origin: center;
+  transition: transform 280ms var(--ease-heritage);
 }
 
 .royal-nav__link:hover,

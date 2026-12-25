@@ -1,11 +1,11 @@
 .royal-hero {
   position: relative;
-  min-height: min(90dvh, 820px);
+  min-height: min(92dvh, 860px);
   display: flex;
   align-items: center;
-  padding-top: calc(var(--nav-height) + clamp(1.75rem, 4vw, 3rem));
-  padding-bottom: clamp(2.5rem, 5vw, 4rem);
-  background: linear-gradient(145deg, #211C19 0%, #2D211B 52%, #3B2B21 100%);
+  padding-top: calc(var(--nav-height) + clamp(2rem, 4.5vw, 3.5rem));
+  padding-bottom: clamp(2.75rem, 5.5vw, 4.5rem);
+  background: linear-gradient(150deg, #1A1512 0%, #281E18 52%, #36271E 100%);
   overflow: hidden;
   color: var(--color-ivory);
 }
@@ -88,11 +88,11 @@
 }
 
 .royal-hero__title {
-  font-family: var(--font-sans);
-  font-size: var(--text-hero);
-  font-weight: 800;
-  line-height: 1.12;
-  letter-spacing: -0.025em;
+  font-family: var(--font-display);
+  font-size: clamp(2.65rem, 5.6vw, 4.65rem);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.015em;
   color: var(--color-ivory);
 }
 
@@ -159,11 +159,13 @@
   position: relative;
   width: 100%;
   max-width: 480px;
-  background: #1A1512;
-  padding: 10px;
-  border: 1px solid rgba(214, 183, 122, 0.52);
-  border-radius: 10px;
-  box-shadow: 0 28px 65px rgba(0, 0, 0, 0.45);
+  background: #16120F;
+  padding: 12px;
+  border: 1px solid rgba(214, 183, 122, 0.58);
+  outline: 1px solid rgba(214, 183, 122, 0.18);
+  outline-offset: 6px;
+  border-radius: 6px;
+  box-shadow: 0 32px 72px rgba(0, 0, 0, 0.52);
 }
 
 .royal-hero__building-img {

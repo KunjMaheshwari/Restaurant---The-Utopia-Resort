@@ -11,11 +11,6 @@ const HERO_WORDS = ['Where', 'Heritage', 'Meets', 'Hospitality'];
 const EASE = [0.22, 1, 0.36, 1];
 
 const Header = () => {
-  const scrollToStory = () => {
-    const el = document.getElementById('editorial-intro');
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
-  };
-
   return (
     <section id="top" className="royal-hero" aria-label="THE UTOPIA RESORT Hero">
       <div className="royal-hero__backdrop" aria-hidden="true" />
@@ -69,11 +64,11 @@ const Header = () => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.55, delay: 0.48, ease: EASE }}
           >
-            <HeritageButton variant="gold" size="lg" onClick={scrollToStory}>
-              Discover Utopia
+            <HeritageButton variant="gold" size="lg" to="/stay#stay-inquiry">
+              Request Your Stay <ArrowRight size={17} />
             </HeritageButton>
-            <HeritageButton variant="outline-light" size="lg" to="/stay">
-              Explore Your Stay <ArrowRight size={17} />
+            <HeritageButton variant="outline-light" size="lg" to="/dining">
+              Explore Dining
             </HeritageButton>
           </motion.div>
 

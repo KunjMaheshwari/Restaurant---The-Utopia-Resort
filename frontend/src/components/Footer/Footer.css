@@ -1,8 +1,8 @@
 .site-footer {
-  background: var(--color-charcoal);
+  background: linear-gradient(180deg, #1B1613 0%, #15110F 100%);
   color: var(--text-on-dark-muted);
-  border-top: 2px solid var(--color-gold);
-  padding-top: clamp(2.75rem, 5vw, 4rem);
+  border-top: 1px solid rgba(214, 183, 122, 0.55);
+  padding-top: clamp(3rem, 5.5vw, 4.5rem);
   padding-bottom: calc(var(--banner-height) + env(safe-area-inset-bottom, 0px) + 0.75rem);
 }
 
@@ -58,11 +58,12 @@
 }
 
 .site-footer__col h3 {
-  font-family: var(--font-sans);
-  font-size: 1.125rem;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
   color: var(--color-ivory);
-  margin-bottom: 0.9rem;
-  font-weight: 700;
+  margin-bottom: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .site-footer__col ul {
