@@ -1,15 +1,23 @@
 const REDACTED_KEYS = new Set([
   'password',
-  'currentPassword',
-  'newPassword',
+  'passwordhash',
+  'currentpassword',
+  'newpassword',
+  'admin_password',
+  'admin_password_hash',
   'token',
-  'refreshToken',
-  'resetToken',
-  'verificationToken',
+  'refreshtoken',
+  'resettoken',
+  'verificationtoken',
   'authorization',
   'jwt_secret',
   'stripe_secret_key',
+  'resend_api_key',
+  'apikey',
   'smtp_pass',
+  'otp',
+  'otphash',
+  'otp_hash_secret',
 ]);
 
 const redactObject = (value, depth = 0) => {

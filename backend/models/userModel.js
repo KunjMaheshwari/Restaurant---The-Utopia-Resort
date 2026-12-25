@@ -12,6 +12,14 @@ const refreshTokenSubSchema = new mongoose.Schema(
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, minlength: 2, maxlength: 80 },
+    username: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      minlength: 3,
+      maxlength: 40,
+      default: undefined,
+    },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, default: null },
     authProvider: { type: String, enum: ['password', 'email_otp', 'hybrid'], default: 'password' },
@@ -32,6 +40,8 @@ const userSchema = new mongoose.Schema(
     passwordResetExpires: { type: Date, default: null, select: false },
     tokenVersion: { type: Number, default: 0 },
     refreshTokens: { type: [refreshTokenSubSchema], default: [], select: false },
+    loginFailedAttempts: { type: Number, default: 0, min: 0, select: false },
+    loginLockedUntil: { type: Date, default: null, select: false },
     lastLoginAt: { type: Date, default: null },
     cartData: { type: Object, default: {} },
   },
@@ -40,6 +50,14 @@ const userSchema = new mongoose.Schema(
 
 userSchema.index({ createdAt: -1 });
 userSchema.index({ role: 1, isActive: 1 });
+userSchema.index(
+  { username: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { username: { $type: 'string' } },
+    name: 'uniq_username_when_present',
+  }
+);
 
 const userModel = mongoose.models.user || mongoose.model('user', userSchema);
 export default userModel;
