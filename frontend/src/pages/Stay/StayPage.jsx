@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { Check, CheckCircle2, Mail, Phone } from 'lucide-react';
@@ -16,6 +16,12 @@ import './StayPage.css';
 
 const defaultDate = (daysAhead) => new Date(Date.now() + daysAhead * 86400000).toISOString().split('T')[0];
 
+const computeSelectedNights = (checkIn, checkOut) => {
+  if (!checkIn || !checkOut || checkOut <= checkIn) return 0;
+  const diffMs = new Date(`${checkOut}T00:00:00Z`).getTime() - new Date(`${checkIn}T00:00:00Z`).getTime();
+  return Math.max(0, Math.round(diffMs / 86400000));
+};
+
 const StayPage = ({ openLogin }) => {
   const { url, token, userProfile } = useContext(StoreContext);
   const [bookingForm, setBookingForm] = useState({
@@ -32,7 +38,11 @@ const StayPage = ({ openLogin }) => {
     specialRequests: '',
   });
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
   const [submittedBooking, setSubmittedBooking] = useState(null);
+  const submitInFlightRef = useRef(false);
+  const todayIso = defaultDate(0);
+  const selectedNights = computeSelectedNights(bookingForm.checkIn, bookingForm.checkOut);
 
   useEffect(() => {
     if (!userProfile) return;
@@ -46,7 +56,34 @@ const StayPage = ({ openLogin }) => {
 
   const handleBookingSubmit = async (e) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitInFlightRef.current || submitting) return;
+
+    setFormError('');
+    if (!bookingForm.customerName.trim() || bookingForm.customerName.trim().length < 2) {
+      setFormError('Please enter your full name (at least 2 characters).');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(bookingForm.email.trim())) {
+      setFormError('Please enter a valid email address.');
+      return;
+    }
+    const cleanPhone = bookingForm.phone.replace(/[\s\-()]/g, '');
+    if (!/^\+?[0-9]{10,18}$/.test(cleanPhone)) {
+      setFormError('Please enter a valid phone number (10–18 digits).');
+      return;
+    }
+    if (!bookingForm.checkIn || bookingForm.checkIn < todayIso) {
+      setFormError('Check-in date must be today or a future date.');
+      return;
+    }
+    if (!bookingForm.checkOut || bookingForm.checkOut <= bookingForm.checkIn) {
+      setFormError('Check-out date must be after the check-in date.');
+      return;
+    }
+    if (selectedNights > 90) {
+      setFormError('Stays cannot exceed 90 nights per enquiry.');
+      return;
+    }
 
     if (!token) {
       toast.info('Please verify your email via OTP to submit your booking request.');
@@ -54,6 +91,7 @@ const StayPage = ({ openLogin }) => {
       return;
     }
 
+    submitInFlightRef.current = true;
     try {
       setSubmitting(true);
       const idempotencyKey = `rb-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -79,11 +117,16 @@ const StayPage = ({ openLogin }) => {
         setSubmittedBooking(res.data.data);
         toast.success(`Booking request received! Reference: ${res.data.data.bookingReference}`);
       } else {
-        toast.error(res.data?.message || 'Unable to submit booking request.');
+        const msg = res.data?.message || 'Unable to submit booking request.';
+        setFormError(msg);
+        toast.error(msg);
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Unable to submit room booking request right now.');
+      const msg = error.response?.data?.message || 'Unable to submit room booking request right now.';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
+      submitInFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -201,7 +244,12 @@ const StayPage = ({ openLogin }) => {
                 </div>
               </div>
             ) : (
-              <form className="reservation-form" onSubmit={handleBookingSubmit}>
+              <form className="reservation-form" onSubmit={handleBookingSubmit} noValidate>
+                {formError && (
+                  <div className="stay-form-error" role="alert">
+                    {formError}
+                  </div>
+                )}
                 {!token && (
                   <div
                     role="note"
@@ -284,18 +332,28 @@ const StayPage = ({ openLogin }) => {
                     <input
                       id="rb-in"
                       type="date"
+                      min={todayIso}
                       value={bookingForm.checkIn}
-                      onChange={(e) => setBookingForm((p) => ({ ...p, checkIn: e.target.value }))}
+                      onChange={(e) => {
+                        setFormError('');
+                        setBookingForm((p) => ({ ...p, checkIn: e.target.value }));
+                      }}
                       required
                     />
                   </div>
                   <div className="reservation-field">
-                    <label htmlFor="rb-out">Check-Out *</label>
+                    <label htmlFor="rb-out">
+                      Check-Out *{selectedNights > 0 ? ` (${selectedNights} night${selectedNights === 1 ? '' : 's'})` : ''}
+                    </label>
                     <input
                       id="rb-out"
                       type="date"
+                      min={bookingForm.checkIn || todayIso}
                       value={bookingForm.checkOut}
-                      onChange={(e) => setBookingForm((p) => ({ ...p, checkOut: e.target.value }))}
+                      onChange={(e) => {
+                        setFormError('');
+                        setBookingForm((p) => ({ ...p, checkOut: e.target.value }));
+                      }}
                       required
                     />
                   </div>

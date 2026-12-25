@@ -19,15 +19,21 @@
   position: relative;
   aspect-ratio: 16 / 10;
   overflow: hidden;
-  border-radius: var(--radius-md);
+  border-radius: 6px;
   border: 1px solid var(--border-sandstone);
   box-shadow: var(--shadow-md);
+  background: var(--color-charcoal);
 }
 
 .stay-room-spread__media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 550ms var(--ease-heritage);
+}
+
+.stay-room-spread:hover .stay-room-spread__media img {
+  transform: scale(1.04);
 }
 
 .stay-room-spread__badge {
@@ -50,10 +56,10 @@
 }
 
 .stay-room-spread__copy h2 {
-  font-family: var(--font-sans);
-  font-size: var(--text-2xl);
-  font-weight: 700;
-  line-height: 1.2;
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 3.2vw, 2.65rem);
+  font-weight: 600;
+  line-height: 1.12;
   margin-bottom: 0.45rem;
 }
 
@@ -121,9 +127,21 @@
   margin-inline: auto;
   background: var(--bg-surface);
   border: 1px solid var(--border-sandstone);
-  border-radius: var(--radius-md);
+  border-top: 2px solid var(--color-gold);
+  border-radius: 8px;
   padding: clamp(1.25rem, 4vw, 2.75rem);
   box-shadow: var(--shadow-sm);
+}
+
+.stay-form-error {
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: 6px;
+  border: 1px solid rgba(155, 54, 44, 0.35);
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
 @media (max-width: 900px) {
