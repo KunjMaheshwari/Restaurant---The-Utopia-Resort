@@ -61,9 +61,12 @@ export const AdminAuthProvider = ({ children }) => {
     };
   }, [token, logout]);
 
-  const login = async (email, password) => {
+  const login = async (identifier, password) => {
+    const clean = String(identifier || '').trim();
     const res = await axios.post(`${url}/api/user/admin/login`, {
-      email: email.trim(),
+      identifier: clean,
+      username: clean,
+      email: clean,
       password,
     });
     if (res.data?.success && res.data.token && res.data.user?.role === 'admin') {

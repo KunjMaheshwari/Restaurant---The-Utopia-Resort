@@ -18,7 +18,8 @@ import './Sidebar.css';
 
 const LINKS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/orders', label: 'Orders', icon: ShoppingBag },
+  { to: '/room-bookings', label: 'Room Bookings', icon: BedDouble },
+  { to: '/orders', label: 'Food Orders', icon: ShoppingBag },
   { to: '/payments', label: 'UPI Payments', icon: QrCode },
   { to: '/list', label: 'Menu Items', icon: UtensilsCrossed },
   { to: '/add', label: 'Add Dish', icon: PlusCircle },

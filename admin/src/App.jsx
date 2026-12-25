@@ -11,6 +11,7 @@ import Dashboard from './pages/Dashboard/Dashboard';
 import Add from './pages/Add/Add';
 import List from './pages/List/List';
 import Orders from './pages/Orders/Orders';
+import RoomBookings from './pages/RoomBookings/RoomBookings';
 import Reservations from './pages/Reservations/Reservations';
 import Events from './pages/Events/Events';
 import StayInquiries from './pages/StayInquiries/StayInquiries';
@@ -61,6 +62,7 @@ const AdminRoutes = () => {
         <main className="admin-main">
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/room-bookings" element={<RoomBookings />} />
             <Route path="/add" element={<Add />} />
             <Route path="/list" element={<List />} />
             <Route path="/orders" element={<Orders />} />

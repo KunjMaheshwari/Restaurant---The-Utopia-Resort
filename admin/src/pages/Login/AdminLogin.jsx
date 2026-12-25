@@ -46,13 +46,14 @@ const AdminLogin = () => {
         </div>
 
         <div className="admin-login-field">
-          <label htmlFor="admin-email">Administrator Email</label>
+          <label htmlFor="admin-email">Administrator Username or Email</label>
           <input
             id="admin-email"
-            type="email"
+            type="text"
+            autoComplete="username"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="admin@theutopiaresort.example.com"
+            placeholder="Enter admin username or email"
             required
           />
         </div>

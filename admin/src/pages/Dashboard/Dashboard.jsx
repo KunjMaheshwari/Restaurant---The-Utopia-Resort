@@ -129,16 +129,34 @@ const Dashboard = () => {
             </div>
             <div className="admin-card metric-card metric-card--highlight">
               <div className="metric-card__icon"><IndianRupee size={20} /></div>
-              <span className="metric-card__label">Total Sales</span>
+              <span className="metric-card__label">Collected Food Revenue</span>
               <strong className="metric-card__value">
                 {currency}
-                {Number(metrics.totalSales || 0).toLocaleString('en-IN')}
+                {Number(metrics.totalCollectedRevenue ?? metrics.paidRevenue ?? 0).toLocaleString('en-IN')}
               </strong>
             </div>
           </div>
 
           {unified && (
             <div className="metrics-grid" style={{ marginTop: '1rem' }}>
+              <div className="admin-card metric-card">
+                <div className="metric-card__icon"><BedDouble size={20} /></div>
+                <span className="metric-card__label">Room Bookings</span>
+                <strong className="metric-card__value">{unified.roomBookings?.totalBookings ?? 0}</strong>
+              </div>
+              <div className="admin-card metric-card">
+                <div className="metric-card__icon metric-card__icon--warn"><Clock size={20} /></div>
+                <span className="metric-card__label">Pending Bookings</span>
+                <strong className="metric-card__value">{unified.roomBookings?.pendingBookings ?? 0}</strong>
+              </div>
+              <div className="admin-card metric-card">
+                <div className="metric-card__icon metric-card__icon--ok"><IndianRupee size={20} /></div>
+                <span className="metric-card__label">Verified Booking Revenue</span>
+                <strong className="metric-card__value">
+                  {currency}
+                  {Number(unified.roomBookings?.bookingRevenue ?? 0).toLocaleString('en-IN')}
+                </strong>
+              </div>
               <div className="admin-card metric-card">
                 <div className="metric-card__icon"><Users size={20} /></div>
                 <span className="metric-card__label">Customers</span>
@@ -148,11 +166,6 @@ const Dashboard = () => {
                 <div className="metric-card__icon"><CalendarDays size={20} /></div>
                 <span className="metric-card__label">Table Reservations</span>
                 <strong className="metric-card__value">{unified.reservations?.total ?? 0}</strong>
-              </div>
-              <div className="admin-card metric-card">
-                <div className="metric-card__icon"><BedDouble size={20} /></div>
-                <span className="metric-card__label">Stay Inquiries</span>
-                <strong className="metric-card__value">{unified.stayInquiries?.total ?? 0}</strong>
               </div>
               <div className="admin-card metric-card">
                 <div className="metric-card__icon"><Sparkles size={20} /></div>

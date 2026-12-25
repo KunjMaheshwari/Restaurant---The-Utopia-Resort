@@ -45,6 +45,8 @@ const mockAuthenticatedAdmin = () => {
             pendingOrders: 4,
             completedOrders: 2,
             totalSales: 4070,
+            totalCollectedRevenue: 2060,
+            paidRevenue: 2060,
             recentOrders: [],
             popularItems: [{ name: 'Paneer Tikka Masala', quantity: 9, revenue: 3060 }],
           },
@@ -168,7 +170,7 @@ describe('Utopia Resort Admin Console — Comprehensive Suite', () => {
       </MemoryRouter>
     );
 
-    await user.type(screen.getByLabelText(/Administrator Email/i), 'aarav.test1@example.com');
+    await user.type(screen.getByLabelText(/Administrator Username or Email/i), 'aarav.test1@example.com');
     await user.type(screen.getByLabelText(/Password/i), 'CustomerPass123!');
     await user.click(screen.getByRole('button', { name: /Sign In to Dashboard/i }));
 
@@ -187,7 +189,8 @@ describe('Utopia Resort Admin Console — Comprehensive Suite', () => {
     await waitFor(() => {
       expect(screen.getByText(/Restaurant Dashboard/i)).toBeInTheDocument();
     });
-    expect(screen.getByText('4,070', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('2,060', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(/Collected Food Revenue/i)).toBeInTheDocument();
     expect(screen.getByText(/Recent Resort & Restaurant Activity/i)).toBeInTheDocument();
     expect(screen.getByText(/Order #A1B2C3/i)).toBeInTheDocument();
   });
