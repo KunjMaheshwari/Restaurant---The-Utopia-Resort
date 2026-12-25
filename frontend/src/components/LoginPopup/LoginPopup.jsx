@@ -9,9 +9,12 @@ import './LoginPopup.css';
 
 const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
   const { setToken, url, syncAndLoadCartOnLogin, fetchUserProfile } = useContext(StoreContext);
+  const supabaseActive = isSupabaseConfigured();
 
-  // 'password' keeps existing Sign In / Create Account flows intact; 'otp' provides Email OTP sign-in
-  const [authMode, setAuthMode] = useState(initialMode === 'otp' ? 'otp' : 'password');
+  // When Supabase Auth is configured, exclusively use Email OTP (legacy /api/user/login routes are retired)
+  const [authMode, setAuthMode] = useState(
+    supabaseActive || initialMode === 'otp' ? 'otp' : 'password'
+  );
   const [currState, setCurrState] = useState('Login');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -262,32 +265,34 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
           </button>
         </div>
 
-        <div className="login-mode-tabs" role="tablist" aria-label="Sign in method">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={authMode === 'password'}
-            className={`login-mode-tab ${authMode === 'password' ? 'is-active' : ''}`}
-            onClick={() => {
-              setAuthMode('password');
-              setErrorMessage('');
-            }}
-          >
-            <KeyRound size={15} /> Password
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={authMode === 'otp'}
-            className={`login-mode-tab ${authMode === 'otp' ? 'is-active' : ''}`}
-            onClick={() => {
-              setAuthMode('otp');
-              setErrorMessage('');
-            }}
-          >
-            <Mail size={15} /> Email OTP
-          </button>
-        </div>
+        {!supabaseActive && (
+          <div className="login-mode-tabs" role="tablist" aria-label="Sign in method">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={authMode === 'password'}
+              className={`login-mode-tab ${authMode === 'password' ? 'is-active' : ''}`}
+              onClick={() => {
+                setAuthMode('password');
+                setErrorMessage('');
+              }}
+            >
+              <KeyRound size={15} /> Password
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={authMode === 'otp'}
+              className={`login-mode-tab ${authMode === 'otp' ? 'is-active' : ''}`}
+              onClick={() => {
+                setAuthMode('otp');
+                setErrorMessage('');
+              }}
+            >
+              <Mail size={15} /> Email OTP
+            </button>
+          </div>
+        )}
 
         {errorMessage && (
           <div className="login-error-banner" role="alert">

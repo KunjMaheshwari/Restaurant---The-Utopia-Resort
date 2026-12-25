@@ -90,28 +90,30 @@ const AdminLogin = () => {
           <p>Sign in with your administrator credentials to manage menu, orders, and room bookings.</p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }} role="tablist" aria-label="Admin sign in method">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'password'}
-            className={`admin-btn ${mode === 'password' ? 'admin-btn--primary' : 'admin-btn--secondary'}`}
-            style={{ flex: 1 }}
-            onClick={() => setMode('password')}
-          >
-            Password
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'otp'}
-            className={`admin-btn ${mode === 'otp' ? 'admin-btn--primary' : 'admin-btn--secondary'}`}
-            style={{ flex: 1 }}
-            onClick={() => setMode('otp')}
-          >
-            <Mail size={14} /> Email OTP
-          </button>
-        </div>
+        {!supabaseConfigured && (
+          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }} role="tablist" aria-label="Admin sign in method">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'password'}
+              className={`admin-btn ${mode === 'password' ? 'admin-btn--primary' : 'admin-btn--secondary'}`}
+              style={{ flex: 1 }}
+              onClick={() => setMode('password')}
+            >
+              Password
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'otp'}
+              className={`admin-btn ${mode === 'otp' ? 'admin-btn--primary' : 'admin-btn--secondary'}`}
+              style={{ flex: 1 }}
+              onClick={() => setMode('otp')}
+            >
+              <Mail size={14} /> Email OTP
+            </button>
+          </div>
+        )}
 
         {mode === 'password' ? (
           <form onSubmit={handlePasswordSubmit}>
