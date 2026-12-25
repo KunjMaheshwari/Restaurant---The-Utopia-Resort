@@ -1,30 +1,21 @@
-# ENVIRONMENT VARIABLES — THE UTOPIA RESORT
+# Environment Variables Reference
 
-All variables below match exact references in the codebase. Never commit `.env` files or expose backend secrets to Vite (`VITE_*`).
+See `backend/.env.example`, `frontend/.env.example`, `admin/.env.example`, and `render.yaml`.
 
-## Backend (`backend/.env` — Reference: `backend/.env.example`)
-| Variable | Required in Prod | Purpose |
-| --- | --- | --- |
-| `NODE_ENV` | Yes (`production`) | Enables strict JWT length validation and production logging |
-| `PORT` | No (`4000`) | HTTP listen port (Render injects automatically) |
-| `MONGODB_URI` | **Yes** | MongoDB Atlas production SRV URI (app refuses to boot if missing) |
-| `JWT_SECRET` | **Yes** | 24+ character random signing key (32+ recommended) |
-| `JWT_EXPIRES_IN` | No (`7d`) | JWT lifetime |
-| `FRONTEND_URL` | **Yes** | Public customer URL for Stripe redirects & CORS |
-| `ADMIN_URL` | **Yes** | Public admin console URL for CORS |
-| `ALLOWED_ORIGINS` | Recommended | Comma-separated CORS origin allowlist |
-| `DELIVERY_CHARGE_INR` | No (`50`) | Authoritative server-side delivery fee in INR |
-| `STRIPE_SECRET_KEY` | For Card Pay | Stripe secret key (`sk_test_...` or `sk_live_...`) |
-| `STRIPE_WEBHOOK_SECRET` | For Card Pay | Stripe webhook signing secret (`whsec_...`) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Optional | Enables live Nodemailer SMTP; safely falls back to `mock-log` when omitted |
-| `ADMIN_NOTIFICATION_EMAIL` | Optional | Admin alert inbox for new orders & inquiries |
-
-## Customer Frontend (`frontend/.env` — Reference: `frontend/.env.example`)
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `VITE_API_URL` | **Yes** | Public HTTPS URL of deployed backend API |
-
-## Admin Console (`admin/.env` — Reference: `admin/.env.example`)
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `VITE_API_URL` | **Yes** | Public HTTPS URL of deployed backend API |
+| Variable | App | Required | Notes |
+|---|---|---|---|
+| `MONGODB_URI` | backend | Yes | MongoDB Atlas connection string (never commit) |
+| `MONGODB_DB_NAME` | backend | No | Defaults to `utopia-resort-prototype` in prototype mode |
+| `JWT_SECRET` | backend | Yes | Min 24 chars in production (32+ recommended) |
+| `PROTOTYPE_MODE` | backend | No | Defaults to `true`; explicit `'false'` enables live mode |
+| `ALLOWED_ORIGINS` | backend | Yes (prod) | Comma-separated Vercel origins |
+| `ADMIN_USERNAME` | backend | Recommended | Set to `namami` |
+| `ADMIN_PASSWORD_HASH` | backend | Recommended | Bcrypt hash (cost 12); never commit plaintext password |
+| `RESEND_API_KEY` | backend | For live email | Transactional OTP + booking/order notifications |
+| `RESEND_FROM_EMAIL` | backend | For live email | Verified Resend sender |
+| `OTP_EXPIRY_MINUTES` | backend | No | Default `5` |
+| `OTP_MAX_ATTEMPTS` | backend | No | Default `5` |
+| `OTP_RESEND_COOLDOWN_SECONDS` | backend | No | Default `60` |
+| `DELIVERY_CHARGE_INR` | backend | No | Default `50` |
+| `TAX_RATE_PERCENT` | backend | No | Default `0` |
+| `VITE_API_URL` | frontend, admin | Yes (prod) | Render backend base URL |

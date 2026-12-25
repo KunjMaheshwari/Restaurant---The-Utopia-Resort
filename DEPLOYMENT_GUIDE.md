@@ -1,37 +1,30 @@
-# DEPLOYMENT GUIDE — THE UTOPIA RESORT & RESTAURANT
+# Deployment Guide — The Utopia Resort & Restaurant
 
-## Architecture
-- **Backend API (`backend/`)**: Deploy to Render, Railway, or Fly.io (Node.js 20+).
-- **Customer Web App (`frontend/`)**: Deploy to Vercel or Netlify (Vite static build).
-- **Admin Console (`admin/`)**: Deploy as a separate Vercel/Netlify project (Vite static build).
+## Hosting Topology
+- **Customer Frontend**: Vercel (`frontend/`), `https://the-utopia-resort-restaurant.vercel.app/`
+- **Admin Dashboard**: Vercel (`admin/`), `https://admin-restaurant-the-utopia-resort.vercel.app/`
+- **Backend API**: Render (`render.yaml`, `rootDir: backend`, free tier), health check `/api/health`
+- **Database**: MongoDB Atlas (`utopia-resort-prototype`)
 
----
+## Required Cloud Environment Variables
+### Render (`utopia-resort-api`)
+- `MONGODB_URI` (secret, MongoDB Atlas URI)
+- `MONGODB_DB_NAME=utopia-resort-prototype`
+- `JWT_SECRET` (auto-generated or 32+ chars)
+- `PROTOTYPE_MODE=true` (keep `true` until resort management approves go-live)
+- `ADMIN_USERNAME=namami`
+- `ADMIN_PASSWORD_HASH` (secret bcrypt hash; generate locally, never commit plaintext)
+- `RESEND_API_KEY` (secret, required when `PROTOTYPE_MODE=false`)
+- `RESEND_FROM_EMAIL` (verified Resend domain address)
+- `ALLOWED_ORIGINS` (both Vercel URLs)
 
-## 1. Backend Deployment
-1. Set root directory to `backend`.
-2. Build command: `npm ci`
-3. Start command: `npm start`
-4. Configure all environment variables from `backend/.env.example` (never use dev secrets).
-5. Verify health check: `GET https://<api-domain>/api/health` returns `200 OK` with `database: "connected"`.
-6. Provision the first admin account once via shell/CLI:
-   ```bash
-   ADMIN_EMAIL=admin@theutopiaresort.com ADMIN_PASSWORD='<strong-password>' npm run seed:admin
-   ```
-7. In Stripe Dashboard → Webhooks, register `https://<api-domain>/api/order/webhook` for `checkout.session.completed` and `checkout.session.expired` and set `STRIPE_WEBHOOK_SECRET`.
+### Vercel (Customer & Admin projects)
+- `VITE_API_URL=https://<your-render-service>.onrender.com`
 
----
-
-## 2. Customer Frontend Deployment
-1. Set root directory to `frontend`.
-2. Build command: `npm run build` | Output directory: `dist`.
-3. Set `VITE_API_URL=https://<api-domain>`.
-4. Add SPA rewrite (`/* -> /index.html`).
-
----
-
-## 3. Admin Console Deployment
-1. Set root directory to `admin`.
-2. Build command: `npm run build` | Output directory: `dist`.
-3. Set `VITE_API_URL=https://<api-domain>`.
-4. Add SPA rewrite (`/* -> /index.html`).
-5. Ensure both deployed frontend and admin origins are included in backend `ALLOWED_ORIGINS`.
+## Verification Checklist
+1. Check `GET /api/health` (`200`, `database: "connected"`) and `GET /api/ready` (`200`, `ready: true`).
+2. Verify Vercel customer and admin builds succeed with `VITE_API_URL` configured.
+3. Verify SPA rewrites (`vercel.json`) work on `/stay`, `/room-bookings`, `/orders`, `/profile`.
+4. Confirm CORS allows both Vercel domains and blocks unknown origins.
+5. Sign in to Admin Console with `ADMIN_USERNAME` and configured password.
+6. Note: Render/Vercel auto-deploy hooks run on push to `origin/master`; confirm latest commit SHA in each dashboard after pushing.
