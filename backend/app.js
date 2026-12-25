@@ -15,6 +15,7 @@ import accommodationRouter from './routes/accommodationRoute.js';
 import adminRouter from './routes/adminRoute.js';
 import galleryRouter from './routes/galleryRoute.js';
 import contactRouter from './routes/contactRoute.js';
+import roomBookingRouter from './src/modules/roomBookings/roomBooking.routes.js';
 import { stripeWebhook } from './controllers/orderController.js';
 import { getAllowedOrigins } from './config/env.js';
 import { getPrototypeConfig } from './config/prototypeConfig.js';
@@ -97,6 +98,24 @@ export const createApp = () => {
     });
   });
 
+  app.get('/api/ready', async (_req, res) => {
+    try {
+      if (mongoose.connection.readyState !== 1) {
+        return res.status(503).json({ success: false, ready: false, reason: 'database_disconnected' });
+      }
+      await mongoose.connection.db.admin().ping();
+      return res.json({
+        success: true,
+        ready: true,
+        database: 'ok',
+        prototypeMode: getPrototypeConfig().prototypeMode,
+        timestamp: new Date().toISOString(),
+      });
+    } catch {
+      return res.status(503).json({ success: false, ready: false, reason: 'database_ping_failed' });
+    }
+  });
+
   app.get('/api/config/mode', (_req, res) => {
     res.json({ success: true, data: getPrototypeConfig() });
   });
@@ -150,6 +169,22 @@ export const createApp = () => {
         '/api/accommodation/rooms': { get: { summary: 'List verified room categories & prototype booking boundary' } },
         '/api/accommodation/inquiries': { post: { summary: 'Submit stay inquiry' }, get: { summary: 'List stay inquiries (Admin)' } },
         '/api/accommodation/inquiries/my': { get: { summary: 'Customer stay inquiry history' } },
+        '/api/room-bookings/rooms': { get: { summary: 'List room categories from MongoDB' } },
+        '/api/room-bookings/availability': { get: { summary: 'Check room availability or booking-request mode' } },
+        '/api/room-bookings': { post: { summary: 'Create room booking request (Auth required, Pending Confirmation)' } },
+        '/api/room-bookings/my': { get: { summary: 'Authenticated customer room booking history' } },
+        '/api/room-bookings/{id}': { get: { summary: 'Get room booking details & history (Owner/Admin)' } },
+        '/api/room-bookings/{id}/cancel': { post: { summary: 'Cancel eligible room booking (Owner/Admin)' } },
+        '/api/room-bookings/admin/all': { get: { summary: 'List/search/filter room bookings (Admin)' } },
+        '/api/room-bookings/admin/stats': { get: { summary: 'Live room booking KPIs (Admin)' } },
+        '/api/room-bookings/admin/export': { get: { summary: 'Export filtered room bookings to CSV (Admin)' } },
+        '/api/room-bookings/admin/availability': { put: { summary: 'Configure room inventory per date (Admin)' } },
+        '/api/room-bookings/{id}/status': { patch: { summary: 'Update room booking status (Admin)' } },
+        '/api/room-bookings/{id}/payment': { patch: { summary: 'Update/verify room booking payment status (Admin)' } },
+        '/api/room-bookings/{id}/notes': { post: { summary: 'Add internal admin note on room booking (Admin)' } },
+        '/api/order/export': { get: { summary: 'Export filtered food orders to CSV (Admin)' } },
+        '/api/order/{id}/notes': { post: { summary: 'Add internal admin note on food order (Admin)' } },
+        '/api/ready': { get: { summary: 'Readiness probe (MongoDB ping)' } },
         '/api/contact': { post: { summary: 'Submit contact message' }, get: { summary: 'List contact messages (Admin)' } },
         '/api/gallery': { get: { summary: 'List published gallery photos' } },
         '/api/admin/dashboard': { get: { summary: 'Unified resort & restaurant dashboard analytics (Admin)' } },
@@ -169,6 +204,7 @@ export const createApp = () => {
   app.use('/api/reservations', reservationRouter);
   app.use('/api/events', eventRouter);
   app.use('/api/accommodation', accommodationRouter);
+  app.use('/api/room-bookings', roomBookingRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/gallery', galleryRouter);
   app.use('/api/contact', contactRouter);

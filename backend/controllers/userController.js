@@ -7,6 +7,7 @@ import orderModel from '../models/orderModel.js';
 import reservationModel from '../models/reservationModel.js';
 import stayInquiryModel from '../models/stayInquiryModel.js';
 import eventInquiryModel from '../models/eventInquiryModel.js';
+import { RoomBooking } from '../src/modules/roomBookings/roomBooking.model.js';
 import {
   createAccessToken,
   createEmailVerificationToken,
@@ -31,6 +32,10 @@ import {
 } from '../services/otpService.js';
 import { isPrototypeMode } from '../config/prototypeConfig.js';
 import { PHONE_REGEX } from '../utils/validators.js';
+import { logger } from '../utils/logger.js';
+
+const MAX_ADMIN_LOGIN_ATTEMPTS = 5;
+const ADMIN_LOCKOUT_MS = 15 * 60 * 1000;
 
 // Login user (customer or admin)
 const loginUser = async (req, res, next) => {
@@ -69,33 +74,83 @@ const loginUser = async (req, res, next) => {
   }
 };
 
-// Admin-only login endpoint
+// Admin-only login endpoint (supports username or email; includes brute-force lockout & audit log)
 const loginAdmin = async (req, res, next) => {
   try {
-    const email = String(req.body.email || '').trim().toLowerCase();
+    const rawIdentifier = String(req.body.username || req.body.identifier || req.body.email || '')
+      .trim()
+      .toLowerCase();
     const password = String(req.body.password || '');
 
-    if (!validator.isEmail(email) || !password) {
-      return res.status(400).json({ success: false, message: 'Valid admin email and password are required.' });
+    if (!rawIdentifier || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Administrator username or email and password are required.',
+      });
     }
 
-    const user = await userModel.findOne({ email }).select('+refreshTokens');
+    const lookupFilter = validator.isEmail(rawIdentifier)
+      ? { email: rawIdentifier }
+      : { username: rawIdentifier };
+
+    const user = await userModel
+      .findOne(lookupFilter)
+      .select('+refreshTokens +loginFailedAttempts +loginLockedUntil');
+
     if (!user || user.role !== 'admin') {
+      logger.warn('Admin login denied', { requestId: req.requestId, ip: req.ip, reason: 'invalid_account' });
       return res.status(403).json({ success: false, message: 'Administrator access denied.' });
     }
     if (user.isActive === false) {
+      logger.warn('Admin login denied', { requestId: req.requestId, userId: user._id.toString(), reason: 'deactivated' });
       return res.status(403).json({ success: false, message: 'Administrator account is deactivated.' });
+    }
+
+    const now = new Date();
+    if (user.loginLockedUntil && user.loginLockedUntil > now) {
+      const retryMinutes = Math.max(1, Math.ceil((user.loginLockedUntil - now) / 60000));
+      logger.warn('Admin login blocked by lockout', { requestId: req.requestId, userId: user._id.toString() });
+      return res.status(429).json({
+        success: false,
+        message: `Too many failed login attempts. Try again in ${retryMinutes} minute(s).`,
+      });
     }
 
     const isMatch = await verifyPassword(password, user.password);
     if (!isMatch) {
-      return res.status(401).json({ success: false, message: 'Invalid administrator credentials.' });
+      const failedCount = (user.loginFailedAttempts || 0) + 1;
+      const updates = { loginFailedAttempts: failedCount };
+      if (failedCount >= MAX_ADMIN_LOGIN_ATTEMPTS) {
+        updates.loginLockedUntil = new Date(now.getTime() + ADMIN_LOCKOUT_MS);
+        updates.loginFailedAttempts = 0;
+      }
+      await userModel.updateOne({ _id: user._id }, { $set: updates });
+      logger.warn('Admin login failed', {
+        requestId: req.requestId,
+        userId: user._id.toString(),
+        ip: req.ip,
+        locked: Boolean(updates.loginLockedUntil),
+      });
+      return res.status(updates.loginLockedUntil ? 429 : 401).json({
+        success: false,
+        message: updates.loginLockedUntil
+          ? 'Too many failed login attempts. Account temporarily locked for 15 minutes.'
+          : 'Invalid administrator credentials.',
+      });
     }
 
     const token = createAccessToken(user);
     const refreshToken = issueRefreshToken(user);
-    user.lastLoginAt = new Date();
+    user.lastLoginAt = now;
+    user.loginFailedAttempts = 0;
+    user.loginLockedUntil = null;
     await user.save();
+
+    logger.info('Admin login succeeded', {
+      requestId: req.requestId,
+      userId: user._id.toString(),
+      ip: req.ip,
+    });
 
     return res.json({ success: true, token, refreshToken, user: sanitizeUser(user) });
   } catch (error) {
@@ -512,11 +567,12 @@ const getCustomerHistory = async (req, res, next) => {
       ? { $or: [{ userId }, { userId: null, email }] }
       : { userId };
 
-    const [orders, reservations, stayInquiries, eventInquiries] = await Promise.all([
+    const [orders, reservations, stayInquiries, eventInquiries, roomBookings] = await Promise.all([
       orderModel.find({ userId }).sort({ date: -1, createdAt: -1 }).limit(50),
       reservationModel.find(inquiryOwnerFilter).sort({ createdAt: -1 }).limit(50),
       stayInquiryModel.find(inquiryOwnerFilter).sort({ createdAt: -1 }).limit(50),
       eventInquiryModel.find(inquiryOwnerFilter).sort({ createdAt: -1 }).limit(50),
+      RoomBooking.find({ userId }).sort({ createdAt: -1 }).limit(50),
     ]);
 
     return res.json({
@@ -526,6 +582,7 @@ const getCustomerHistory = async (req, res, next) => {
         reservations,
         stayInquiries,
         eventInquiries,
+        roomBookings,
       },
     });
   } catch (error) {
