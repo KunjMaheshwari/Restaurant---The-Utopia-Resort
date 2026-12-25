@@ -36,18 +36,24 @@ export const getNotificationProviderStatus = () => {
   const prototypeMode = isPrototypeMode();
   const resendConfigured = isResendConfigured();
   const smtpConfigured = isSmtpConfigured();
+  const configuredProvider = resendConfigured
+    ? 'resend'
+    : smtpConfigured
+      ? 'smtp'
+      : 'none';
   const activeProvider = prototypeMode
     ? 'prototype-preview'
-    : resendConfigured
-      ? 'resend'
-      : smtpConfigured
-        ? 'smtp'
-        : 'mock-log';
+    : configuredProvider === 'none'
+      ? 'mock-log'
+      : configuredProvider;
 
   return {
     prototypeMode,
     allowLiveDelivery: !prototypeMode,
+    deliveryPolicy: prototypeMode ? 'preview_only_prototype_mode' : 'live',
+    configuredProvider,
     activeProvider,
+    otpProvider: 'supabase_auth',
     resendConfigured,
     smtpConfigured,
   };
