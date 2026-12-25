@@ -6,12 +6,46 @@ import {
   PHONE_REGEX,
 } from '../../../utils/validators.js';
 import { validateUtr } from '../../../services/orderService.js';
-import {
-  ROOM_BOOKING_STATUSES,
-  ROOM_CATEGORIES,
-  ROOM_PAYMENT_METHODS,
-  ROOM_PAYMENT_STATUSES,
-} from './roomBooking.model.js';
+
+export const ROOM_CATEGORIES = [
+  'Suite Room',
+  'Premier Room',
+  'Cottage Family Room',
+  'Deluxe Room',
+  'Interconnected Room',
+];
+
+export const ROOM_BOOKING_STATUSES = [
+  'Pending',
+  'Confirmed',
+  'Rejected',
+  'Cancelled',
+  'Checked In',
+  'Checked Out',
+  'Completed',
+];
+
+export const ROOM_PAYMENT_STATUSES = [
+  'Pending',
+  'Submitted',
+  'Verified',
+  'Rejected',
+  'Refunded',
+];
+
+export const ROOM_PAYMENT_METHODS = ['PAY_AT_RESORT', 'UPI_QR', 'NONE'];
+
+export const toPrismaBookingStatus = (raw) => {
+  if (raw === 'Checked In') return 'CheckedIn';
+  if (raw === 'Checked Out') return 'CheckedOut';
+  return raw;
+};
+
+export const fromPrismaBookingStatus = (raw) => {
+  if (raw === 'CheckedIn') return 'Checked In';
+  if (raw === 'CheckedOut') return 'Checked Out';
+  return raw;
+};
 
 export const ALLOWED_BOOKING_TRANSITIONS = {
   Pending: ['Pending', 'Confirmed', 'Rejected', 'Cancelled'],
@@ -24,9 +58,11 @@ export const ALLOWED_BOOKING_TRANSITIONS = {
 };
 
 export const isBookingTransitionAllowed = (current, next) => {
-  if (!ROOM_BOOKING_STATUSES.includes(next)) return false;
-  const allowed = ALLOWED_BOOKING_TRANSITIONS[current] || [];
-  return allowed.includes(next);
+  const curLabel = fromPrismaBookingStatus(current);
+  const nextLabel = fromPrismaBookingStatus(next);
+  if (!ROOM_BOOKING_STATUSES.includes(nextLabel)) return false;
+  const allowed = ALLOWED_BOOKING_TRANSITIONS[curLabel] || [];
+  return allowed.includes(nextLabel);
 };
 
 export const validateCreateBookingInput = (body = {}, fallbackUser = {}) => {

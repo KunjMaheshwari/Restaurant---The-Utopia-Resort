@@ -1,4 +1,6 @@
-import { isValidObjectId } from '../../../middleware/errorHandler.js';
+import { getPrisma } from '../../../config/prisma.js';
+import { isValidUuid } from '../../../utils/id.js';
+import { isValidIsoDate } from '../../../utils/validators.js';
 import {
   addAdminBookingNote,
   cancelCustomerBooking,
@@ -14,12 +16,10 @@ import {
   updateAdminBookingStatus,
 } from './roomBooking.service.js';
 import {
+  ROOM_CATEGORIES,
   validateCreateBookingInput,
   validatePaymentUpdateInput,
 } from './roomBooking.validation.js';
-import { RoomAvailability } from './roomBooking.model.js';
-import { isValidIsoDate } from '../../../utils/validators.js';
-import { ROOM_CATEGORIES } from './roomBooking.model.js';
 
 export const getRooms = async (_req, res, next) => {
   try {
@@ -51,10 +51,7 @@ export const submitBooking = async (req, res, next) => {
     if (!parsed.valid) {
       return res.status(400).json({ success: false, message: parsed.message });
     }
-    const { booking, duplicate } = await createRoomBooking({
-      data: parsed.data,
-      user: req.user,
-    });
+    const { booking, duplicate } = await createRoomBooking({ data: parsed.data, user: req.user });
     return res.status(duplicate ? 200 : 201).json({
       success: true,
       message: duplicate
@@ -69,7 +66,8 @@ export const submitBooking = async (req, res, next) => {
 
 export const getMyBookings = async (req, res, next) => {
   try {
-    const result = await listCustomerBookings({ userId: req.user.id, query: req.query });
+    const userId = req.user.authUserId || req.user.id;
+    const result = await listCustomerBookings({ userId, query: req.query });
     return res.json({ success: true, ...result });
   } catch (error) {
     return next(error);
@@ -78,7 +76,7 @@ export const getMyBookings = async (req, res, next) => {
 
 export const getBookingById = async (req, res, next) => {
   try {
-    if (!isValidObjectId(req.params.id)) {
+    if (!isValidUuid(req.params.id)) {
       return res.status(400).json({ success: false, message: 'Invalid booking ID.' });
     }
     const detail = await getBookingDetails({ id: req.params.id, user: req.user });
@@ -90,7 +88,7 @@ export const getBookingById = async (req, res, next) => {
 
 export const cancelBooking = async (req, res, next) => {
   try {
-    if (!isValidObjectId(req.params.id)) {
+    if (!isValidUuid(req.params.id)) {
       return res.status(400).json({ success: false, message: 'Invalid booking ID.' });
     }
     const updated = await cancelCustomerBooking({
@@ -104,7 +102,6 @@ export const cancelBooking = async (req, res, next) => {
   }
 };
 
-// Admin handlers
 export const adminListBookings = async (req, res, next) => {
   try {
     const result = await listAdminBookings(req.query);
@@ -136,7 +133,7 @@ export const adminExportCsv = async (req, res, next) => {
 
 export const adminUpdateStatus = async (req, res, next) => {
   try {
-    if (!isValidObjectId(req.params.id)) {
+    if (!isValidUuid(req.params.id)) {
       return res.status(400).json({ success: false, message: 'Invalid booking ID.' });
     }
     const status = String(req.body?.bookingStatus || req.body?.status || '').trim();
@@ -154,7 +151,7 @@ export const adminUpdateStatus = async (req, res, next) => {
 
 export const adminUpdatePayment = async (req, res, next) => {
   try {
-    if (!isValidObjectId(req.params.id)) {
+    if (!isValidUuid(req.params.id)) {
       return res.status(400).json({ success: false, message: 'Invalid booking ID.' });
     }
     const parsed = validatePaymentUpdateInput(req.body);
@@ -179,7 +176,7 @@ export const adminUpdatePayment = async (req, res, next) => {
 
 export const adminAddNote = async (req, res, next) => {
   try {
-    if (!isValidObjectId(req.params.id)) {
+    if (!isValidUuid(req.params.id)) {
       return res.status(400).json({ success: false, message: 'Invalid booking ID.' });
     }
     const updated = await addAdminBookingNote({
@@ -208,18 +205,34 @@ export const adminSetAvailability = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'totalRooms and blockedRooms must be non-negative integers.' });
     }
 
-    const row = await RoomAvailability.findOneAndUpdate(
-      { roomCategory, date },
-      {
-        $set: {
-          totalRooms,
-          blockedRooms,
-          isBlocked,
-          note: String(req.body?.note || '').trim().slice(0, 300),
+    const prisma = getPrisma();
+    const room = await prisma.roomCategory.findUnique({ where: { name: roomCategory } });
+    if (!room) {
+      return res.status(404).json({ success: false, message: 'Room category not found.' });
+    }
+
+    const row = await prisma.roomAvailability.upsert({
+      where: {
+        roomCategoryId_date: {
+          roomCategoryId: room.id,
+          date: new Date(`${date}T00:00:00.000Z`),
         },
       },
-      { upsert: true, new: true }
-    );
+      create: {
+        roomCategoryId: room.id,
+        date: new Date(`${date}T00:00:00.000Z`),
+        totalRooms,
+        blockedRooms,
+        isBlocked,
+        note: String(req.body?.note || '').trim().slice(0, 300),
+      },
+      update: {
+        totalRooms,
+        blockedRooms,
+        isBlocked,
+        note: String(req.body?.note || '').trim().slice(0, 300),
+      },
+    });
     return res.json({ success: true, message: 'Availability updated.', data: row });
   } catch (error) {
     return next(error);
