@@ -9,6 +9,10 @@ import { ThemeProvider, THEME_STORAGE_KEY } from '../Context/ThemeContext';
 import App from '../App';
 
 vi.mock('axios');
+vi.mock('../lib/supabaseClient', () => ({
+  isSupabaseConfigured: () => false,
+  supabase: null,
+}));
 
 const MOCK_FOODS = [
   {

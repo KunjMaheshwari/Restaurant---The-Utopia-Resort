@@ -8,6 +8,10 @@ import { ThemeProvider, THEME_STORAGE_KEY } from '../context/ThemeContext';
 import App from '../App';
 
 vi.mock('axios');
+vi.mock('../lib/supabaseClient', () => ({
+  isSupabaseConfigured: () => false,
+  supabase: null,
+}));
 
 beforeEach(() => {
   localStorage.clear();
