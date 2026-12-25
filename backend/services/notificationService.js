@@ -28,6 +28,31 @@ const isResendConfigured = () =>
 const isSmtpConfigured = () =>
   Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 
+/**
+ * Returns non-secret email notification provider metadata for health/status checks.
+ * Never exposes API keys, sender addresses, or SMTP credentials.
+ */
+export const getNotificationProviderStatus = () => {
+  const prototypeMode = isPrototypeMode();
+  const resendConfigured = isResendConfigured();
+  const smtpConfigured = isSmtpConfigured();
+  const activeProvider = prototypeMode
+    ? 'prototype-preview'
+    : resendConfigured
+      ? 'resend'
+      : smtpConfigured
+        ? 'smtp'
+        : 'mock-log';
+
+  return {
+    prototypeMode,
+    allowLiveDelivery: !prototypeMode,
+    activeProvider,
+    resendConfigured,
+    smtpConfigured,
+  };
+};
+
 const maskEmail = (email) => {
   const str = String(email || '').trim();
   const [local, domain] = str.split('@');

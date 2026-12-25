@@ -1,6 +1,7 @@
 import { syncSupabaseProfile } from '../middleware/supabaseAuth.js';
 import { getSupabaseConfig } from '../config/supabase.js';
 import { isPostgresConfigured } from '../config/prisma.js';
+import { getNotificationProviderStatus } from '../services/notificationService.js';
 
 export const getSupabaseStatus = (_req, res) => {
   const cfg = getSupabaseConfig();
@@ -10,6 +11,7 @@ export const getSupabaseStatus = (_req, res) => {
       supabaseConfigured: cfg.configured,
       postgresConfigured: isPostgresConfigured(),
       authMode: cfg.configured ? 'supabase_email_otp' : 'legacy_fallback',
+      emailNotifications: getNotificationProviderStatus(),
     },
   });
 };
