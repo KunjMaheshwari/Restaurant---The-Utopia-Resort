@@ -14,6 +14,8 @@ import {
 import { buildPaginationMeta, parsePagination } from '../utils/pagination.js';
 import { escapeRegex, parseDateRangeFilter } from '../utils/validators.js';
 import { isPrototypeMode } from '../config/prototypeConfig.js';
+import { generateOrderReference } from '../src/utils/reference.js';
+import { toCsv } from '../src/utils/csv.js';
 
 const CURRENCY = 'inr';
 
@@ -54,6 +56,7 @@ const placeOrder = async (req, res, next) => {
       await buildAuthoritativeOrderItems(req.body.items);
 
     newOrder = new orderModel({
+      orderReference: generateOrderReference(),
       userId: req.user.id,
       items: verifiedItems,
       subtotal,
@@ -62,6 +65,7 @@ const placeOrder = async (req, res, next) => {
       deliveryCharge,
       amount: totalAmount,
       address: addressCheck.sanitized,
+      specialInstructions: String(req.body.specialInstructions || '').trim().slice(0, 500),
       payment: false,
       paymentMethod: 'Stripe',
       paymentStatus: 'pending',
@@ -152,6 +156,7 @@ const placeOrderCod = async (req, res, next) => {
       await buildAuthoritativeOrderItems(req.body.items);
 
     const newOrder = new orderModel({
+      orderReference: generateOrderReference(),
       userId: req.user.id,
       items: verifiedItems,
       subtotal,
@@ -160,6 +165,7 @@ const placeOrderCod = async (req, res, next) => {
       deliveryCharge,
       amount: totalAmount,
       address: addressCheck.sanitized,
+      specialInstructions: String(req.body.specialInstructions || '').trim().slice(0, 500),
       payment: false,
       paymentMethod: 'COD',
       paymentStatus: 'pending',
@@ -241,6 +247,7 @@ const placeOrderUpi = async (req, res, next) => {
       : 'UPI QR order created (awaiting UTR submission)';
 
     const newOrder = new orderModel({
+      orderReference: generateOrderReference(),
       userId: req.user.id,
       items: verifiedItems,
       subtotal,
@@ -249,6 +256,7 @@ const placeOrderUpi = async (req, res, next) => {
       deliveryCharge,
       amount: totalAmount,
       address: addressCheck.sanitized,
+      specialInstructions: String(req.body.specialInstructions || '').trim().slice(0, 500),
       payment: false,
       paymentMethod: 'UPI_QR',
       paymentStatus: initialPaymentStatus,
@@ -855,36 +863,49 @@ const userOrders = async (req, res, next) => {
   }
 };
 
-// Admin: List all orders with search, status filter, date filter, and pagination
+const buildAdminOrderFilter = (query = {}) => {
+  const { status, search, startDate, endDate, paymentMethod, paymentStatus } = query;
+  const filter = {};
+
+  if (status && status !== 'All' && VALID_ORDER_STATUSES.includes(status)) {
+    filter.status = status;
+  }
+  if (paymentMethod && paymentMethod !== 'All' && ['COD', 'UPI_QR', 'Stripe'].includes(paymentMethod)) {
+    filter.paymentMethod = paymentMethod;
+  }
+  if (paymentStatus && paymentStatus !== 'All') {
+    const lower = String(paymentStatus).toLowerCase();
+    if (['pending', 'submitted', 'verified', 'rejected', 'paid', 'failed', 'cancelled', 'refunded'].includes(lower)) {
+      filter.paymentStatus = { $in: [lower, lower.charAt(0).toUpperCase() + lower.slice(1)] };
+    }
+  }
+
+  const dateRange = parseDateRangeFilter(startDate, endDate);
+  if (dateRange) {
+    filter.date = dateRange;
+  }
+
+  if (search && String(search).trim()) {
+    const escaped = escapeRegex(String(search).trim());
+    const regex = { $regex: escaped, $options: 'i' };
+    filter.$or = [
+      { orderReference: regex },
+      { upiTransactionReference: regex },
+      { 'address.firstName': regex },
+      { 'address.lastName': regex },
+      { 'address.phone': regex },
+      { 'address.email': regex },
+      { 'items.name': regex },
+    ];
+  }
+
+  return filter;
+};
+
+// Admin: List all orders with search, status/payment filters, date filter, and pagination
 const listOrders = async (req, res, next) => {
   try {
-    const { status, search, startDate, endDate, paymentMethod } = req.query;
-    const filter = {};
-
-    if (status && status !== 'All' && VALID_ORDER_STATUSES.includes(status)) {
-      filter.status = status;
-    }
-    if (paymentMethod && ['COD', 'UPI_QR', 'Stripe'].includes(paymentMethod)) {
-      filter.paymentMethod = paymentMethod;
-    }
-
-    const dateRange = parseDateRangeFilter(startDate, endDate);
-    if (dateRange) {
-      filter.date = dateRange;
-    }
-
-    if (search && String(search).trim()) {
-      const escaped = escapeRegex(String(search).trim());
-      const regex = { $regex: escaped, $options: 'i' };
-      filter.$or = [
-        { 'address.firstName': regex },
-        { 'address.lastName': regex },
-        { 'address.phone': regex },
-        { 'address.email': regex },
-        { 'items.name': regex },
-      ];
-    }
-
+    const filter = buildAdminOrderFilter(req.query);
     const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 20, maxLimit: 100 });
 
     const [orders, total] = await Promise.all([
@@ -897,6 +918,85 @@ const listOrders = async (req, res, next) => {
       data: orders,
       pagination: buildPaginationMeta({ page, limit, total }),
     });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// Admin: Export filtered food orders to CSV (formula-injection safe)
+const exportOrdersCsv = async (req, res, next) => {
+  try {
+    const filter = buildAdminOrderFilter(req.query);
+    const rows = await orderModel.find(filter).sort({ date: -1, createdAt: -1 }).limit(5000).lean();
+    const csv = toCsv(rows, [
+      {
+        key: 'orderReference',
+        header: 'Order Reference',
+        format: (r) => r.orderReference || `#${String(r._id).slice(-8).toUpperCase()}`,
+      },
+      {
+        key: 'customer',
+        header: 'Customer',
+        format: (r) => `${r.address?.firstName || ''} ${r.address?.lastName || ''}`.trim(),
+      },
+      { key: 'email', header: 'Email', format: (r) => r.address?.email || '' },
+      { key: 'phone', header: 'Phone', format: (r) => r.address?.phone || '' },
+      {
+        key: 'items',
+        header: 'Items',
+        format: (r) => (r.items || []).map((i) => `${i.name} x${i.quantity}`).join('; '),
+      },
+      { key: 'subtotal', header: 'Subtotal (INR)' },
+      { key: 'taxAmount', header: 'Tax (INR)' },
+      { key: 'discount', header: 'Discount (INR)', format: (r) => r.discount || 0 },
+      { key: 'deliveryCharge', header: 'Delivery (INR)' },
+      { key: 'amount', header: 'Grand Total (INR)' },
+      { key: 'paymentMethod', header: 'Payment Method' },
+      { key: 'paymentStatus', header: 'Payment Status' },
+      { key: 'upiTransactionReference', header: 'UTR' },
+      { key: 'status', header: 'Order Status' },
+      { key: 'adminNotes', header: 'Admin Notes' },
+      { key: 'date', header: 'Order Date', format: (r) => (r.date ? new Date(r.date).toISOString() : '') },
+    ]);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="utopia-food-orders.csv"');
+    return res.status(200).send(csv);
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// Admin: Save internal notes on an order and record in statusHistory
+const addOrderNote = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const note = String(req.body?.note || req.body?.adminNotes || '').trim().slice(0, 600);
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid order ID.' });
+    }
+    if (!note) {
+      return res.status(400).json({ success: false, message: 'Internal note text is required.' });
+    }
+
+    const updated = await orderModel.findByIdAndUpdate(
+      id,
+      {
+        $set: { adminNotes: note },
+        $push: {
+          statusHistory: {
+            status: 'Internal Note',
+            updatedAt: new Date(),
+            updatedBy: req.user.id,
+            note,
+          },
+        },
+      },
+      { new: true }
+    );
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+    return res.json({ success: true, message: 'Internal note saved.', data: updated });
   } catch (error) {
     return next(error);
   }
@@ -993,31 +1093,47 @@ const getOrderAnalytics = async (req, res, next) => {
     let totalSales = 0;
     let paidRevenue = 0;
     let codSales = 0;
+    let codCollectedRevenue = 0;
+    let codPendingRevenue = 0;
     let verifiedUpiSales = 0;
     let pendingUpiSales = 0;
+    let rejectedUpiSales = 0;
+    let paidStripeSales = 0;
     let todaysOrders = 0;
     let pendingOrders = 0;
+    let preparingOrders = 0;
     let completedOrders = 0;
     let cancelledOrders = 0;
     const itemCounts = new Map();
 
     for (const order of allOrders) {
       const amount = Number(order.amount || 0);
+      const lowerPayStatus = String(order.paymentStatus || '').toLowerCase();
       if (order.status !== 'Cancelled') {
         totalSales += amount;
         const isPaidOrVerified =
-          order.payment === true || order.paymentStatus === 'paid' || order.paymentStatus === 'verified';
+          order.payment === true || lowerPayStatus === 'paid' || lowerPayStatus === 'verified';
         if (isPaidOrVerified) {
           paidRevenue += amount;
         }
         if (order.paymentMethod === 'UPI_QR') {
-          if (order.payment === true || order.paymentStatus === 'verified') {
+          if (order.payment === true || lowerPayStatus === 'verified') {
             verifiedUpiSales += amount;
-          } else if (['pending', 'submitted'].includes(order.paymentStatus)) {
+          } else if (['pending', 'submitted'].includes(lowerPayStatus)) {
             pendingUpiSales += amount;
+          } else if (lowerPayStatus === 'rejected') {
+            rejectedUpiSales += amount;
           }
+        } else if (order.paymentMethod === 'Stripe') {
+          if (isPaidOrVerified) paidStripeSales += amount;
+          codSales += amount;
         } else {
           codSales += amount;
+          if (isPaidOrVerified) {
+            codCollectedRevenue += amount;
+          } else {
+            codPendingRevenue += amount;
+          }
         }
       } else {
         cancelledOrders += 1;
@@ -1027,6 +1143,9 @@ const getOrderAnalytics = async (req, res, next) => {
       }
       if (order.status === 'Delivered') {
         completedOrders += 1;
+      } else if (['Preparing', 'Ready', 'Food Processing'].includes(order.status)) {
+        preparingOrders += 1;
+        pendingOrders += 1;
       } else if (order.status !== 'Cancelled') {
         pendingOrders += 1;
       }
@@ -1039,6 +1158,10 @@ const getOrderAnalytics = async (req, res, next) => {
       }
     }
 
+    const totalCollectedRevenue = Number(
+      (codCollectedRevenue + verifiedUpiSales + paidStripeSales).toFixed(2)
+    );
+
     const popularItems = Array.from(itemCounts.values())
       .sort((a, b) => b.quantity - a.quantity)
       .slice(0, 5);
@@ -1049,13 +1172,20 @@ const getOrderAnalytics = async (req, res, next) => {
         totalOrders: allOrders.length,
         todaysOrders,
         pendingOrders,
+        preparingOrders,
         completedOrders,
         cancelledOrders,
         totalSales: Number(totalSales.toFixed(2)),
         paidRevenue: Number(paidRevenue.toFixed(2)),
+        totalCollectedRevenue,
         codSales: Number(codSales.toFixed(2)),
+        codCollectedRevenue: Number(codCollectedRevenue.toFixed(2)),
+        codPendingRevenue: Number(codPendingRevenue.toFixed(2)),
         verifiedUpiSales: Number(verifiedUpiSales.toFixed(2)),
+        verifiedUpiRevenue: Number(verifiedUpiSales.toFixed(2)),
         pendingUpiSales: Number(pendingUpiSales.toFixed(2)),
+        pendingUpiPayments: Number(pendingUpiSales.toFixed(2)),
+        rejectedUpiSales: Number(rejectedUpiSales.toFixed(2)),
         recentOrders,
         popularItems,
       },
@@ -1079,6 +1209,8 @@ export {
   cancelOrder,
   userOrders,
   listOrders,
+  exportOrdersCsv,
+  addOrderNote,
   updateStatus,
   getOrderAnalytics,
 };

@@ -2,7 +2,9 @@ import express from 'express';
 import authMiddleware from '../middleware/auth.js';
 import adminAuth from '../middleware/adminAuth.js';
 import {
+  addOrderNote,
   cancelOrder,
+  exportOrdersCsv,
   getOrderAnalytics,
   getOrderById,
   listOrders,
@@ -22,12 +24,14 @@ const orderRouter = express.Router();
 
 // Admin routes
 orderRouter.get('/list', authMiddleware, adminAuth, listOrders);
+orderRouter.get('/export', authMiddleware, adminAuth, exportOrdersCsv);
 orderRouter.get('/analytics', authMiddleware, adminAuth, getOrderAnalytics);
 orderRouter.get('/upi/pending', authMiddleware, adminAuth, listUpiPayments);
 orderRouter.patch('/:id/upi/verify', authMiddleware, adminAuth, verifyUpiPayment);
 orderRouter.patch('/:id/upi/reject', authMiddleware, adminAuth, rejectUpiPayment);
 orderRouter.post('/status', authMiddleware, adminAuth, updateStatus);
 orderRouter.patch('/:id/status', authMiddleware, adminAuth, updateStatus);
+orderRouter.post('/:id/notes', authMiddleware, adminAuth, addOrderNote);
 
 // Customer routes
 orderRouter.get('/my', authMiddleware, userOrders);

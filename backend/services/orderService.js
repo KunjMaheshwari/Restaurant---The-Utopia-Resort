@@ -8,10 +8,16 @@ import { badRequest } from '../utils/AppError.js';
 import { PHONE_REGEX } from '../utils/validators.js';
 
 export const VALID_ORDER_STATUSES = [
-  'Food Processing',
-  'Out for delivery',
+  'Pending',
+  'Confirmed',
+  'Preparing',
+  'Ready',
+  'Out for Delivery',
   'Delivered',
   'Cancelled',
+  // Legacy values preserved for backward compatibility
+  'Food Processing',
+  'Out for delivery',
 ];
 
 // Standard UPI UTR / transaction reference: 12-22 uppercase alphanumeric characters (NPCI standard is 12 digits)
@@ -35,8 +41,13 @@ export const validateUtr = (raw) => {
 };
 
 const ALLOWED_TRANSITIONS = {
-  'Food Processing': ['Food Processing', 'Out for delivery', 'Delivered', 'Cancelled'],
-  'Out for delivery': ['Out for delivery', 'Delivered', 'Cancelled'],
+  Pending: ['Pending', 'Confirmed', 'Preparing', 'Ready', 'Out for Delivery', 'Out for delivery', 'Delivered', 'Cancelled'],
+  Confirmed: ['Confirmed', 'Preparing', 'Ready', 'Out for Delivery', 'Out for delivery', 'Delivered', 'Cancelled'],
+  Preparing: ['Preparing', 'Ready', 'Out for Delivery', 'Out for delivery', 'Delivered', 'Cancelled'],
+  Ready: ['Ready', 'Out for Delivery', 'Out for delivery', 'Delivered', 'Cancelled'],
+  'Food Processing': ['Food Processing', 'Confirmed', 'Preparing', 'Ready', 'Out for delivery', 'Out for Delivery', 'Delivered', 'Cancelled'],
+  'Out for delivery': ['Out for delivery', 'Out for Delivery', 'Delivered', 'Cancelled'],
+  'Out for Delivery': ['Out for Delivery', 'Out for delivery', 'Delivered', 'Cancelled'],
   Delivered: ['Delivered'],
   Cancelled: ['Cancelled'],
 };

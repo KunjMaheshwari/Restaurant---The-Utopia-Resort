@@ -4,6 +4,7 @@ import eventInquiryModel from '../models/eventInquiryModel.js';
 import stayInquiryModel from '../models/stayInquiryModel.js';
 import contactModel from '../models/contactModel.js';
 import userModel from '../models/userModel.js';
+import { getRoomBookingStats } from '../src/modules/roomBookings/roomBooking.service.js';
 import { parseDateRangeFilter } from '../utils/validators.js';
 
 const mapCounts = (rows, keys) => {
@@ -43,6 +44,7 @@ export const buildDashboardMetrics = async ({ startDate, endDate } = {}) => {
     recentStays,
     recentEvents,
     recentContacts,
+    roomBookingStats,
   ] = await Promise.all([
     // Single MongoDB $facet aggregation avoids loading all orders into Node.js memory
     orderModel.aggregate([
@@ -136,6 +138,61 @@ export const buildDashboardMetrics = async ({ startDate, endDate } = {}) => {
                     ],
                   },
                 },
+                codCollectedRevenue: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $ne: ['$status', 'Cancelled'] },
+                          { $eq: ['$paymentMethod', 'COD'] },
+                          {
+                            $or: [
+                              { $eq: ['$payment', true] },
+                              { $in: ['$paymentStatus', ['paid', 'verified', 'Verified']] },
+                            ],
+                          },
+                        ],
+                      },
+                      '$amount',
+                      0,
+                    ],
+                  },
+                },
+                verifiedUpiRevenue: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $ne: ['$status', 'Cancelled'] },
+                          { $eq: ['$paymentMethod', 'UPI_QR'] },
+                          {
+                            $or: [
+                              { $eq: ['$payment', true] },
+                              { $in: ['$paymentStatus', ['verified', 'Verified', 'paid']] },
+                            ],
+                          },
+                        ],
+                      },
+                      '$amount',
+                      0,
+                    ],
+                  },
+                },
+                pendingUpiPayments: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $ne: ['$status', 'Cancelled'] },
+                          { $eq: ['$paymentMethod', 'UPI_QR'] },
+                          { $in: ['$paymentStatus', ['pending', 'submitted', 'Pending', 'Submitted']] },
+                        ],
+                      },
+                      '$amount',
+                      0,
+                    ],
+                  },
+                },
                 todaysRevenue: {
                   $sum: {
                     $cond: [
@@ -206,6 +263,18 @@ export const buildDashboardMetrics = async ({ startDate, endDate } = {}) => {
     stayInquiryModel.find(createdAtMatch).sort({ createdAt: -1 }).limit(5).lean(),
     eventInquiryModel.find(createdAtMatch).sort({ createdAt: -1 }).limit(5).lean(),
     contactModel.find(createdAtMatch).sort({ createdAt: -1 }).limit(5).lean(),
+    getRoomBookingStats().catch(() => ({
+      totalBookings: 0,
+      pendingBookings: 0,
+      confirmedBookings: 0,
+      checkedInBookings: 0,
+      cancelledBookings: 0,
+      upcomingCheckIns: 0,
+      upcomingCheckOuts: 0,
+      bookingRevenue: 0,
+      pendingPaymentsCount: 0,
+      pendingPaymentsAmount: 0,
+    })),
   ]);
 
   const facet = orderFacetResult[0] || { summary: [], popularItems: [] };
@@ -278,8 +347,12 @@ export const buildDashboardMetrics = async ({ startDate, endDate } = {}) => {
     revenue: {
       totalSales: Number((summary.totalSales || 0).toFixed(2)),
       paidRevenue: Number((summary.paidRevenue || 0).toFixed(2)),
+      totalCollectedRevenue: Number((summary.paidRevenue || 0).toFixed(2)),
       codRevenue: Number((summary.codRevenue || 0).toFixed(2)),
+      codCollectedRevenue: Number((summary.codCollectedRevenue || 0).toFixed(2)),
       upiRevenue: Number((summary.upiRevenue || 0).toFixed(2)),
+      verifiedUpiRevenue: Number((summary.verifiedUpiRevenue || 0).toFixed(2)),
+      pendingUpiPayments: Number((summary.pendingUpiPayments || 0).toFixed(2)),
       stripeRevenue: Number((summary.stripeRevenue || 0).toFixed(2)),
       todaysRevenue: Number((summary.todaysRevenue || 0).toFixed(2)),
       averageOrderValue:
@@ -287,6 +360,7 @@ export const buildDashboardMetrics = async ({ startDate, endDate } = {}) => {
           ? Number((summary.totalSales / summary.nonCancelledCount).toFixed(2))
           : 0,
     },
+    roomBookings: roomBookingStats,
     orders: {
       total: summary.totalOrders,
       today: summary.todaysOrders,
