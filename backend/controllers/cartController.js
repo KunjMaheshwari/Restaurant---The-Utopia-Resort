@@ -1,44 +1,51 @@
-import userModel from '../models/userModel.js';
-import foodModel from '../models/foodModel.js';
-import { isValidObjectId } from '../middleware/errorHandler.js';
+import { getPrisma } from '../config/prisma.js';
 import { getDeliveryChargeInr, getTaxRatePercent } from '../config/env.js';
+import { isValidUuid } from '../utils/id.js';
+import { toNum } from '../utils/prismaMappers.js';
+
+const getOrLoadProfile = async (prisma, req) => {
+  const authUserId = req.user.authUserId || req.user.id;
+  const profile = await prisma.userProfile.findFirst({
+    where: { OR: [{ authUserId }, { id: req.user.profileId || authUserId }] },
+    select: { id: true, cartJson: true },
+  });
+  return profile;
+};
 
 const addToCart = async (req, res, next) => {
   try {
     const itemId = String(req.body.itemId || '').trim();
-    if (!itemId || !isValidObjectId(itemId)) {
+    if (!itemId || !isValidUuid(itemId)) {
       return res.status(400).json({ success: false, message: 'Valid itemId is required.' });
     }
-
-    const foodItem = await foodModel.findById(itemId).select('name available').lean();
+    const prisma = getPrisma();
+    const foodItem = await prisma.foodItem.findUnique({
+      where: { id: itemId },
+      select: { id: true, name: true, available: true },
+    });
     if (!foodItem) {
       return res.status(404).json({ success: false, message: 'Menu item not found.' });
     }
-    if (foodItem.available === false) {
+    if (!foodItem.available) {
       return res.status(400).json({ success: false, message: `"${foodItem.name}" is currently unavailable.` });
     }
 
-    const field = `cartData.${itemId}`;
-    // Atomic increment capped at 50 prevents lost updates when adding different items concurrently
-    let updated = await userModel
-      .findOneAndUpdate(
-        {
-          _id: req.user.id,
-          $or: [{ [field]: { $exists: false } }, { [field]: { $lt: 50 } }],
-        },
-        { $inc: { [field]: 1 } },
-        { new: true }
-      )
-      .select('cartData');
-
-    if (!updated) {
-      updated = await userModel.findById(req.user.id).select('cartData');
-      if (!updated) {
-        return res.status(404).json({ success: false, message: 'User not found.' });
-      }
+    const profile = await getOrLoadProfile(prisma, req);
+    if (!profile) {
+      return res.status(404).json({ success: false, message: 'User profile not found.' });
     }
 
-    return res.json({ success: true, message: 'Added To Cart', cartData: updated.cartData || {} });
+    const current = profile.cartJson && typeof profile.cartJson === 'object' ? { ...profile.cartJson } : {};
+    const nextQty = Math.min(50, (Number(current[itemId]) || 0) + 1);
+    current[itemId] = nextQty;
+
+    const updated = await prisma.userProfile.update({
+      where: { id: profile.id },
+      data: { cartJson: current },
+      select: { cartJson: true },
+    });
+
+    return res.json({ success: true, message: 'Added To Cart', cartData: updated.cartJson || {} });
   } catch (error) {
     return next(error);
   }
@@ -48,37 +55,29 @@ const removeFromCart = async (req, res, next) => {
   try {
     const itemId = String(req.body.itemId || '').trim();
     const { removeAll } = req.body;
-    if (!itemId || !isValidObjectId(itemId)) {
+    if (!itemId || !isValidUuid(itemId)) {
       return res.status(400).json({ success: false, message: 'Valid itemId is required.' });
     }
+    const prisma = getPrisma();
+    const profile = await getOrLoadProfile(prisma, req);
+    if (!profile) {
+      return res.status(404).json({ success: false, message: 'User profile not found.' });
+    }
 
-    const field = `cartData.${itemId}`;
-    let updated;
-
-    if (removeAll) {
-      updated = await userModel
-        .findByIdAndUpdate(req.user.id, { $unset: { [field]: '' } }, { new: true })
-        .select('cartData');
+    const current = profile.cartJson && typeof profile.cartJson === 'object' ? { ...profile.cartJson } : {};
+    if (removeAll || (Number(current[itemId]) || 0) <= 1) {
+      delete current[itemId];
     } else {
-      updated = await userModel
-        .findOneAndUpdate(
-          { _id: req.user.id, [field]: { $gt: 1 } },
-          { $inc: { [field]: -1 } },
-          { new: true }
-        )
-        .select('cartData');
-      if (!updated) {
-        updated = await userModel
-          .findByIdAndUpdate(req.user.id, { $unset: { [field]: '' } }, { new: true })
-          .select('cartData');
-      }
+      current[itemId] = Number(current[itemId]) - 1;
     }
 
-    if (!updated) {
-      return res.status(404).json({ success: false, message: 'User not found.' });
-    }
+    const updated = await prisma.userProfile.update({
+      where: { id: profile.id },
+      data: { cartJson: current },
+      select: { cartJson: true },
+    });
 
-    return res.json({ success: true, message: 'Removed From Cart', cartData: updated.cartData || {} });
+    return res.json({ success: true, message: 'Removed From Cart', cartData: updated.cartJson || {} });
   } catch (error) {
     return next(error);
   }
@@ -86,7 +85,15 @@ const removeFromCart = async (req, res, next) => {
 
 const clearCart = async (req, res, next) => {
   try {
-    await userModel.findByIdAndUpdate(req.user.id, { cartData: {} });
+    const prisma = getPrisma();
+    const profile = await getOrLoadProfile(prisma, req);
+    if (!profile) {
+      return res.status(404).json({ success: false, message: 'User profile not found.' });
+    }
+    await prisma.userProfile.update({
+      where: { id: profile.id },
+      data: { cartJson: {} },
+    });
     return res.json({ success: true, message: 'Cart Cleared', cartData: {} });
   } catch (error) {
     return next(error);
@@ -95,29 +102,35 @@ const clearCart = async (req, res, next) => {
 
 const getCart = async (req, res, next) => {
   try {
-    const userData = await userModel.findById(req.user.id);
-    if (!userData) {
-      return res.status(404).json({ success: false, message: 'User not found.' });
+    const prisma = getPrisma();
+    const profile = await getOrLoadProfile(prisma, req);
+    if (!profile) {
+      return res.status(404).json({ success: false, message: 'User profile not found.' });
     }
-    return res.json({ success: true, cartData: userData.cartData || {} });
+    return res.json({ success: true, cartData: profile.cartJson || {} });
   } catch (error) {
     return next(error);
   }
 };
 
-// Validate authenticated user's cart against live MongoDB menu & compute authoritative totals
 const validateCart = async (req, res, next) => {
   try {
-    const userData = await userModel.findById(req.user.id).select('cartData');
-    if (!userData) {
-      return res.status(404).json({ success: false, message: 'User not found.' });
+    const prisma = getPrisma();
+    const profile = await getOrLoadProfile(prisma, req);
+    if (!profile) {
+      return res.status(404).json({ success: false, message: 'User profile not found.' });
     }
 
-    const cartData = userData.cartData || {};
-    const entries = Object.entries(cartData).filter(([id, qty]) => isValidObjectId(id) && Number(qty) > 0);
+    const cartData = profile.cartJson && typeof profile.cartJson === 'object' ? profile.cartJson : {};
+    const entries = Object.entries(cartData).filter(([id, qty]) => isValidUuid(id) && Number(qty) > 0);
     const ids = entries.map(([id]) => id);
-    const foods = ids.length ? await foodModel.find({ _id: { $in: ids } }) : [];
-    const foodMap = new Map(foods.map((f) => [f._id.toString(), f]));
+    const foods = ids.length
+      ? await prisma.foodItem.findMany({
+          where: { id: { in: ids } },
+          include: { category: { select: { name: true } } },
+        })
+      : [];
+    const foodMap = new Map(foods.map((f) => [f.id, f]));
 
     const validItems = [];
     const issues = [];
@@ -130,20 +143,22 @@ const validateCart = async (req, res, next) => {
         issues.push({ itemId: id, reason: 'Item no longer exists on the menu.' });
         continue;
       }
-      if (food.available === false) {
+      if (!food.available) {
         issues.push({ itemId: id, name: food.name, reason: 'Item is currently unavailable.' });
         continue;
       }
-      const lineTotal = Number((food.price * quantity).toFixed(2));
+      const price = toNum(food.price);
+      const lineTotal = Number((price * quantity).toFixed(2));
       subtotal += lineTotal;
       validItems.push({
-        _id: food._id.toString(),
+        _id: food.id,
+        id: food.id,
         name: food.name,
-        price: food.price,
+        price,
         quantity,
         lineTotal,
-        category: food.category,
-        image: food.image,
+        category: food.category?.name || '',
+        image: food.imageUrl,
         isVegetarian: food.isVegetarian !== false,
       });
     }

@@ -1,8 +1,8 @@
 import validator from 'validator';
-import foodModel from '../models/foodModel.js';
-import orderModel from '../models/orderModel.js';
+import { getPrisma } from '../config/prisma.js';
 import { getDeliveryChargeInr, getTaxRatePercent } from '../config/env.js';
-import { isValidObjectId } from '../middleware/errorHandler.js';
+import { isValidUuid } from '../utils/id.js';
+import { toNum } from '../utils/prismaMappers.js';
 import { dispatchNotification } from './notificationService.js';
 import { badRequest } from '../utils/AppError.js';
 import { PHONE_REGEX } from '../utils/validators.js';
@@ -15,12 +15,18 @@ export const VALID_ORDER_STATUSES = [
   'Out for Delivery',
   'Delivered',
   'Cancelled',
-  // Legacy values preserved for backward compatibility
+  // Legacy labels accepted cleanly from existing UI
   'Food Processing',
   'Out for delivery',
 ];
 
-// Standard UPI UTR / transaction reference: 12-22 uppercase alphanumeric characters (NPCI standard is 12 digits)
+export const toPrismaOrderStatus = (raw) => {
+  const s = String(raw || '').trim();
+  if (s === 'Food Processing') return 'Preparing';
+  if (s === 'Out for delivery' || s === 'Out for Delivery') return 'OutForDelivery';
+  return s;
+};
+
 export const UTR_REGEX = /^[A-Z0-9]{12,22}$/;
 
 export const normalizeUtr = (raw) =>
@@ -41,15 +47,20 @@ export const validateUtr = (raw) => {
 };
 
 const ALLOWED_TRANSITIONS = {
-  Pending: ['Pending', 'Confirmed', 'Preparing', 'Ready', 'Out for Delivery', 'Out for delivery', 'Delivered', 'Cancelled'],
-  Confirmed: ['Confirmed', 'Preparing', 'Ready', 'Out for Delivery', 'Out for delivery', 'Delivered', 'Cancelled'],
-  Preparing: ['Preparing', 'Ready', 'Out for Delivery', 'Out for delivery', 'Delivered', 'Cancelled'],
-  Ready: ['Ready', 'Out for Delivery', 'Out for delivery', 'Delivered', 'Cancelled'],
-  'Food Processing': ['Food Processing', 'Confirmed', 'Preparing', 'Ready', 'Out for delivery', 'Out for Delivery', 'Delivered', 'Cancelled'],
-  'Out for delivery': ['Out for delivery', 'Out for Delivery', 'Delivered', 'Cancelled'],
-  'Out for Delivery': ['Out for Delivery', 'Out for delivery', 'Delivered', 'Cancelled'],
+  Pending: ['Pending', 'Confirmed', 'Preparing', 'Ready', 'OutForDelivery', 'Delivered', 'Cancelled'],
+  Confirmed: ['Confirmed', 'Preparing', 'Ready', 'OutForDelivery', 'Delivered', 'Cancelled'],
+  Preparing: ['Preparing', 'Ready', 'OutForDelivery', 'Delivered', 'Cancelled'],
+  Ready: ['Ready', 'OutForDelivery', 'Delivered', 'Cancelled'],
+  OutForDelivery: ['OutForDelivery', 'Delivered', 'Cancelled'],
   Delivered: ['Delivered'],
   Cancelled: ['Cancelled'],
+};
+
+export const isStatusTransitionAllowed = (currentStatus, nextStatus) => {
+  const cur = toPrismaOrderStatus(currentStatus);
+  const nxt = toPrismaOrderStatus(nextStatus);
+  const allowed = ALLOWED_TRANSITIONS[cur] || [];
+  return allowed.includes(nxt);
 };
 
 export const validateDeliveryAddress = (address) => {
@@ -83,60 +94,48 @@ export const validateDeliveryAddress = (address) => {
   };
 };
 
-export const isStatusTransitionAllowed = (currentStatus, nextStatus) => {
-  if (!VALID_ORDER_STATUSES.includes(nextStatus)) return false;
-  const allowed = ALLOWED_TRANSITIONS[currentStatus] || VALID_ORDER_STATUSES;
-  return allowed.includes(nextStatus);
-};
-
-// Always compute authoritative item list, snapshots, taxes & totals from MongoDB foodModel
 export const buildAuthoritativeOrderItems = async (rawItems) => {
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     throw badRequest('Cart is empty.');
   }
 
-  // Merge duplicate item IDs safely so total quantity stays capped at 50 per item
   const mergedQuantities = new Map();
   for (const item of rawItems) {
-    const id = item?._id || item?.foodId;
+    const id = String(item?._id || item?.id || item?.foodId || '').trim();
     const qty = Number(item?.quantity);
-    if (!id || !isValidObjectId(id) || !Number.isInteger(qty) || qty < 1 || qty > 50) {
+    if (!id || !isValidUuid(id) || !Number.isInteger(qty) || qty < 1 || qty > 50) {
       throw badRequest('Invalid item or quantity in order.');
     }
-    const key = String(id);
-    const nextQty = (mergedQuantities.get(key) || 0) + qty;
-    if (nextQty > 50) {
-      throw badRequest('Maximum quantity per item is 50.');
-    }
-    mergedQuantities.set(key, nextQty);
+    const nextQty = (mergedQuantities.get(id) || 0) + qty;
+    if (nextQty > 50) throw badRequest('Maximum quantity per item is 50.');
+    mergedQuantities.set(id, nextQty);
   }
 
+  const prisma = getPrisma();
   const ids = Array.from(mergedQuantities.keys());
-  const dbFoods = await foodModel.find({ _id: { $in: ids } });
-  const foodMap = new Map(dbFoods.map((f) => [f._id.toString(), f]));
+  const dbFoods = await prisma.foodItem.findMany({
+    where: { id: { in: ids } },
+    include: { category: { select: { name: true } } },
+  });
+  const foodMap = new Map(dbFoods.map((f) => [f.id, f]));
 
   const verifiedItems = [];
   let subtotal = 0;
 
   for (const [id, quantity] of mergedQuantities.entries()) {
     const food = foodMap.get(id);
-    if (!food) {
-      throw badRequest('One or more items in your cart no longer exist.');
-    }
-    if (food.available === false) {
-      throw badRequest(`"${food.name}" is currently unavailable.`);
-    }
-    const lineTotal = Number((food.price * quantity).toFixed(2));
+    if (!food) throw badRequest('One or more items in your cart no longer exist.');
+    if (!food.available) throw badRequest(`"${food.name}" is currently unavailable.`);
+    const unitPrice = toNum(food.price);
+    const lineTotal = Number((unitPrice * quantity).toFixed(2));
     subtotal += lineTotal;
     verifiedItems.push({
-      _id: food._id.toString(),
-      name: food.name,
-      price: food.price,
+      foodItemId: food.id,
+      itemName: food.name,
+      category: food.category?.name || '',
+      unitPrice: unitPrice.toFixed(2),
       quantity,
-      lineTotal,
-      category: food.category,
-      image: food.image,
-      isVegetarian: food.isVegetarian !== false,
+      lineTotal: lineTotal.toFixed(2),
     });
   }
 
@@ -155,86 +154,44 @@ export const buildAuthoritativeOrderItems = async (rawItems) => {
   };
 };
 
-// Idempotent Stripe webhook event processor (testable directly with test-mode event fixtures)
 export const processStripeWebhookEvent = async (event) => {
   if (!event || !event.type || !event.data?.object) {
     return { handled: false, reason: 'Malformed event' };
   }
 
+  const prisma = getPrisma();
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object;
     const orderId = session.client_reference_id || session.metadata?.orderId;
-    if (orderId && isValidObjectId(orderId) && session.payment_status === 'paid') {
-      const existing = await orderModel.findById(orderId).select('amount paymentStatus');
-      if (!existing) {
-        return { handled: false, reason: 'Order not found' };
+    if (orderId && isValidUuid(orderId) && session.payment_status === 'paid') {
+      const existing = await prisma.foodOrder.findUnique({ where: { id: orderId } });
+      if (!existing) return { handled: false, reason: 'Order not found' };
+      if (existing.paymentStatus === 'Verified') {
+        return { handled: true, action: 'already_paid', orderId, updated: false };
       }
 
-      // Verify currency & amount when provided by Stripe session
-      if (session.currency && String(session.currency).toLowerCase() !== 'inr') {
-        return { handled: false, reason: 'Currency mismatch' };
-      }
-      if (
-        typeof session.amount_total === 'number' &&
-        session.amount_total !== Math.round(existing.amount * 100)
-      ) {
-        return { handled: false, reason: 'Amount mismatch' };
-      }
+      await prisma.$transaction(async (tx) => {
+        await tx.foodOrder.update({
+          where: { id: orderId },
+          data: { paymentStatus: 'Verified' },
+        });
+        await tx.foodPayment.updateMany({
+          where: { orderId },
+          data: { paymentStatus: 'Verified', stripeSessionId: session.id, verifiedAt: new Date() },
+        });
+      });
 
-      const updated = await orderModel.findOneAndUpdate(
-        { _id: orderId, paymentStatus: { $ne: 'paid' } },
-        {
-          $set: { payment: true, paymentStatus: 'paid', stripeSessionId: session.id },
-          $push: {
-            statusHistory: {
-              status: 'Payment Verified (Stripe)',
-              updatedAt: new Date(),
-              updatedBy: 'stripe-webhook',
-            },
-          },
-        },
-        { new: true }
-      );
-      if (updated && updated.address?.email) {
+      if (existing.email) {
         await dispatchNotification({
           type: 'order_paid',
-          recipient: updated.address.email,
-          subject: `Payment Received (#${String(updated._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
-          payload: { orderId: updated._id, amount: updated.amount, paymentMethod: 'Stripe' },
+          recipient: existing.email,
+          subject: `Payment Received (${existing.orderReference}) — THE UTOPIA RESORT`,
+          payload: { orderReference: existing.orderReference, amount: toNum(existing.grandTotal), paymentMethod: 'Stripe' },
         });
       }
-      return { handled: true, action: 'marked_paid', orderId, updated: Boolean(updated) };
+      return { handled: true, action: 'marked_paid', orderId, updated: true };
     }
     return { handled: false, reason: 'Unpaid or missing orderId' };
-  }
-
-  if (event.type === 'checkout.session.expired') {
-    const session = event.data.object;
-    const orderId = session.client_reference_id || session.metadata?.orderId;
-    if (orderId && isValidObjectId(orderId)) {
-      const updated = await orderModel.findOneAndUpdate(
-        { _id: orderId, payment: false },
-        {
-          $set: {
-            paymentStatus: 'failed',
-            status: 'Cancelled',
-            cancelledAt: new Date(),
-            cancellationReason: 'Stripe checkout session expired',
-            cancelledBy: 'stripe-webhook',
-          },
-          $push: {
-            statusHistory: {
-              status: 'Cancelled',
-              updatedAt: new Date(),
-              updatedBy: 'stripe-webhook',
-              note: 'Checkout session expired',
-            },
-          },
-        },
-        { new: true }
-      );
-      return { handled: true, action: 'marked_expired', orderId, updated: Boolean(updated) };
-    }
   }
 
   return { handled: false, reason: `Unhandled event type: ${event.type}` };

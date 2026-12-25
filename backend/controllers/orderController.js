@@ -1,216 +1,143 @@
-import Stripe from 'stripe';
-import orderModel from '../models/orderModel.js';
-import userModel from '../models/userModel.js';
-import { isValidObjectId } from '../middleware/errorHandler.js';
+import { getPrisma } from '../config/prisma.js';
+import { isPrototypeMode } from '../config/prototypeConfig.js';
+import { isValidUuid } from '../utils/id.js';
+import { mapOrder, toNum } from '../utils/prismaMappers.js';
+import { buildPaginationMeta, parsePagination } from '../utils/pagination.js';
+import { parseDateRangeFilter } from '../utils/validators.js';
+import { generateOrderReference } from '../src/utils/reference.js';
+import { toCsv } from '../src/utils/csv.js';
 import { dispatchNotification } from '../services/notificationService.js';
 import {
   buildAuthoritativeOrderItems,
   isStatusTransitionAllowed,
   processStripeWebhookEvent,
+  toPrismaOrderStatus,
   VALID_ORDER_STATUSES,
   validateDeliveryAddress,
   validateUtr,
 } from '../services/orderService.js';
-import { buildPaginationMeta, parsePagination } from '../utils/pagination.js';
-import { escapeRegex, parseDateRangeFilter } from '../utils/validators.js';
-import { isPrototypeMode } from '../config/prototypeConfig.js';
-import { generateOrderReference } from '../src/utils/reference.js';
-import { toCsv } from '../src/utils/csv.js';
 
-const CURRENCY = 'inr';
-
-const getFrontendUrl = (req) =>
-  (process.env.FRONTEND_URL || req.get('origin') || 'http://localhost:5173').replace(/\/$/, '');
-
-const getStripe = () =>
-  !isPrototypeMode() && process.env.STRIPE_SECRET_KEY
-    ? new Stripe(process.env.STRIPE_SECRET_KEY)
-    : null;
-
-// Place Order via Stripe Checkout
-const placeOrder = async (req, res, next) => {
-  let newOrder;
-  try {
-    const stripe = getStripe();
-    if (!stripe) {
-      return res.status(503).json({
-        success: false,
-        message: 'Online card payments are not configured right now. Please use Cash on Delivery.',
-      });
-    }
-
-    const addressCheck = validateDeliveryAddress(req.body.address);
-    if (!addressCheck.valid) {
-      return res.status(400).json({ success: false, message: addressCheck.message });
-    }
-
-    const idempotencyKey = req.body.idempotencyKey ? String(req.body.idempotencyKey).trim() : undefined;
-    if (idempotencyKey) {
-      const existing = await orderModel.findOne({ userId: req.user.id, idempotencyKey });
-      if (existing) {
-        return res.json({ success: true, orderId: existing._id, message: 'Order already initiated.' });
-      }
-    }
-
-    const { verifiedItems, subtotal, taxRate, taxAmount, deliveryCharge, totalAmount } =
-      await buildAuthoritativeOrderItems(req.body.items);
-
-    newOrder = new orderModel({
-      orderReference: generateOrderReference(),
-      userId: req.user.id,
-      items: verifiedItems,
-      subtotal,
-      taxRate,
-      taxAmount,
-      deliveryCharge,
-      amount: totalAmount,
-      address: addressCheck.sanitized,
-      specialInstructions: String(req.body.specialInstructions || '').trim().slice(0, 500),
-      payment: false,
-      paymentMethod: 'Stripe',
-      paymentStatus: 'pending',
-      statusHistory: [{ status: 'Food Processing', updatedAt: new Date(), updatedBy: req.user.id }],
-      idempotencyKey,
-    });
-    await newOrder.save();
-
-    const line_items = verifiedItems.map((item) => ({
-      price_data: {
-        currency: CURRENCY,
-        product_data: { name: item.name },
-        unit_amount: Math.round(item.price * 100),
-      },
-      quantity: item.quantity,
-    }));
-
-    if (taxAmount > 0) {
-      line_items.push({
-        price_data: {
-          currency: CURRENCY,
-          product_data: { name: `GST (${taxRate}%)` },
-          unit_amount: Math.round(taxAmount * 100),
-        },
-        quantity: 1,
-      });
-    }
-
-    if (deliveryCharge > 0) {
-      line_items.push({
-        price_data: {
-          currency: CURRENCY,
-          product_data: { name: 'Delivery Charge' },
-          unit_amount: Math.round(deliveryCharge * 100),
-        },
-        quantity: 1,
-      });
-    }
-
-    const session = await stripe.checkout.sessions.create({
-      success_url: `${getFrontendUrl(req)}/verify?success=true&orderId=${newOrder._id}&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${getFrontendUrl(req)}/verify?success=false&orderId=${newOrder._id}`,
-      line_items,
-      mode: 'payment',
-      client_reference_id: newOrder._id.toString(),
-      metadata: { orderId: newOrder._id.toString(), userId: req.user.id },
-    });
-
-    newOrder.stripeSessionId = session.id;
-    await newOrder.save();
-    await userModel.findByIdAndUpdate(req.user.id, { cartData: {} });
-
-    return res.json({ success: true, session_url: session.url, orderId: newOrder._id });
-  } catch (error) {
-    if (newOrder && !newOrder.stripeSessionId) {
-      await orderModel.findByIdAndDelete(newOrder._id).catch(() => {});
-    }
-    if (error?.code === 11000 && req.body.idempotencyKey) {
-      const existing = await orderModel.findOne({
-        userId: req.user.id,
-        idempotencyKey: String(req.body.idempotencyKey).trim(),
-      });
-      if (existing) {
-        return res.json({ success: true, orderId: existing._id, message: 'Order already initiated.' });
-      }
-    }
-    return next(error);
-  }
+const ORDER_INCLUDE = {
+  items: true,
+  payments: { orderBy: { createdAt: 'desc' } },
 };
 
-// Place Order via Cash on Delivery
+const resolveProfileId = async (prisma, req) => {
+  if (req.user?.profileId) return req.user.profileId;
+  const authUserId = req.user?.authUserId || req.user?.id;
+  if (!authUserId) return null;
+  const prof = await prisma.userProfile.findUnique({ where: { authUserId }, select: { id: true } });
+  return prof?.id || null;
+};
+
+const placeOrder = async (_req, res) => {
+  return res.status(503).json({
+    success: false,
+    message: 'Online card payments are disabled in Prototype Mode. Please use COD or UPI QR.',
+  });
+};
+
 const placeOrderCod = async (req, res, next) => {
   try {
     const addressCheck = validateDeliveryAddress(req.body.address);
     if (!addressCheck.valid) {
       return res.status(400).json({ success: false, message: addressCheck.message });
     }
+    const prisma = getPrisma();
+    const authUserId = req.user.authUserId || req.user.id;
+    const userProfileId = await resolveProfileId(prisma, req);
+    const idempotencyKey = req.body.idempotencyKey ? String(req.body.idempotencyKey).trim().slice(0, 120) : null;
 
-    const idempotencyKey = req.body.idempotencyKey ? String(req.body.idempotencyKey).trim() : undefined;
-    if (idempotencyKey) {
-      const existing = await orderModel.findOne({ userId: req.user.id, idempotencyKey });
+    if (idempotencyKey && userProfileId) {
+      const existing = await prisma.foodOrder.findFirst({
+        where: { userProfileId, idempotencyKey },
+        include: ORDER_INCLUDE,
+      });
       if (existing) {
-        return res.json({ success: true, message: 'Order already placed.', order: existing });
+        return res.json({ success: true, message: 'Order already placed.', order: mapOrder(existing) });
       }
     }
 
     const { verifiedItems, subtotal, taxRate, taxAmount, deliveryCharge, totalAmount } =
       await buildAuthoritativeOrderItems(req.body.items);
 
-    const newOrder = new orderModel({
-      orderReference: generateOrderReference(),
-      userId: req.user.id,
-      items: verifiedItems,
-      subtotal,
-      taxRate,
-      taxAmount,
-      deliveryCharge,
-      amount: totalAmount,
-      address: addressCheck.sanitized,
-      specialInstructions: String(req.body.specialInstructions || '').trim().slice(0, 500),
-      payment: false,
-      paymentMethod: 'COD',
-      paymentStatus: 'pending',
-      statusHistory: [{ status: 'Food Processing', updatedAt: new Date(), updatedBy: req.user.id }],
-      idempotencyKey,
-    });
+    const addr = addressCheck.sanitized;
+    const now = new Date();
+    const created = await prisma.$transaction(async (tx) => {
+      const order = await tx.foodOrder.create({
+        data: {
+          orderReference: generateOrderReference(),
+          userProfileId,
+          authUserId,
+          customerName: `${addr.firstName} ${addr.lastName}`.trim(),
+          email: addr.email,
+          phone: addr.phone,
+          deliveryStreet: addr.street,
+          deliveryCity: addr.city,
+          deliveryState: addr.state,
+          deliveryZipcode: addr.zipcode,
+          deliveryCountry: addr.country,
+          subtotal: subtotal.toFixed(2),
+          taxRate: taxRate.toFixed(2),
+          taxAmount: taxAmount.toFixed(2),
+          discount: '0.00',
+          deliveryCharge: deliveryCharge.toFixed(2),
+          grandTotal: totalAmount.toFixed(2),
+          paymentMethod: 'COD',
+          paymentStatus: 'Pending',
+          orderStatus: 'Pending',
+          specialInstructions: String(req.body.specialInstructions || '').trim().slice(0, 500),
+          statusHistoryJson: [{ status: 'Pending', updatedAt: now.toISOString(), updatedBy: authUserId }],
+          idempotencyKey,
+          items: { create: verifiedItems },
+          payments: {
+            create: {
+              paymentMethod: 'COD',
+              paymentStatus: 'Pending',
+              amount: totalAmount.toFixed(2),
+            },
+          },
+        },
+        include: ORDER_INCLUDE,
+      });
 
-    await newOrder.save();
-    await userModel.findByIdAndUpdate(req.user.id, { cartData: {} });
+      if (userProfileId) {
+        await tx.userProfile.update({ where: { id: userProfileId }, data: { cartJson: {} } });
+      }
+      return order;
+    });
 
     await dispatchNotification({
       type: 'order_confirmation',
-      recipient: addressCheck.sanitized.email,
-      subject: `Order Confirmed (#${String(newOrder._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
-      payload: { orderId: newOrder._id, amount: totalAmount, paymentMethod: 'COD' },
+      recipient: addr.email,
+      subject: `Order Received (${created.orderReference}) — THE UTOPIA RESORT`,
+      payload: { orderReference: created.orderReference, amount: totalAmount, paymentMethod: 'COD' },
     });
 
-    return res.status(201).json({ success: true, message: 'Order Placed', order: newOrder });
+    return res.status(201).json({ success: true, message: 'Order Placed', order: mapOrder(created) });
   } catch (error) {
-    if (error?.code === 11000 && req.body.idempotencyKey) {
-      const existing = await orderModel.findOne({
-        userId: req.user.id,
-        idempotencyKey: String(req.body.idempotencyKey).trim(),
-      });
-      if (existing) {
-        return res.json({ success: true, message: 'Order already placed.', order: existing });
-      }
-    }
     return next(error);
   }
 };
 
-// Place Order via Direct UPI QR Code (manual admin verification — never auto-marked paid)
 const placeOrderUpi = async (req, res, next) => {
   try {
     const addressCheck = validateDeliveryAddress(req.body.address);
     if (!addressCheck.valid) {
       return res.status(400).json({ success: false, message: addressCheck.message });
     }
+    const prisma = getPrisma();
+    const authUserId = req.user.authUserId || req.user.id;
+    const userProfileId = await resolveProfileId(prisma, req);
+    const idempotencyKey = req.body.idempotencyKey ? String(req.body.idempotencyKey).trim().slice(0, 120) : null;
 
-    const idempotencyKey = req.body.idempotencyKey ? String(req.body.idempotencyKey).trim() : undefined;
-    if (idempotencyKey) {
-      const existing = await orderModel.findOne({ userId: req.user.id, idempotencyKey });
+    if (idempotencyKey && userProfileId) {
+      const existing = await prisma.foodOrder.findFirst({
+        where: { userProfileId, idempotencyKey },
+        include: ORDER_INCLUDE,
+      });
       if (existing) {
-        return res.json({ success: true, message: 'Order already placed.', order: existing });
+        return res.json({ success: true, message: 'Order already placed.', order: mapOrder(existing) });
       }
     }
 
@@ -221,15 +148,14 @@ const placeOrderUpi = async (req, res, next) => {
         return res.status(400).json({ success: false, message: utrCheck.message });
       }
       normalizedUtr = utrCheck.value;
-      const duplicateUtr = await orderModel
-        .findOne({
+      const dup = await prisma.foodPayment.findFirst({
+        where: {
           upiTransactionReference: normalizedUtr,
-          paymentStatus: { $in: ['submitted', 'verified'] },
-          status: { $ne: 'Cancelled' },
-        })
-        .select('_id')
-        .lean();
-      if (duplicateUtr) {
+          paymentStatus: { in: ['Submitted', 'Verified'] },
+        },
+        select: { id: true },
+      });
+      if (dup) {
         return res.status(409).json({
           success: false,
           message: 'This UPI transaction reference (UTR) has already been submitted for another order.',
@@ -240,43 +166,68 @@ const placeOrderUpi = async (req, res, next) => {
     const { verifiedItems, subtotal, taxRate, taxAmount, deliveryCharge, totalAmount } =
       await buildAuthoritativeOrderItems(req.body.items);
 
+    const addr = addressCheck.sanitized;
     const now = new Date();
-    const initialPaymentStatus = normalizedUtr ? 'submitted' : 'pending';
-    const historyNote = normalizedUtr
-      ? `UPI UTR ${normalizedUtr} submitted for resort verification`
-      : 'UPI QR order created (awaiting UTR submission)';
+    const initialPaymentStatus = normalizedUtr ? 'Submitted' : 'Pending';
+    const created = await prisma.$transaction(async (tx) => {
+      const order = await tx.foodOrder.create({
+        data: {
+          orderReference: generateOrderReference(),
+          userProfileId,
+          authUserId,
+          customerName: `${addr.firstName} ${addr.lastName}`.trim(),
+          email: addr.email,
+          phone: addr.phone,
+          deliveryStreet: addr.street,
+          deliveryCity: addr.city,
+          deliveryState: addr.state,
+          deliveryZipcode: addr.zipcode,
+          deliveryCountry: addr.country,
+          subtotal: subtotal.toFixed(2),
+          taxRate: taxRate.toFixed(2),
+          taxAmount: taxAmount.toFixed(2),
+          discount: '0.00',
+          deliveryCharge: deliveryCharge.toFixed(2),
+          grandTotal: totalAmount.toFixed(2),
+          paymentMethod: 'UPI_QR',
+          paymentStatus: initialPaymentStatus,
+          orderStatus: 'Pending',
+          specialInstructions: String(req.body.specialInstructions || '').trim().slice(0, 500),
+          statusHistoryJson: [
+            {
+              status: 'Pending',
+              updatedAt: now.toISOString(),
+              updatedBy: authUserId,
+              note: normalizedUtr ? `UPI UTR ${normalizedUtr} submitted for verification` : 'Awaiting UTR',
+            },
+          ],
+          idempotencyKey,
+          items: { create: verifiedItems },
+          payments: {
+            create: {
+              paymentMethod: 'UPI_QR',
+              paymentStatus: initialPaymentStatus,
+              amount: totalAmount.toFixed(2),
+              upiTransactionReference: normalizedUtr,
+              submittedAt: normalizedUtr ? now : null,
+            },
+          },
+        },
+        include: ORDER_INCLUDE,
+      });
 
-    const newOrder = new orderModel({
-      orderReference: generateOrderReference(),
-      userId: req.user.id,
-      items: verifiedItems,
-      subtotal,
-      taxRate,
-      taxAmount,
-      deliveryCharge,
-      amount: totalAmount,
-      address: addressCheck.sanitized,
-      specialInstructions: String(req.body.specialInstructions || '').trim().slice(0, 500),
-      payment: false,
-      paymentMethod: 'UPI_QR',
-      paymentStatus: initialPaymentStatus,
-      upiTransactionReference: normalizedUtr,
-      paymentSubmittedAt: normalizedUtr ? now : null,
-      statusHistory: [
-        { status: 'Food Processing', updatedAt: now, updatedBy: req.user.id, note: historyNote },
-      ],
-      idempotencyKey,
+      if (userProfileId) {
+        await tx.userProfile.update({ where: { id: userProfileId }, data: { cartJson: {} } });
+      }
+      return order;
     });
-
-    await newOrder.save();
-    await userModel.findByIdAndUpdate(req.user.id, { cartData: {} });
 
     await dispatchNotification({
       type: 'upi_order_submitted',
-      recipient: addressCheck.sanitized.email,
-      subject: `UPI Order Received (#${String(newOrder._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
+      recipient: addr.email,
+      subject: `UPI Order Received (${created.orderReference}) — THE UTOPIA RESORT`,
       payload: {
-        orderId: newOrder._id,
+        orderReference: created.orderReference,
         amount: totalAmount,
         paymentMethod: 'UPI_QR',
         paymentStatus: initialPaymentStatus,
@@ -289,79 +240,53 @@ const placeOrderUpi = async (req, res, next) => {
       message: isPrototypeMode()
         ? 'Demo UPI QR order submitted successfully. Payment verification is simulated in Prototype Mode.'
         : 'Order submitted. Your UPI payment will be verified by the resort.',
-      order: newOrder,
+      order: mapOrder(created),
     });
   } catch (error) {
-    if (error?.code === 11000) {
-      if (error.keyPattern?.upiTransactionReference || String(error.message || '').includes('uniq_active_upi_utr')) {
-        return res.status(409).json({
-          success: false,
-          message: 'This UPI transaction reference (UTR) has already been submitted for another order.',
-        });
-      }
-      if (req.body.idempotencyKey) {
-        const existing = await orderModel.findOne({
-          userId: req.user.id,
-          idempotencyKey: String(req.body.idempotencyKey).trim(),
-        });
-        if (existing) {
-          return res.json({ success: true, message: 'Order already placed.', order: existing });
-        }
-      }
+    if (error?.code === 'P2002') {
+      return res.status(409).json({
+        success: false,
+        message: 'This UPI transaction reference (UTR) has already been submitted for another order.',
+      });
     }
     return next(error);
   }
 };
 
-// Customer submits or resubmits (after rejection) UPI UTR for an existing UPI_QR order
 const submitUpiPayment = async (req, res, next) => {
   try {
     const { id } = req.params;
-    if (!isValidObjectId(id)) {
-      return res.status(400).json({ success: false, message: 'Invalid order ID.' });
-    }
+    if (!isValidUuid(id)) return res.status(400).json({ success: false, message: 'Invalid order ID.' });
 
     const utrCheck = validateUtr(req.body.upiTransactionReference);
-    if (!utrCheck.valid) {
-      return res.status(400).json({ success: false, message: utrCheck.message });
-    }
+    if (!utrCheck.valid) return res.status(400).json({ success: false, message: utrCheck.message });
 
-    const order = await orderModel.findById(id);
-    if (!order) {
-      return res.status(404).json({ success: false, message: 'Order not found.' });
-    }
-    if (order.userId !== req.user.id) {
+    const prisma = getPrisma();
+    const order = await prisma.foodOrder.findUnique({ where: { id }, include: ORDER_INCLUDE });
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found.' });
+    const authUserId = req.user.authUserId || req.user.id;
+    if (order.authUserId !== authUserId) {
       return res.status(403).json({ success: false, message: 'Not authorized to update payment for this order.' });
     }
     if (order.paymentMethod !== 'UPI_QR') {
       return res.status(400).json({ success: false, message: 'This order does not use UPI QR payment.' });
     }
-    if (order.status === 'Cancelled' || order.status === 'Delivered') {
-      return res.status(400).json({
-        success: false,
-        message: `Cannot submit UPI payment for a ${order.status.toLowerCase()} order.`,
-      });
+    if (['Cancelled', 'Delivered'].includes(order.orderStatus)) {
+      return res.status(400).json({ success: false, message: `Cannot submit UPI payment for a ${order.orderStatus} order.` });
     }
-    if (order.paymentStatus === 'verified' || order.paymentStatus === 'paid') {
-      return res.status(409).json({ success: false, message: 'Payment for this order is already verified.' });
-    }
-    if (order.paymentStatus === 'submitted') {
-      return res.status(409).json({
-        success: false,
-        message: 'A UPI transaction reference has already been submitted and is awaiting verification.',
-      });
+    if (order.paymentStatus === 'Verified') {
+      return res.status(409).json({ success: false, message: 'Payment is already verified.' });
     }
 
-    const duplicateUtr = await orderModel
-      .findOne({
-        _id: { $ne: id },
+    const dup = await prisma.foodPayment.findFirst({
+      where: {
+        orderId: { not: id },
         upiTransactionReference: utrCheck.value,
-        paymentStatus: { $in: ['submitted', 'verified'] },
-        status: { $ne: 'Cancelled' },
-      })
-      .select('_id')
-      .lean();
-    if (duplicateUtr) {
+        paymentStatus: { in: ['Submitted', 'Verified'] },
+      },
+      select: { id: true },
+    });
+    if (dup) {
       return res.status(409).json({
         success: false,
         message: 'This UPI transaction reference (UTR) has already been submitted for another order.',
@@ -369,89 +294,71 @@ const submitUpiPayment = async (req, res, next) => {
     }
 
     const now = new Date();
-    const updated = await orderModel.findOneAndUpdate(
-      {
-        _id: id,
-        userId: req.user.id,
-        paymentMethod: 'UPI_QR',
-        paymentStatus: { $in: ['pending', 'rejected'] },
-        status: { $nin: ['Cancelled', 'Delivered'] },
-      },
-      {
-        $set: {
-          upiTransactionReference: utrCheck.value,
-          paymentStatus: 'submitted',
-          paymentSubmittedAt: now,
-          paymentRejectionReason: '',
-        },
-        $push: {
-          statusHistory: {
-            status: 'UPI Payment Submitted',
-            updatedAt: now,
-            updatedBy: req.user.id,
-            note: `UTR ${utrCheck.value} submitted for verification`,
-          },
-        },
-      },
-      { new: true }
-    );
+    const history = Array.isArray(order.statusHistoryJson) ? [...order.statusHistoryJson] : [];
+    history.push({
+      status: 'UPI Payment Submitted',
+      updatedAt: now.toISOString(),
+      updatedBy: authUserId,
+      note: `UTR ${utrCheck.value} submitted for verification`,
+    });
 
-    if (!updated) {
-      return res.status(409).json({
-        success: false,
-        message: 'Order payment state changed concurrently. Please refresh and try again.',
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.foodPayment.updateMany({
+        where: { orderId: id },
+        data: {
+          upiTransactionReference: utrCheck.value,
+          paymentStatus: 'Submitted',
+          submittedAt: now,
+          rejectionReason: '',
+        },
       });
-    }
+      return tx.foodOrder.update({
+        where: { id },
+        data: { paymentStatus: 'Submitted', statusHistoryJson: history },
+        include: ORDER_INCLUDE,
+      });
+    });
 
     return res.json({
       success: true,
-      message: isPrototypeMode()
-        ? 'Demo UPI transaction reference submitted for verification.'
-        : 'UPI transaction reference submitted. Your payment will be verified by the resort.',
-      data: updated,
+      message: 'UPI transaction reference submitted for resort verification.',
+      data: mapOrder(updated),
     });
   } catch (error) {
-    if (error?.code === 11000) {
-      return res.status(409).json({
-        success: false,
-        message: 'This UPI transaction reference (UTR) has already been submitted for another order.',
-      });
-    }
     return next(error);
   }
 };
 
-// Admin: List UPI QR orders awaiting or completed verification
 const listUpiPayments = async (req, res, next) => {
   try {
-    const { paymentStatus = 'submitted', search } = req.query;
-    const filter = { paymentMethod: 'UPI_QR' };
-
-    if (paymentStatus && paymentStatus !== 'all' && ['pending', 'submitted', 'verified', 'rejected'].includes(paymentStatus)) {
-      filter.paymentStatus = paymentStatus;
+    const prisma = getPrisma();
+    const { paymentStatus = 'Submitted', search } = req.query;
+    const where = { paymentMethod: 'UPI_QR' };
+    if (paymentStatus && paymentStatus !== 'all') {
+      const cap = String(paymentStatus).charAt(0).toUpperCase() + String(paymentStatus).slice(1).toLowerCase();
+      if (['Pending', 'Submitted', 'Verified', 'Rejected', 'Refunded'].includes(cap)) {
+        where.paymentStatus = cap;
+      }
     }
-
     if (search && String(search).trim()) {
-      const escaped = escapeRegex(String(search).trim());
-      const regex = { $regex: escaped, $options: 'i' };
-      filter.$or = [
-        { upiTransactionReference: regex },
-        { 'address.firstName': regex },
-        { 'address.lastName': regex },
-        { 'address.email': regex },
-        { 'address.phone': regex },
+      const q = String(search).trim();
+      where.OR = [
+        { orderReference: { contains: q, mode: 'insensitive' } },
+        { customerName: { contains: q, mode: 'insensitive' } },
+        { email: { contains: q, mode: 'insensitive' } },
+        { payments: { some: { upiTransactionReference: { contains: q, mode: 'insensitive' } } } },
       ];
     }
 
     const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 25, maxLimit: 100 });
     const [orders, total] = await Promise.all([
-      orderModel.find(filter).sort({ paymentSubmittedAt: -1, createdAt: -1 }).skip(skip).limit(limit),
-      orderModel.countDocuments(filter),
+      prisma.foodOrder.findMany({ where, include: ORDER_INCLUDE, orderBy: { createdAt: 'desc' }, skip, take: limit }),
+      prisma.foodOrder.count({ where }),
     ]);
 
     return res.json({
       success: true,
-      data: orders,
+      data: orders.map(mapOrder),
       pagination: buildPaginationMeta({ page, limit, total }),
     });
   } catch (error) {
@@ -459,403 +366,185 @@ const listUpiPayments = async (req, res, next) => {
   }
 };
 
-// Admin: Atomically verify a submitted UPI QR payment
 const verifyUpiPayment = async (req, res, next) => {
   try {
     const { id } = req.params;
-    if (!isValidObjectId(id)) {
-      return res.status(400).json({ success: false, message: 'Invalid order ID.' });
-    }
-
-    const existing = await orderModel.findById(id);
-    if (!existing) {
-      return res.status(404).json({ success: false, message: 'Order not found.' });
-    }
-    if (existing.paymentMethod !== 'UPI_QR') {
-      return res.status(400).json({ success: false, message: 'Order is not a UPI QR payment.' });
-    }
-    if (existing.status === 'Cancelled') {
-      return res.status(400).json({ success: false, message: 'Cannot verify payment for a cancelled order.' });
-    }
-    if (existing.paymentStatus !== 'submitted') {
-      return res.status(409).json({
-        success: false,
-        message: `Only submitted UPI payments can be verified (current status: ${existing.paymentStatus}).`,
-      });
+    if (!isValidUuid(id)) return res.status(400).json({ success: false, message: 'Invalid order ID.' });
+    const prisma = getPrisma();
+    const existing = await prisma.foodOrder.findUnique({ where: { id }, include: ORDER_INCLUDE });
+    if (!existing) return res.status(404).json({ success: false, message: 'Order not found.' });
+    if (existing.paymentMethod !== 'UPI_QR') return res.status(400).json({ success: false, message: 'Order is not a UPI QR payment.' });
+    if (existing.orderStatus === 'Cancelled') return res.status(400).json({ success: false, message: 'Cannot verify a cancelled order.' });
+    if (existing.paymentStatus !== 'Submitted') {
+      return res.status(409).json({ success: false, message: `Only Submitted UPI payments can be verified (current: ${existing.paymentStatus}).` });
     }
 
     const now = new Date();
-    const updated = await orderModel.findOneAndUpdate(
-      {
-        _id: id,
-        paymentMethod: 'UPI_QR',
-        paymentStatus: 'submitted',
-        status: { $ne: 'Cancelled' },
-      },
-      {
-        $set: {
-          payment: true,
-          paymentStatus: 'verified',
-          paymentVerifiedAt: now,
-          paymentVerifiedBy: req.user.id,
-          paymentVerifiedByEmail: req.user.email || null,
-          paymentRejectionReason: '',
-        },
-        $push: {
-          statusHistory: {
-            status: 'UPI Payment Verified',
-            updatedAt: now,
-            updatedBy: req.user.id,
-            note: `Verified UTR ${existing.upiTransactionReference}`,
-          },
-        },
-      },
-      { new: true }
-    );
+    const history = Array.isArray(existing.statusHistoryJson) ? [...existing.statusHistoryJson] : [];
+    history.push({ status: 'UPI Payment Verified', updatedAt: now.toISOString(), updatedBy: req.user.authUserId || req.user.id });
 
-    if (!updated) {
-      return res.status(409).json({
-        success: false,
-        message: 'Payment was already processed concurrently.',
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.foodPayment.updateMany({
+        where: { orderId: id },
+        data: { paymentStatus: 'Verified', verifiedAt: now, rejectionReason: '' },
       });
-    }
-
-    if (updated.address?.email) {
-      await dispatchNotification({
-        type: 'upi_payment_verified',
-        recipient: updated.address.email,
-        subject: `UPI Payment Verified (#${String(updated._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
-        payload: { orderId: updated._id, amount: updated.amount, utr: updated.upiTransactionReference },
+      return tx.foodOrder.update({
+        where: { id },
+        data: { paymentStatus: 'Verified', statusHistoryJson: history },
+        include: ORDER_INCLUDE,
       });
-    }
+    });
 
-    return res.json({ success: true, message: 'UPI payment verified.', data: updated });
+    await dispatchNotification({
+      type: 'upi_payment_verified',
+      recipient: updated.email,
+      subject: `UPI Payment Verified (${updated.orderReference}) — THE UTOPIA RESORT`,
+      payload: { orderReference: updated.orderReference, amount: toNum(updated.grandTotal) },
+    });
+
+    return res.json({ success: true, message: 'UPI payment verified.', data: mapOrder(updated) });
   } catch (error) {
     return next(error);
   }
 };
 
-// Admin: Atomically reject a submitted UPI QR payment with mandatory reason
 const rejectUpiPayment = async (req, res, next) => {
   try {
     const { id } = req.params;
     const reason = String(req.body?.reason || '').trim();
-    if (!isValidObjectId(id)) {
-      return res.status(400).json({ success: false, message: 'Invalid order ID.' });
-    }
+    if (!isValidUuid(id)) return res.status(400).json({ success: false, message: 'Invalid order ID.' });
     if (reason.length < 3 || reason.length > 300) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide a clear rejection reason (3–300 characters).',
-      });
+      return res.status(400).json({ success: false, message: 'Please provide a clear rejection reason (3–300 characters).' });
     }
 
-    const existing = await orderModel.findById(id);
-    if (!existing) {
-      return res.status(404).json({ success: false, message: 'Order not found.' });
-    }
-    if (existing.paymentMethod !== 'UPI_QR') {
-      return res.status(400).json({ success: false, message: 'Order is not a UPI QR payment.' });
-    }
-    if (existing.paymentStatus !== 'submitted') {
-      return res.status(409).json({
-        success: false,
-        message: `Only submitted UPI payments can be rejected (current status: ${existing.paymentStatus}).`,
-      });
+    const prisma = getPrisma();
+    const existing = await prisma.foodOrder.findUnique({ where: { id }, include: ORDER_INCLUDE });
+    if (!existing) return res.status(404).json({ success: false, message: 'Order not found.' });
+    if (existing.paymentStatus !== 'Submitted') {
+      return res.status(409).json({ success: false, message: `Only Submitted UPI payments can be rejected (current: ${existing.paymentStatus}).` });
     }
 
     const now = new Date();
-    const updated = await orderModel.findOneAndUpdate(
-      {
-        _id: id,
-        paymentMethod: 'UPI_QR',
-        paymentStatus: 'submitted',
-      },
-      {
-        $set: {
-          payment: false,
-          paymentStatus: 'rejected',
-          paymentVerifiedAt: now,
-          paymentVerifiedBy: req.user.id,
-          paymentVerifiedByEmail: req.user.email || null,
-          paymentRejectionReason: reason,
-        },
-        $push: {
-          statusHistory: {
-            status: 'UPI Payment Rejected',
-            updatedAt: now,
-            updatedBy: req.user.id,
-            note: reason,
-          },
-        },
-      },
-      { new: true }
-    );
+    const history = Array.isArray(existing.statusHistoryJson) ? [...existing.statusHistoryJson] : [];
+    history.push({ status: 'UPI Payment Rejected', updatedAt: now.toISOString(), updatedBy: req.user.authUserId || req.user.id, note: reason });
 
-    if (!updated) {
-      return res.status(409).json({
-        success: false,
-        message: 'Payment was already processed concurrently.',
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.foodPayment.updateMany({
+        where: { orderId: id },
+        data: { paymentStatus: 'Rejected', verifiedAt: now, rejectionReason: reason },
       });
-    }
-
-    if (updated.address?.email) {
-      await dispatchNotification({
-        type: 'upi_payment_rejected',
-        recipient: updated.address.email,
-        subject: `UPI Payment Needs Attention (#${String(updated._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
-        payload: { orderId: updated._id, reason },
+      return tx.foodOrder.update({
+        where: { id },
+        data: { paymentStatus: 'Rejected', statusHistoryJson: history },
+        include: ORDER_INCLUDE,
       });
-    }
+    });
 
-    return res.json({ success: true, message: 'UPI payment rejected.', data: updated });
+    await dispatchNotification({
+      type: 'upi_payment_rejected',
+      recipient: updated.email,
+      subject: `UPI Payment Needs Attention (${updated.orderReference}) — THE UTOPIA RESORT`,
+      payload: { orderReference: updated.orderReference, reason },
+    });
+
+    return res.json({ success: true, message: 'UPI payment rejected.', data: mapOrder(updated) });
   } catch (error) {
     return next(error);
   }
 };
 
-// Verify Stripe Payment (authenticated owner + mandatory Stripe session verification)
-const verifyOrder = async (req, res, next) => {
-  try {
-    const { orderId, success, session_id } = req.body;
-    if (!orderId || !isValidObjectId(orderId) || typeof success === 'undefined') {
-      return res.status(400).json({ success: false, message: 'Invalid verification request.' });
-    }
-
-    const order = await orderModel.findById(orderId);
-    if (!order) {
-      return res.status(404).json({ success: false, message: 'Order not found.' });
-    }
-
-    if (order.userId !== req.user.id && req.user.role !== 'admin') {
-      return res.status(403).json({ success: false, message: 'Not authorized to verify this order.' });
-    }
-
-    if (order.payment && order.paymentStatus === 'paid') {
-      return res.json({ success: true, message: 'Paid' });
-    }
-
-    if (success === 'true' || success === true) {
-      const stripe = getStripe();
-      if (!stripe || !session_id) {
-        return res.status(400).json({
-          success: false,
-          message: 'Payment verification requires a valid Stripe checkout session.',
-        });
-      }
-
-      const session = await stripe.checkout.sessions.retrieve(session_id);
-      const sessionOrderId = session.client_reference_id || session.metadata?.orderId;
-      const expectedAmountPaise = Math.round(order.amount * 100);
-      const currencyOk = !session.currency || String(session.currency).toLowerCase() === CURRENCY;
-      const amountOk =
-        typeof session.amount_total !== 'number' || session.amount_total === expectedAmountPaise;
-
-      if (
-        sessionOrderId !== orderId ||
-        order.stripeSessionId !== session_id ||
-        session.payment_status !== 'paid' ||
-        !currencyOk ||
-        !amountOk
-      ) {
-        return res.status(400).json({ success: false, message: 'Payment could not be verified.' });
-      }
-
-      // Atomic transition prevents duplicate notifications when racing with Stripe webhook
-      const updated = await orderModel.findOneAndUpdate(
-        { _id: orderId, paymentStatus: { $ne: 'paid' } },
-        {
-          $set: { payment: true, paymentStatus: 'paid' },
-          $push: {
-            statusHistory: {
-              status: 'Payment Verified (Stripe)',
-              updatedAt: new Date(),
-              updatedBy: req.user.id,
-            },
-          },
-        },
-        { new: true }
-      );
-
-      if (updated && updated.address?.email) {
-        await dispatchNotification({
-          type: 'order_paid',
-          recipient: updated.address.email,
-          subject: `Payment Received (#${String(updated._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
-          payload: { orderId: updated._id, amount: updated.amount, paymentMethod: 'Stripe' },
-        });
-      }
-
-      return res.json({ success: true, message: 'Paid' });
-    }
-
-    // Cancelled checkout: atomic guard preserves paid orders & audit trail
-    await orderModel.findOneAndUpdate(
-      { _id: orderId, payment: false, status: 'Food Processing' },
-      {
-        $set: {
-          paymentStatus: 'cancelled',
-          status: 'Cancelled',
-          cancelledAt: new Date(),
-          cancellationReason: 'Checkout cancelled by customer',
-          cancelledBy: req.user.id,
-        },
-        $push: {
-          statusHistory: {
-            status: 'Cancelled',
-            updatedAt: new Date(),
-            updatedBy: req.user.id,
-            note: 'Checkout cancelled',
-          },
-        },
-      }
-    );
-    return res.json({ success: false, message: 'Payment was cancelled.' });
-  } catch (error) {
-    return next(error);
-  }
+const verifyOrder = async (_req, res) => {
+  return res.status(400).json({ success: false, message: 'Stripe verification is disabled in Prototype Mode.' });
 };
 
-// Signed Stripe Webhook Handler (idempotent)
 const stripeWebhook = async (req, res) => {
-  const stripe = getStripe();
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!stripe || !webhookSecret) {
-    return res.status(503).json({ success: false, message: 'Stripe webhook is not configured.' });
-  }
-
-  const signature = req.headers['stripe-signature'];
-  let event;
   try {
-    event = stripe.webhooks.constructEvent(req.body, signature, webhookSecret);
-  } catch (err) {
-    return res.status(400).json({ success: false, message: `Webhook signature error: ${err.message}` });
-  }
-
-  try {
-    await processStripeWebhookEvent(event);
+    await processStripeWebhookEvent(req.body);
     return res.json({ received: true });
   } catch {
     return res.status(500).json({ success: false, message: 'Webhook processing failed.' });
   }
 };
 
-// Get single order (owner or admin)
 const getOrderById = async (req, res, next) => {
   try {
     const { id } = req.params;
-    if (!isValidObjectId(id)) {
-      return res.status(400).json({ success: false, message: 'Invalid order ID.' });
-    }
-    const order = await orderModel.findById(id);
-    if (!order) {
-      return res.status(404).json({ success: false, message: 'Order not found.' });
-    }
-    if (order.userId !== req.user.id && req.user.role !== 'admin') {
+    if (!isValidUuid(id)) return res.status(400).json({ success: false, message: 'Invalid order ID.' });
+    const prisma = getPrisma();
+    const order = await prisma.foodOrder.findUnique({ where: { id }, include: ORDER_INCLUDE });
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found.' });
+    const authUserId = req.user.authUserId || req.user.id;
+    if (order.authUserId !== authUserId && req.user.role !== 'admin') {
       return res.status(403).json({ success: false, message: 'Not authorized to view this order.' });
     }
-    return res.json({ success: true, data: order });
+    return res.json({ success: true, data: mapOrder(order) });
   } catch (error) {
     return next(error);
   }
 };
 
-// Cancel order (customer can cancel while Food Processing; admin can cancel any non-Delivered order)
 const cancelOrder = async (req, res, next) => {
   try {
     const { id } = req.params;
-    if (!isValidObjectId(id)) {
-      return res.status(400).json({ success: false, message: 'Invalid order ID.' });
-    }
+    if (!isValidUuid(id)) return res.status(400).json({ success: false, message: 'Invalid order ID.' });
+    const prisma = getPrisma();
+    const order = await prisma.foodOrder.findUnique({ where: { id }, include: ORDER_INCLUDE });
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found.' });
 
-    const order = await orderModel.findById(id);
-    if (!order) {
-      return res.status(404).json({ success: false, message: 'Order not found.' });
-    }
-
+    const authUserId = req.user.authUserId || req.user.id;
     const isAdmin = req.user.role === 'admin';
-    if (order.userId !== req.user.id && !isAdmin) {
+    if (order.authUserId !== authUserId && !isAdmin) {
       return res.status(403).json({ success: false, message: 'Not authorized to cancel this order.' });
     }
-
-    if (order.status === 'Cancelled') {
-      return res.status(400).json({ success: false, message: 'Order is already cancelled.' });
+    if (['Cancelled', 'Delivered'].includes(order.orderStatus)) {
+      return res.status(400).json({ success: false, message: `Order is already ${order.orderStatus}.` });
     }
-    if (order.status === 'Delivered') {
-      return res.status(400).json({ success: false, message: 'Delivered orders cannot be cancelled.' });
-    }
-    if (!isAdmin && order.status !== 'Food Processing') {
-      return res.status(400).json({
-        success: false,
-        message: 'Order can only be cancelled while it is still being processed.',
-      });
+    if (!isAdmin && !['Pending', 'Confirmed'].includes(order.orderStatus)) {
+      return res.status(400).json({ success: false, message: 'Order can only be cancelled while Pending or Confirmed.' });
     }
 
     const reason = String(req.body?.reason || 'Cancelled by request').trim().slice(0, 300);
-    const allowedStatusesForCancel = isAdmin
-      ? ['Food Processing', 'Out for delivery']
-      : ['Food Processing'];
+    const now = new Date();
+    const history = Array.isArray(order.statusHistoryJson) ? [...order.statusHistoryJson] : [];
+    history.push({ status: 'Cancelled', updatedAt: now.toISOString(), updatedBy: authUserId, note: reason });
 
-    const setFields = {
-      status: 'Cancelled',
-      cancelledAt: new Date(),
-      cancellationReason: reason,
-      cancelledBy: req.user.id,
-    };
-    if (!order.payment) {
-      setFields.paymentStatus = 'cancelled';
-    }
-
-    // Atomic conditional update prevents race between customer cancel and admin dispatch
-    const updated = await orderModel.findOneAndUpdate(
-      { _id: id, status: { $in: allowedStatusesForCancel } },
-      {
-        $set: setFields,
-        $push: {
-          statusHistory: {
-            status: 'Cancelled',
-            updatedAt: new Date(),
-            updatedBy: req.user.id,
-            note: reason,
-          },
-        },
+    const updated = await prisma.foodOrder.update({
+      where: { id },
+      data: {
+        orderStatus: 'Cancelled',
+        cancelledAt: now,
+        cancellationReason: reason,
+        statusHistoryJson: history,
       },
-      { new: true }
-    );
+      include: ORDER_INCLUDE,
+    });
 
-    if (!updated) {
-      return res.status(409).json({
-        success: false,
-        message: 'Order status changed concurrently and can no longer be cancelled.',
-      });
-    }
+    await dispatchNotification({
+      type: 'order_cancelled',
+      recipient: updated.email,
+      subject: `Order Cancelled (${updated.orderReference}) — THE UTOPIA RESORT`,
+      payload: { orderReference: updated.orderReference, reason },
+    });
 
-    if (updated.address?.email) {
-      await dispatchNotification({
-        type: 'order_cancelled',
-        recipient: updated.address.email,
-        subject: `Order Cancelled (#${String(updated._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
-        payload: { orderId: updated._id, reason },
-      });
-    }
-
-    return res.json({ success: true, message: 'Order cancelled.', data: updated });
+    return res.json({ success: true, message: 'Order cancelled.', data: mapOrder(updated) });
   } catch (error) {
     return next(error);
   }
 };
 
-// Customer's own order history (with optional pagination)
 const userOrders = async (req, res, next) => {
   try {
+    const prisma = getPrisma();
+    const authUserId = req.user.authUserId || req.user.id;
     const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 50, maxLimit: 100 });
+    const where = { authUserId };
     const [orders, total] = await Promise.all([
-      orderModel.find({ userId: req.user.id }).sort({ date: -1, createdAt: -1 }).skip(skip).limit(limit),
-      orderModel.countDocuments({ userId: req.user.id }),
+      prisma.foodOrder.findMany({ where, include: ORDER_INCLUDE, orderBy: { createdAt: 'desc' }, skip, take: limit }),
+      prisma.foodOrder.count({ where }),
     ]);
     return res.json({
       success: true,
-      data: orders,
+      data: orders.map(mapOrder),
       pagination: buildPaginationMeta({ page, limit, total }),
     });
   } catch (error) {
@@ -863,59 +552,55 @@ const userOrders = async (req, res, next) => {
   }
 };
 
-const buildAdminOrderFilter = (query = {}) => {
+const buildAdminOrderWhere = (query = {}) => {
   const { status, search, startDate, endDate, paymentMethod, paymentStatus } = query;
-  const filter = {};
-
+  const where = {};
   if (status && status !== 'All' && VALID_ORDER_STATUSES.includes(status)) {
-    filter.status = status;
+    where.orderStatus = toPrismaOrderStatus(status);
   }
   if (paymentMethod && paymentMethod !== 'All' && ['COD', 'UPI_QR', 'Stripe'].includes(paymentMethod)) {
-    filter.paymentMethod = paymentMethod;
+    where.paymentMethod = paymentMethod;
   }
   if (paymentStatus && paymentStatus !== 'All') {
-    const lower = String(paymentStatus).toLowerCase();
-    if (['pending', 'submitted', 'verified', 'rejected', 'paid', 'failed', 'cancelled', 'refunded'].includes(lower)) {
-      filter.paymentStatus = { $in: [lower, lower.charAt(0).toUpperCase() + lower.slice(1)] };
+    const cap = String(paymentStatus).charAt(0).toUpperCase() + String(paymentStatus).slice(1).toLowerCase();
+    if (['Pending', 'Submitted', 'Verified', 'Rejected', 'Refunded'].includes(cap)) {
+      where.paymentStatus = cap;
+    } else if (cap === 'Paid') {
+      where.paymentStatus = 'Verified';
     }
   }
-
   const dateRange = parseDateRangeFilter(startDate, endDate);
   if (dateRange) {
-    filter.date = dateRange;
+    where.createdAt = {
+      ...(dateRange.$gte ? { gte: dateRange.$gte } : {}),
+      ...(dateRange.$lte ? { lte: dateRange.$lte } : {}),
+    };
   }
-
   if (search && String(search).trim()) {
-    const escaped = escapeRegex(String(search).trim());
-    const regex = { $regex: escaped, $options: 'i' };
-    filter.$or = [
-      { orderReference: regex },
-      { upiTransactionReference: regex },
-      { 'address.firstName': regex },
-      { 'address.lastName': regex },
-      { 'address.phone': regex },
-      { 'address.email': regex },
-      { 'items.name': regex },
+    const q = String(search).trim();
+    where.OR = [
+      { orderReference: { contains: q, mode: 'insensitive' } },
+      { customerName: { contains: q, mode: 'insensitive' } },
+      { email: { contains: q, mode: 'insensitive' } },
+      { phone: { contains: q, mode: 'insensitive' } },
+      { payments: { some: { upiTransactionReference: { contains: q, mode: 'insensitive' } } } },
     ];
   }
-
-  return filter;
+  return where;
 };
 
-// Admin: List all orders with search, status/payment filters, date filter, and pagination
 const listOrders = async (req, res, next) => {
   try {
-    const filter = buildAdminOrderFilter(req.query);
+    const prisma = getPrisma();
+    const where = buildAdminOrderWhere(req.query);
     const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 20, maxLimit: 100 });
-
     const [orders, total] = await Promise.all([
-      orderModel.find(filter).sort({ date: -1, createdAt: -1 }).skip(skip).limit(limit),
-      orderModel.countDocuments(filter),
+      prisma.foodOrder.findMany({ where, include: ORDER_INCLUDE, orderBy: { createdAt: 'desc' }, skip, take: limit }),
+      prisma.foodOrder.count({ where }),
     ]);
-
     return res.json({
       success: true,
-      data: orders,
+      data: orders.map(mapOrder),
       pagination: buildPaginationMeta({ page, limit, total }),
     });
   } catch (error) {
@@ -923,32 +608,21 @@ const listOrders = async (req, res, next) => {
   }
 };
 
-// Admin: Export filtered food orders to CSV (formula-injection safe)
 const exportOrdersCsv = async (req, res, next) => {
   try {
-    const filter = buildAdminOrderFilter(req.query);
-    const rows = await orderModel.find(filter).sort({ date: -1, createdAt: -1 }).limit(5000).lean();
-    const csv = toCsv(rows, [
-      {
-        key: 'orderReference',
-        header: 'Order Reference',
-        format: (r) => r.orderReference || `#${String(r._id).slice(-8).toUpperCase()}`,
-      },
-      {
-        key: 'customer',
-        header: 'Customer',
-        format: (r) => `${r.address?.firstName || ''} ${r.address?.lastName || ''}`.trim(),
-      },
+    const prisma = getPrisma();
+    const where = buildAdminOrderWhere(req.query);
+    const rows = await prisma.foodOrder.findMany({ where, include: ORDER_INCLUDE, orderBy: { createdAt: 'desc' }, take: 5000 });
+    const mapped = rows.map(mapOrder);
+    const csv = toCsv(mapped, [
+      { key: 'orderReference', header: 'Order Reference' },
+      { key: 'customer', header: 'Customer', format: (r) => `${r.address?.firstName || ''} ${r.address?.lastName || ''}`.trim() },
       { key: 'email', header: 'Email', format: (r) => r.address?.email || '' },
       { key: 'phone', header: 'Phone', format: (r) => r.address?.phone || '' },
-      {
-        key: 'items',
-        header: 'Items',
-        format: (r) => (r.items || []).map((i) => `${i.name} x${i.quantity}`).join('; '),
-      },
+      { key: 'items', header: 'Items', format: (r) => (r.items || []).map((i) => `${i.name} x${i.quantity}`).join('; ') },
       { key: 'subtotal', header: 'Subtotal (INR)' },
       { key: 'taxAmount', header: 'Tax (INR)' },
-      { key: 'discount', header: 'Discount (INR)', format: (r) => r.discount || 0 },
+      { key: 'discount', header: 'Discount (INR)' },
       { key: 'deliveryCharge', header: 'Delivery (INR)' },
       { key: 'amount', header: 'Grand Total (INR)' },
       { key: 'paymentMethod', header: 'Payment Method' },
@@ -966,133 +640,104 @@ const exportOrdersCsv = async (req, res, next) => {
   }
 };
 
-// Admin: Save internal notes on an order and record in statusHistory
 const addOrderNote = async (req, res, next) => {
   try {
     const { id } = req.params;
     const note = String(req.body?.note || req.body?.adminNotes || '').trim().slice(0, 600);
-    if (!isValidObjectId(id)) {
-      return res.status(400).json({ success: false, message: 'Invalid order ID.' });
-    }
-    if (!note) {
-      return res.status(400).json({ success: false, message: 'Internal note text is required.' });
-    }
+    if (!isValidUuid(id)) return res.status(400).json({ success: false, message: 'Invalid order ID.' });
+    if (!note) return res.status(400).json({ success: false, message: 'Internal note text is required.' });
 
-    const updated = await orderModel.findByIdAndUpdate(
-      id,
-      {
-        $set: { adminNotes: note },
-        $push: {
-          statusHistory: {
-            status: 'Internal Note',
-            updatedAt: new Date(),
-            updatedBy: req.user.id,
-            note,
-          },
-        },
-      },
-      { new: true }
-    );
-    if (!updated) {
-      return res.status(404).json({ success: false, message: 'Order not found.' });
-    }
-    return res.json({ success: true, message: 'Internal note saved.', data: updated });
+    const prisma = getPrisma();
+    const existing = await prisma.foodOrder.findUnique({ where: { id } });
+    if (!existing) return res.status(404).json({ success: false, message: 'Order not found.' });
+
+    const history = Array.isArray(existing.statusHistoryJson) ? [...existing.statusHistoryJson] : [];
+    history.push({ status: 'Internal Note', updatedAt: new Date().toISOString(), updatedBy: req.user.authUserId || req.user.id, note });
+
+    const updated = await prisma.foodOrder.update({
+      where: { id },
+      data: { adminNotes: note, statusHistoryJson: history },
+      include: ORDER_INCLUDE,
+    });
+    return res.json({ success: true, message: 'Internal note saved.', data: mapOrder(updated) });
   } catch (error) {
     return next(error);
   }
 };
 
-// Admin: Update order status with lifecycle validation & notifications
 const updateStatus = async (req, res, next) => {
   try {
     const orderId = req.body.orderId || req.params.id;
     const { status, note } = req.body;
-    if (!orderId || !isValidObjectId(orderId)) {
-      return res.status(400).json({ success: false, message: 'Valid orderId is required.' });
-    }
-    if (!VALID_ORDER_STATUSES.includes(status)) {
-      return res.status(400).json({ success: false, message: 'Invalid order status.' });
+    if (!orderId || !isValidUuid(orderId)) return res.status(400).json({ success: false, message: 'Valid orderId is required.' });
+    if (!VALID_ORDER_STATUSES.includes(status)) return res.status(400).json({ success: false, message: 'Invalid order status.' });
+
+    const prisma = getPrisma();
+    const existing = await prisma.foodOrder.findUnique({ where: { id: orderId }, include: ORDER_INCLUDE });
+    if (!existing) return res.status(404).json({ success: false, message: 'Order not found.' });
+    if (!isStatusTransitionAllowed(existing.orderStatus, status)) {
+      return res.status(400).json({ success: false, message: `Cannot transition order from "${existing.orderStatus}" to "${status}".` });
     }
 
-    const order = await orderModel.findById(orderId);
-    if (!order) {
-      return res.status(404).json({ success: false, message: 'Order not found.' });
-    }
-    if (!isStatusTransitionAllowed(order.status, status)) {
-      return res.status(400).json({
-        success: false,
-        message: `Cannot transition order from "${order.status}" to "${status}".`,
-      });
-    }
+    const nextEnum = toPrismaOrderStatus(status);
+    const now = new Date();
+    const history = Array.isArray(existing.statusHistoryJson) ? [...existing.statusHistoryJson] : [];
+    history.push({ status, updatedAt: now.toISOString(), updatedBy: req.user.authUserId || req.user.id, note: note ? String(note).trim().slice(0, 200) : '' });
 
-    const previousStatus = order.status;
-    const setFields = { status };
-    if (status === 'Delivered' && order.paymentMethod !== 'UPI_QR') {
-      setFields.payment = true;
-      setFields.paymentStatus = 'paid';
-    } else if (status === 'Cancelled') {
-      setFields.cancelledAt = new Date();
-      setFields.cancelledBy = req.user.id;
-      if (!order.payment) setFields.paymentStatus = 'cancelled';
-    }
-
-    // Optimistic atomic transition guard prevents concurrent conflicting admin updates
-    const updated = await orderModel.findOneAndUpdate(
-      { _id: orderId, status: previousStatus },
-      {
-        $set: setFields,
-        $push: {
-          statusHistory: {
-            status,
-            updatedAt: new Date(),
-            updatedBy: req.user.id,
-            note: note ? String(note).trim().slice(0, 200) : '',
-          },
+    const markCodPaid = nextEnum === 'Delivered' && existing.paymentMethod === 'COD';
+    const updated = await prisma.$transaction(async (tx) => {
+      if (markCodPaid) {
+        await tx.foodPayment.updateMany({ where: { orderId }, data: { paymentStatus: 'Verified', verifiedAt: now } });
+      }
+      return tx.foodOrder.update({
+        where: { id: orderId },
+        data: {
+          orderStatus: nextEnum,
+          ...(markCodPaid ? { paymentStatus: 'Verified' } : {}),
+          ...(nextEnum === 'Cancelled' ? { cancelledAt: now } : {}),
+          statusHistoryJson: history,
         },
-      },
-      { new: true }
-    );
-
-    if (!updated) {
-      return res.status(409).json({
-        success: false,
-        message: 'Order was updated concurrently by another request. Please refresh and retry.',
+        include: ORDER_INCLUDE,
       });
-    }
+    });
 
-    if (updated.address?.email && ['Out for delivery', 'Delivered', 'Cancelled'].includes(status)) {
+    if (['OutForDelivery', 'Delivered', 'Cancelled'].includes(nextEnum)) {
       await dispatchNotification({
         type: 'order_status_update',
-        recipient: updated.address.email,
-        subject: `Order ${status} (#${String(updated._id).slice(-6).toUpperCase()}) — THE UTOPIA RESORT`,
-        payload: { orderId: updated._id, status },
+        recipient: updated.email,
+        subject: `Order ${status} (${updated.orderReference}) — THE UTOPIA RESORT`,
+        payload: { orderReference: updated.orderReference, status },
       });
     }
 
-    return res.json({ success: true, message: 'Status Updated', data: updated });
+    return res.json({ success: true, message: 'Status Updated', data: mapOrder(updated) });
   } catch (error) {
     return next(error);
   }
 };
 
-// Admin: Real operational order metrics from MongoDB (with optional date filtering)
 const getOrderAnalytics = async (req, res, next) => {
   try {
+    const prisma = getPrisma();
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
-    const filter = {};
     const dateRange = parseDateRangeFilter(req.query?.startDate, req.query?.endDate);
-    if (dateRange) filter.date = dateRange;
+    const where = dateRange
+      ? {
+          createdAt: {
+            ...(dateRange.$gte ? { gte: dateRange.$gte } : {}),
+            ...(dateRange.$lte ? { lte: dateRange.$lte } : {}),
+          },
+        }
+      : {};
 
-    const [allOrders, recentOrders] = await Promise.all([
-      orderModel.find(filter).select('amount status date payment paymentStatus paymentMethod items'),
-      orderModel.find(filter).sort({ date: -1, createdAt: -1 }).limit(6),
+    const [orders, recent] = await Promise.all([
+      prisma.foodOrder.findMany({ where, include: { items: true } }),
+      prisma.foodOrder.findMany({ where, include: ORDER_INCLUDE, orderBy: { createdAt: 'desc' }, take: 6 }),
     ]);
 
     let totalSales = 0;
-    let paidRevenue = 0;
-    let codSales = 0;
     let codCollectedRevenue = 0;
     let codPendingRevenue = 0;
     let verifiedUpiSales = 0;
@@ -1106,79 +751,57 @@ const getOrderAnalytics = async (req, res, next) => {
     let cancelledOrders = 0;
     const itemCounts = new Map();
 
-    for (const order of allOrders) {
-      const amount = Number(order.amount || 0);
-      const lowerPayStatus = String(order.paymentStatus || '').toLowerCase();
-      if (order.status !== 'Cancelled') {
-        totalSales += amount;
-        const isPaidOrVerified =
-          order.payment === true || lowerPayStatus === 'paid' || lowerPayStatus === 'verified';
-        if (isPaidOrVerified) {
-          paidRevenue += amount;
-        }
-        if (order.paymentMethod === 'UPI_QR') {
-          if (order.payment === true || lowerPayStatus === 'verified') {
-            verifiedUpiSales += amount;
-          } else if (['pending', 'submitted'].includes(lowerPayStatus)) {
-            pendingUpiSales += amount;
-          } else if (lowerPayStatus === 'rejected') {
-            rejectedUpiSales += amount;
-          }
-        } else if (order.paymentMethod === 'Stripe') {
-          if (isPaidOrVerified) paidStripeSales += amount;
-          codSales += amount;
-        } else {
-          codSales += amount;
-          if (isPaidOrVerified) {
-            codCollectedRevenue += amount;
-          } else {
-            codPendingRevenue += amount;
-          }
-        }
-      } else {
+    for (const o of orders) {
+      const amount = toNum(o.grandTotal);
+      if (o.createdAt >= startOfToday) todaysOrders += 1;
+      if (o.orderStatus === 'Cancelled') {
         cancelledOrders += 1;
+        continue;
       }
-      if (order.date && new Date(order.date) >= startOfToday) {
-        todaysOrders += 1;
-      }
-      if (order.status === 'Delivered') {
-        completedOrders += 1;
-      } else if (['Preparing', 'Ready', 'Food Processing'].includes(order.status)) {
+      totalSales += amount;
+      if (o.orderStatus === 'Delivered') completedOrders += 1;
+      else if (['Preparing', 'Ready'].includes(o.orderStatus)) {
         preparingOrders += 1;
         pendingOrders += 1;
-      } else if (order.status !== 'Cancelled') {
+      } else {
         pendingOrders += 1;
       }
-      for (const item of order.items || []) {
-        if (!item?.name) continue;
-        const prev = itemCounts.get(item.name) || { name: item.name, quantity: 0, revenue: 0 };
-        prev.quantity += Number(item.quantity || 1);
-        prev.revenue += Number(item.price || 0) * Number(item.quantity || 1);
-        itemCounts.set(item.name, prev);
+
+      if (o.paymentMethod === 'UPI_QR') {
+        if (o.paymentStatus === 'Verified') verifiedUpiSales += amount;
+        else if (['Pending', 'Submitted'].includes(o.paymentStatus)) pendingUpiSales += amount;
+        else if (o.paymentStatus === 'Rejected') rejectedUpiSales += amount;
+      } else if (o.paymentMethod === 'Stripe') {
+        if (o.paymentStatus === 'Verified') paidStripeSales += amount;
+      } else {
+        if (o.paymentStatus === 'Verified') codCollectedRevenue += amount;
+        else codPendingRevenue += amount;
+      }
+
+      for (const it of o.items || []) {
+        const prev = itemCounts.get(it.itemName) || { name: it.itemName, quantity: 0, revenue: 0 };
+        prev.quantity += it.quantity;
+        prev.revenue += toNum(it.lineTotal);
+        itemCounts.set(it.itemName, prev);
       }
     }
 
-    const totalCollectedRevenue = Number(
-      (codCollectedRevenue + verifiedUpiSales + paidStripeSales).toFixed(2)
-    );
-
-    const popularItems = Array.from(itemCounts.values())
-      .sort((a, b) => b.quantity - a.quantity)
-      .slice(0, 5);
+    const totalCollectedRevenue = Number((codCollectedRevenue + verifiedUpiSales + paidStripeSales).toFixed(2));
+    const popularItems = Array.from(itemCounts.values()).sort((a, b) => b.quantity - a.quantity).slice(0, 5);
 
     return res.json({
       success: true,
       data: {
-        totalOrders: allOrders.length,
+        totalOrders: orders.length,
         todaysOrders,
         pendingOrders,
         preparingOrders,
         completedOrders,
         cancelledOrders,
         totalSales: Number(totalSales.toFixed(2)),
-        paidRevenue: Number(paidRevenue.toFixed(2)),
+        paidRevenue: totalCollectedRevenue,
         totalCollectedRevenue,
-        codSales: Number(codSales.toFixed(2)),
+        codSales: Number((codCollectedRevenue + codPendingRevenue).toFixed(2)),
         codCollectedRevenue: Number(codCollectedRevenue.toFixed(2)),
         codPendingRevenue: Number(codPendingRevenue.toFixed(2)),
         verifiedUpiSales: Number(verifiedUpiSales.toFixed(2)),
@@ -1186,7 +809,7 @@ const getOrderAnalytics = async (req, res, next) => {
         pendingUpiSales: Number(pendingUpiSales.toFixed(2)),
         pendingUpiPayments: Number(pendingUpiSales.toFixed(2)),
         rejectedUpiSales: Number(rejectedUpiSales.toFixed(2)),
-        recentOrders,
+        recentOrders: recent.map(mapOrder),
         popularItems,
       },
     });
