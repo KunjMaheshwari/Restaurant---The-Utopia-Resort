@@ -237,7 +237,7 @@ const Home = () => {
             <SectionHeading
               eyebrow="Visual Chronicle"
               title="Glimpses of THE UTOPIA RESORT"
-              subtitle="Authentic photography of our architecture, rooms, pure vegetarian restaurant, swimming pool, and celebration venues."
+              subtitle="Curated preview imagery showcasing heritage-inspired architecture, rooms, pure vegetarian dining, swimming pool, and celebration spaces."
             />
           </Reveal>
           <div className="home-gallery-preview">
