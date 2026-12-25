@@ -223,15 +223,31 @@ export const createRoomBooking = async ({ data, user }) => {
     let bookingMode = 'booking_request';
     if (availRows.length > 0) {
       bookingMode = 'live_inventory';
-      for (const row of availRows) {
+      // Sort deterministically by date/id to avoid deadlocks across overlapping multi-night stays
+      const orderedRows = [...availRows].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+      for (const row of orderedRows) {
         const remaining = row.totalRooms - row.blockedRooms - row.reservedRooms;
         if (row.isBlocked || remaining < data.numberOfRooms) {
           throw conflict(`Insufficient room availability for ${data.roomCategory} on ${row.date.toISOString().slice(0, 10)}.`);
         }
-        await tx.roomAvailability.update({
-          where: { id: row.id },
-          data: { reservedRooms: { increment: data.numberOfRooms } },
-        });
+        if (typeof tx.$executeRaw === 'function') {
+          // Atomic conditional increment prevents overbooking under concurrent READ COMMITTED txns
+          const affected = await tx.$executeRaw`
+            UPDATE room_availability
+            SET reserved_rooms = reserved_rooms + ${data.numberOfRooms}
+            WHERE id = ${row.id}::uuid
+              AND is_blocked = false
+              AND (total_rooms - blocked_rooms - reserved_rooms) >= ${data.numberOfRooms}
+          `;
+          if (Number(affected) === 0) {
+            throw conflict(`Insufficient room availability for ${data.roomCategory} on ${row.date.toISOString().slice(0, 10)}.`);
+          }
+        } else {
+          await tx.roomAvailability.update({
+            where: { id: row.id },
+            data: { reservedRooms: { increment: data.numberOfRooms } },
+          });
+        }
       }
     }
 
@@ -474,7 +490,12 @@ export const updateAdminBookingStatus = async ({ id, nextStatus, adminNotes, use
   }
 
   const nextEnum = toPrismaBookingStatus(nextStatus);
-  const shouldRelease = ['Rejected', 'Cancelled'].includes(nextEnum) && existing.bookingMode === 'live_inventory';
+  // Guard against double-releasing inventory on idempotent Cancelled→Cancelled or Rejected→Rejected transitions
+  const alreadyReleased = ['Rejected', 'Cancelled'].includes(existing.bookingStatus);
+  const shouldRelease =
+    !alreadyReleased &&
+    ['Rejected', 'Cancelled'].includes(nextEnum) &&
+    existing.bookingMode === 'live_inventory';
   const stayDates = enumerateStayDates(
     existing.checkIn.toISOString().slice(0, 10),
     existing.checkOut.toISOString().slice(0, 10)
