@@ -15,11 +15,13 @@ const ProfilePage = () => {
   const [history, setHistory] = useState({
     orders: [],
     reservations: [],
+    roomBookings: [],
     stayInquiries: [],
     eventInquiries: [],
   });
   const [loading, setLoading] = useState(Boolean(token));
   const [cancellingId, setCancellingId] = useState(null);
+  const [cancellingBookingId, setCancellingBookingId] = useState(null);
   const navigate = useNavigate();
 
   const loadAccountData = useCallback(async () => {
@@ -36,6 +38,7 @@ const ProfilePage = () => {
         setHistory({
           orders: histRes.data.data.orders || [],
           reservations: histRes.data.data.reservations || [],
+          roomBookings: histRes.data.data.roomBookings || [],
           stayInquiries: histRes.data.data.stayInquiries || [],
           eventInquiries: histRes.data.data.eventInquiries || [],
         });
@@ -50,6 +53,27 @@ const ProfilePage = () => {
   useEffect(() => {
     loadAccountData();
   }, [loadAccountData]);
+
+  const handleCancelRoomBooking = async (id) => {
+    setCancellingBookingId(id);
+    try {
+      const res = await axios.post(
+        `${url}/api/room-bookings/${id}/cancel`,
+        { reason: 'Cancelled by guest from profile' },
+        { headers: { Authorization: `Bearer ${token}`, token } }
+      );
+      if (res.data?.success) {
+        toast.success('Room booking cancelled.');
+        await loadAccountData();
+      } else {
+        toast.error(res.data?.message || 'Unable to cancel room booking.');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Unable to cancel room booking.');
+    } finally {
+      setCancellingBookingId(null);
+    }
+  };
 
   const handleCancelReservation = async (id) => {
     setCancellingId(id);
@@ -230,6 +254,50 @@ const ProfilePage = () => {
                           onClick={() => handleCancelReservation(r._id)}
                         >
                           {cancellingId === r._id ? 'Cancelling...' : 'Cancel Reservation'}
+                        </HeritageButton>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </HeritageCard>
+
+            <HeritageCard className="profile-section-card">
+              <div className="profile-section-head">
+                <div className="profile-section-title">
+                  <BedDouble size={18} />
+                  <h2>My Room Bookings ({history.roomBookings.length})</h2>
+                </div>
+                <HeritageButton variant="ghost" size="sm" to="/stay#stay-inquiry">
+                  New Booking Request
+                </HeritageButton>
+              </div>
+              {history.roomBookings.length === 0 ? (
+                <p className="profile-empty">No room booking requests yet.</p>
+              ) : (
+                <div className="profile-records">
+                  {history.roomBookings.map((rb) => (
+                    <div key={rb._id} className="profile-record profile-record--split">
+                      <div>
+                        <strong>
+                          {rb.bookingReference} · {rb.roomCategory}
+                        </strong>
+                        <div className="profile-record__sub">
+                          {rb.checkIn} → {rb.checkOut} ({rb.nights} night(s), {rb.numberOfRooms} room(s), {rb.adults} adult(s), {rb.children || 0} child(ren))
+                        </div>
+                        <div className="profile-record__sub">
+                          Status: <strong>{rb.bookingStatus}</strong> · Payment: <strong>{rb.paymentStatus}</strong>
+                          {rb.isSamplePricing ? ' · Tariff pending resort confirmation' : ` · Total: ₹${Number(rb.totalAmount || 0).toFixed(2)}`}
+                        </div>
+                      </div>
+                      {['Pending', 'Confirmed'].includes(rb.bookingStatus) && (
+                        <HeritageButton
+                          variant="ghost"
+                          size="sm"
+                          disabled={cancellingBookingId === rb._id}
+                          onClick={() => handleCancelRoomBooking(rb._id)}
+                        >
+                          {cancellingBookingId === rb._id ? 'Cancelling...' : 'Cancel Booking'}
                         </HeritageButton>
                       )}
                     </div>

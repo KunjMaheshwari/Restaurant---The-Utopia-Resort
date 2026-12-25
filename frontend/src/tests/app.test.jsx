@@ -242,7 +242,7 @@ describe('THE UTOPIA RESORT — Customer Frontend Comprehensive Suite', () => {
 
   it('renders /stay, /experiences, /weddings, unauthenticated /profile & /myorders, and redirects unknown routes cleanly', async () => {
     const { unmount: u1 } = renderApp('/stay');
-    await waitFor(() => expect(screen.getByText(/Request a Sample Stay Inquiry/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { name: /Submit a Room Booking Request/i })).toBeInTheDocument());
     u1();
 
     const { unmount: u2 } = renderApp('/experiences');
@@ -326,7 +326,7 @@ describe('THE UTOPIA RESORT — Customer Frontend Comprehensive Suite', () => {
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
 
     await user.click(screen.getByRole('link', { name: /^Stay$/i }));
-    await waitFor(() => expect(screen.getByText(/Request a Sample Stay Inquiry/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { name: /Submit a Room Booking Request/i })).toBeInTheDocument());
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
 
     unmount();

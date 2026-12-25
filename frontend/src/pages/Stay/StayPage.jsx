@@ -1,6 +1,7 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import axios from 'axios';
-import { Check, CheckCircle2, Phone } from 'lucide-react';
+import { Check, CheckCircle2, Mail, Phone } from 'lucide-react';
 import { toast } from 'react-toastify';
 import PageHero from '../../components/ui/PageHero';
 import StayBookingBar from '../../components/BookingBar/StayBookingBar';
@@ -13,44 +14,75 @@ import { RESORT_INFO } from '../../config/resortInfo';
 import { StoreContext } from '../../Context/StoreContext';
 import './StayPage.css';
 
-const StayPage = () => {
-  const { url, token } = useContext(StoreContext);
-  const [inquiry, setInquiry] = useState({
-    guestName: '',
+const defaultDate = (daysAhead) => new Date(Date.now() + daysAhead * 86400000).toISOString().split('T')[0];
+
+const StayPage = ({ openLogin }) => {
+  const { url, token, userProfile } = useContext(StoreContext);
+  const [bookingForm, setBookingForm] = useState({
+    customerName: '',
     email: '',
     phone: '',
     roomCategory: RESORT_INFO.rooms[0].name,
-    checkIn: new Date(Date.now() + 86400000).toISOString().split('T')[0],
-    checkOut: new Date(Date.now() + 172800000).toISOString().split('T')[0],
+    numberOfRooms: '1',
+    checkIn: defaultDate(1),
+    checkOut: defaultDate(2),
     adults: '2',
     children: '0',
+    paymentMethod: 'PAY_AT_RESORT',
     specialRequests: '',
   });
   const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [submittedBooking, setSubmittedBooking] = useState(null);
 
-  const handleInquiry = async (e) => {
+  useEffect(() => {
+    if (!userProfile) return;
+    setBookingForm((prev) => ({
+      ...prev,
+      customerName: prev.customerName || userProfile.name || '',
+      email: prev.email || userProfile.email || '',
+      phone: prev.phone || userProfile.phone || '',
+    }));
+  }, [userProfile]);
+
+  const handleBookingSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;
+
+    if (!token) {
+      toast.info('Please verify your email via OTP to submit your booking request.');
+      if (typeof openLogin === 'function') openLogin('otp');
+      return;
+    }
+
     try {
       setSubmitting(true);
+      const idempotencyKey = `rb-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
       const res = await axios.post(
-        `${url}/api/accommodation/inquiries`,
+        `${url}/api/room-bookings`,
         {
-          ...inquiry,
-          adults: Number(inquiry.adults),
-          children: Number(inquiry.children),
+          customerName: bookingForm.customerName.trim(),
+          email: bookingForm.email.trim(),
+          phone: bookingForm.phone.trim(),
+          roomCategory: bookingForm.roomCategory,
+          numberOfRooms: Number(bookingForm.numberOfRooms),
+          checkIn: bookingForm.checkIn,
+          checkOut: bookingForm.checkOut,
+          adults: Number(bookingForm.adults),
+          children: Number(bookingForm.children),
+          paymentMethod: bookingForm.paymentMethod,
+          specialRequests: bookingForm.specialRequests.trim(),
+          idempotencyKey,
         },
-        token ? { headers: { token } } : undefined
+        { headers: { Authorization: `Bearer ${token}`, token } }
       );
-      if (res.data?.success) {
-        setSubmitted(true);
-        toast.success('Stay inquiry received! Our reservations desk will contact you.');
+      if (res.data?.success && res.data.data) {
+        setSubmittedBooking(res.data.data);
+        toast.success(`Booking request received! Reference: ${res.data.data.bookingReference}`);
       } else {
-        toast.error(res.data?.message || 'Unable to submit inquiry.');
+        toast.error(res.data?.message || 'Unable to submit booking request.');
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Unable to submit stay inquiry right now.');
+      toast.error(error.response?.data?.message || 'Unable to submit room booking request right now.');
     } finally {
       setSubmitting(false);
     }
@@ -61,13 +93,13 @@ const StayPage = () => {
       <PageHero
         image="/assets/rooms/suite-room.jpg"
         imageAlt="Suite Room at THE UTOPIA RESORT"
-        eyebrow="Accommodations · Prototype Demo"
+        eyebrow="Accommodations · Booking Request Workflow"
         title="Five Heritage Sanctuaries of Rest"
-        subtitle="Explore sample room categories, illustrative nightly tariffs, and submit a demonstration stay inquiry — no external booking redirect or real charge."
+        subtitle="Explore our five room categories, facilities, and submit a room booking request. All submissions are recorded as Pending Confirmation until verified by resort management."
         orientation="landscape"
       >
         <HeritageButton variant="gold" size="md" href="#stay-inquiry">
-          Request Demo Stay Inquiry
+          Request Room Booking
         </HeritageButton>
       </PageHero>
 
@@ -103,12 +135,12 @@ const StayPage = () => {
                     variant="primary"
                     size="md"
                     href="#stay-inquiry"
-                    onClick={() => setInquiry((p) => ({ ...p, roomCategory: room.name }))}
+                    onClick={() => setBookingForm((p) => ({ ...p, roomCategory: room.name }))}
                   >
-                    Inquire About {room.name} (Demo)
+                    Request {room.name}
                   </HeritageButton>
                   <HeritageButton variant="secondary" size="md" to="/contact">
-                    <Phone size={15} /> Sample Front Desk
+                    <Phone size={15} /> Front Desk Contact
                   </HeritageButton>
                 </div>
               </div>
@@ -139,62 +171,106 @@ const StayPage = () => {
         <div className="heritage-container">
           <div className="stay-inquiry-panel">
             <SectionHeading
-              eyebrow="Demo Stay Inquiry Form"
-              title="Request a Sample Stay Inquiry"
-              subtitle="Submit a demonstration stay inquiry below. In Prototype Mode, no external booking is made and submissions appear in the Demo Admin Console for review."
+              eyebrow="Room Booking Request"
+              title="Submit a Room Booking Request"
+              subtitle="Sign in with Email OTP to track your booking reference and live status updates. Live inventory and final tariffs are confirmed by resort management before confirmation."
             />
 
-            {submitted ? (
+            {submittedBooking ? (
               <div className="reservation-success" role="status">
                 <CheckCircle2 size={34} className="reservation-success__icon" />
-                <h3>Stay Inquiry Received — Pending Confirmation</h3>
+                <h3>Booking Request Received — Pending Confirmation</h3>
                 <p>
-                  Thank you. Our front desk will contact you shortly to confirm availability and
-                  tariffs for your selected dates.
+                  Reference: <strong>{submittedBooking.bookingReference}</strong>
                 </p>
-                <HeritageButton variant="secondary" size="sm" onClick={() => setSubmitted(false)}>
-                  Send Another Inquiry
-                </HeritageButton>
+                <p>
+                  {submittedBooking.roomCategory} · {submittedBooking.numberOfRooms} room(s) ·{' '}
+                  {submittedBooking.checkIn} to {submittedBooking.checkOut} ({submittedBooking.nights} night(s))
+                </p>
+                <p>
+                  Status: <strong>{submittedBooking.bookingStatus}</strong> · Payment:{' '}
+                  <strong>{submittedBooking.paymentStatus}</strong>
+                </p>
+                <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+                  <HeritageButton variant="primary" size="sm" to="/profile">
+                    Track in My Profile
+                  </HeritageButton>
+                  <HeritageButton variant="secondary" size="sm" onClick={() => setSubmittedBooking(null)}>
+                    Submit Another Request
+                  </HeritageButton>
+                </div>
               </div>
             ) : (
-              <form className="reservation-form" onSubmit={handleInquiry}>
+              <form className="reservation-form" onSubmit={handleBookingSubmit}>
+                {!token && (
+                  <div
+                    role="note"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '1rem',
+                      flexWrap: 'wrap',
+                      padding: '0.9rem 1rem',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(198,167,123,0.55)',
+                      background: 'rgba(198,167,123,0.1)',
+                      marginBottom: '1rem',
+                      fontSize: '0.9rem',
+                    }}
+                  >
+                    <span>
+                      Verify your email via OTP to link this booking request to your guest profile.
+                    </span>
+                    <HeritageButton
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => openLogin && openLogin('otp')}
+                    >
+                      <Mail size={15} /> Sign In with Email OTP
+                    </HeritageButton>
+                  </div>
+                )}
+
                 <div className="reservation-form__grid">
                   <div className="reservation-field">
-                    <label htmlFor="si-name">Guest Name *</label>
+                    <label htmlFor="rb-name">Guest Full Name *</label>
                     <input
-                      id="si-name"
+                      id="rb-name"
                       type="text"
-                      value={inquiry.guestName}
-                      onChange={(e) => setInquiry((p) => ({ ...p, guestName: e.target.value }))}
+                      value={bookingForm.customerName}
+                      onChange={(e) => setBookingForm((p) => ({ ...p, customerName: e.target.value }))}
                       required
                     />
                   </div>
                   <div className="reservation-field">
-                    <label htmlFor="si-phone">Phone *</label>
+                    <label htmlFor="rb-phone">Phone *</label>
                     <input
-                      id="si-phone"
+                      id="rb-phone"
                       type="tel"
-                      value={inquiry.phone}
-                      onChange={(e) => setInquiry((p) => ({ ...p, phone: e.target.value }))}
+                      value={bookingForm.phone}
+                      onChange={(e) => setBookingForm((p) => ({ ...p, phone: e.target.value }))}
+                      placeholder="+91 98765 43210"
                       required
                     />
                   </div>
                   <div className="reservation-field">
-                    <label htmlFor="si-email">Email *</label>
+                    <label htmlFor="rb-email">Email *</label>
                     <input
-                      id="si-email"
+                      id="rb-email"
                       type="email"
-                      value={inquiry.email}
-                      onChange={(e) => setInquiry((p) => ({ ...p, email: e.target.value }))}
+                      value={bookingForm.email}
+                      onChange={(e) => setBookingForm((p) => ({ ...p, email: e.target.value }))}
                       required
                     />
                   </div>
                   <div className="reservation-field">
-                    <label htmlFor="si-room">Room Category *</label>
+                    <label htmlFor="rb-room">Room Category *</label>
                     <select
-                      id="si-room"
-                      value={inquiry.roomCategory}
-                      onChange={(e) => setInquiry((p) => ({ ...p, roomCategory: e.target.value }))}
+                      id="rb-room"
+                      value={bookingForm.roomCategory}
+                      onChange={(e) => setBookingForm((p) => ({ ...p, roomCategory: e.target.value }))}
                     >
                       {RESORT_INFO.rooms.map((r) => (
                         <option key={r.id} value={r.name}>
@@ -204,43 +280,94 @@ const StayPage = () => {
                     </select>
                   </div>
                   <div className="reservation-field">
-                    <label htmlFor="si-in">Check-In *</label>
+                    <label htmlFor="rb-in">Check-In *</label>
                     <input
-                      id="si-in"
+                      id="rb-in"
                       type="date"
-                      value={inquiry.checkIn}
-                      onChange={(e) => setInquiry((p) => ({ ...p, checkIn: e.target.value }))}
+                      value={bookingForm.checkIn}
+                      onChange={(e) => setBookingForm((p) => ({ ...p, checkIn: e.target.value }))}
                       required
                     />
                   </div>
                   <div className="reservation-field">
-                    <label htmlFor="si-out">Check-Out *</label>
+                    <label htmlFor="rb-out">Check-Out *</label>
                     <input
-                      id="si-out"
+                      id="rb-out"
                       type="date"
-                      value={inquiry.checkOut}
-                      onChange={(e) => setInquiry((p) => ({ ...p, checkOut: e.target.value }))}
+                      value={bookingForm.checkOut}
+                      onChange={(e) => setBookingForm((p) => ({ ...p, checkOut: e.target.value }))}
                       required
                     />
                   </div>
+                  <div className="reservation-field">
+                    <label htmlFor="rb-rooms">Number of Rooms *</label>
+                    <input
+                      id="rb-rooms"
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={bookingForm.numberOfRooms}
+                      onChange={(e) => setBookingForm((p) => ({ ...p, numberOfRooms: e.target.value }))}
+                      required
+                    />
+                  </div>
+                  <div className="reservation-field">
+                    <label htmlFor="rb-adults">Adults *</label>
+                    <input
+                      id="rb-adults"
+                      type="number"
+                      min={1}
+                      max={40}
+                      value={bookingForm.adults}
+                      onChange={(e) => setBookingForm((p) => ({ ...p, adults: e.target.value }))}
+                      required
+                    />
+                  </div>
+                  <div className="reservation-field">
+                    <label htmlFor="rb-children">Children</label>
+                    <input
+                      id="rb-children"
+                      type="number"
+                      min={0}
+                      max={40}
+                      value={bookingForm.children}
+                      onChange={(e) => setBookingForm((p) => ({ ...p, children: e.target.value }))}
+                    />
+                  </div>
+                  <div className="reservation-field">
+                    <label htmlFor="rb-pay">Payment Preference</label>
+                    <select
+                      id="rb-pay"
+                      value={bookingForm.paymentMethod}
+                      onChange={(e) => setBookingForm((p) => ({ ...p, paymentMethod: e.target.value }))}
+                    >
+                      <option value="PAY_AT_RESORT">Pay at Resort (Upon Confirmation)</option>
+                      <option value="UPI_QR">UPI QR (Verified by Resort Desk)</option>
+                    </select>
+                  </div>
                 </div>
                 <div className="reservation-field">
-                  <label htmlFor="si-notes">Special Requests (Optional)</label>
+                  <label htmlFor="rb-notes">Special Requests (Optional)</label>
                   <textarea
-                    id="si-notes"
+                    id="rb-notes"
                     rows={3}
-                    value={inquiry.specialRequests}
-                    onChange={(e) => setInquiry((p) => ({ ...p, specialRequests: e.target.value }))}
-                    placeholder="Airport transfer, extra bed, or group room requirements..."
+                    value={bookingForm.specialRequests}
+                    onChange={(e) => setBookingForm((p) => ({ ...p, specialRequests: e.target.value }))}
+                    placeholder="Airport transfer, extra bed, early check-in request, or group needs..."
                   />
                 </div>
                 <div className="reservation-form__footer">
                   <p className="reservation-form__note">
-                    Note: This form submits a stay inquiry only and does not guarantee room
-                    confirmation until confirmed by our reservations desk.
+                    Note: Submissions create a <strong>Pending Confirmation</strong> booking request. No
+                    real room reservation is finalized or charged until confirmed by our reservations desk.
+                    Already submitted? <Link to="/profile">Track in My Profile</Link>.
                   </p>
                   <HeritageButton type="submit" variant="primary" size="md" disabled={submitting}>
-                    {submitting ? 'Submitting...' : 'Send Stay Inquiry'}
+                    {submitting
+                      ? 'Submitting Request...'
+                      : token
+                        ? 'Submit Booking Request'
+                        : 'Verify Email & Submit Request'}
                   </HeritageButton>
                 </div>
               </form>

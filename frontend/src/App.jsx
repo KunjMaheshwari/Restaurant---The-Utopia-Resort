@@ -53,8 +53,14 @@ const PageTransition = ({ children }) => (
 
 const App = () => {
   const [showLogin, setShowLogin] = useState(false);
+  const [loginMode, setLoginMode] = useState('password');
   const { isDark } = useTheme();
   const location = useLocation();
+
+  const openLogin = (mode = 'password') => {
+    setLoginMode(mode === 'otp' ? 'otp' : 'password');
+    setShowLogin(true);
+  };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -65,15 +71,15 @@ const App = () => {
           Skip to content
         </a>
         <ToastContainer position="bottom-right" autoClose={3200} theme={isDark ? 'dark' : 'light'} />
-        {showLogin && <LoginPopup setShowLogin={setShowLogin} />}
+        {showLogin && <LoginPopup setShowLogin={setShowLogin} initialMode={loginMode} />}
         <PrototypeBanner />
-        <Navbar setShowLogin={setShowLogin} />
+        <Navbar setShowLogin={openLogin} />
         <main id="main-content" className="app-main">
           <Suspense fallback={<RouteFallback />}>
             <AnimatePresence mode="wait">
               <Routes location={location} key={location.pathname}>
                 <Route path="/" element={<PageTransition><Home /></PageTransition>} />
-                <Route path="/stay" element={<PageTransition><StayPage /></PageTransition>} />
+                <Route path="/stay" element={<PageTransition><StayPage openLogin={openLogin} /></PageTransition>} />
                 <Route path="/dining" element={<PageTransition><DiningPage /></PageTransition>} />
                 <Route path="/experiences" element={<PageTransition><ExperiencesPage /></PageTransition>} />
                 <Route path="/weddings" element={<PageTransition><WeddingsPage /></PageTransition>} />

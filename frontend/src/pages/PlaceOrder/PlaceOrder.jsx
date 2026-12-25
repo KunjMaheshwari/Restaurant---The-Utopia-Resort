@@ -28,6 +28,7 @@ const PlaceOrder = () => {
     zipcode: '000000',
     country: 'India',
     phone: '',
+    specialInstructions: '',
   });
 
   const {
@@ -134,6 +135,7 @@ const PlaceOrder = () => {
         phone: data.phone.trim(),
       },
       items: orderItems.map((i) => ({ _id: i._id, quantity: i.quantity })),
+      specialInstructions: data.specialInstructions.trim(),
       idempotencyKey,
     };
 
@@ -311,6 +313,18 @@ const PlaceOrder = () => {
                   required
                 />
               </div>
+            </div>
+
+            <div className="checkout-field">
+              <label htmlFor="co-notes">Special Instructions (Optional)</label>
+              <textarea
+                id="co-notes"
+                name="specialInstructions"
+                rows={2}
+                value={data.specialInstructions}
+                onChange={onChangeHandler}
+                placeholder="Less spicy, Jain preparation, cutlery, or room delivery instructions..."
+              />
             </div>
           </HeritageCard>
 

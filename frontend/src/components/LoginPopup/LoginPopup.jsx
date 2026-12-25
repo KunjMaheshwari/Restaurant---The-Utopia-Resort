@@ -6,11 +6,11 @@ import { StoreContext } from '../../Context/StoreContext';
 import HeritageButton from '../ui/HeritageButton';
 import './LoginPopup.css';
 
-const LoginPopup = ({ setShowLogin }) => {
+const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
   const { setToken, url, syncAndLoadCartOnLogin, fetchUserProfile } = useContext(StoreContext);
 
   // 'password' keeps existing Sign In / Create Account flows intact; 'otp' provides Email OTP sign-in
-  const [authMode, setAuthMode] = useState('password');
+  const [authMode, setAuthMode] = useState(initialMode === 'otp' ? 'otp' : 'password');
   const [currState, setCurrState] = useState('Login');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);

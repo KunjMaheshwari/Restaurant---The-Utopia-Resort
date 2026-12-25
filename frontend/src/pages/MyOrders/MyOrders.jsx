@@ -195,7 +195,7 @@ const MyOrders = () => {
                   <div className="order-card__top">
                     <div>
                       <span className="order-card__id">
-                        Order #{String(order._id).slice(-8).toUpperCase()}
+                        {order.orderReference || `Order #${String(order._id).slice(-8).toUpperCase()}`}
                       </span>
                       <span className="order-card__date">{formatDate(order.date || order.createdAt)}</span>
                     </div>
