@@ -1,8 +1,9 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useRef, useState } from 'react';
 import axios from 'axios';
 import { Calendar, CheckCircle2, Clock, Users } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { StoreContext } from '../../Context/StoreContext';
+import { RESORT_INFO } from '../../config/resortInfo';
 import HeritageButton from './HeritageButton';
 import './BookingInquiryForm.css';
 
@@ -36,8 +37,10 @@ const BookingInquiryForm = () => {
     specialRequests: '',
   });
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedRef, setSubmittedRef] = useState(null);
+  const submitInFlightRef = useRef(false);
 
   const validate = () => {
     const nextErrors = {};
@@ -71,12 +74,15 @@ const BookingInquiryForm = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitInFlightRef.current || isSubmitting) return;
+    setSubmitError('');
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
     }
 
+    submitInFlightRef.current = true;
     try {
       setIsSubmitting(true);
       const response = await axios.post(
@@ -106,14 +112,18 @@ const BookingInquiryForm = () => {
           specialRequests: '',
         });
       } else {
-        toast.error(response.data?.message || 'Unable to submit inquiry. Please try again.');
+        const msg = response.data?.message || 'Unable to submit inquiry. Please try again.';
+        setSubmitError(msg);
+        toast.error(msg);
       }
     } catch (error) {
-      toast.error(
+      const msg =
         error.response?.data?.message ||
-          'Unable to submit inquiry right now. Please call us directly.'
-      );
+        'Unable to submit inquiry right now. Please call us directly.';
+      setSubmitError(msg);
+      toast.error(msg);
     } finally {
+      submitInFlightRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -124,7 +134,7 @@ const BookingInquiryForm = () => {
         <CheckCircle2 size={36} className="reservation-success__icon" />
         <h3>Inquiry Received — Pending Confirmation</h3>
         <p>
-          Thank you for reaching out to <strong>The Second Wife at The Utopia Resort</strong>.
+          Thank you for reaching out to <strong>{RESORT_INFO.restaurantName}</strong>.
           Your dining request has been recorded (Reference: <code>{String(submittedRef).slice(-8).toUpperCase()}</code>).
           Please note that a reservation is confirmed only once our hospitality desk calls or emails you.
         </p>
@@ -137,6 +147,11 @@ const BookingInquiryForm = () => {
 
   return (
     <form className="reservation-form" onSubmit={handleSubmit} noValidate>
+      {submitError && (
+        <div className="stay-form-error" role="alert">
+          {submitError}
+        </div>
+      )}
       <div className="reservation-form__grid">
         <div className="reservation-field">
           <label htmlFor="res-name">Full Name *</label>

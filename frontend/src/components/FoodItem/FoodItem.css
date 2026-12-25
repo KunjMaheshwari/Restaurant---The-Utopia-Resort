@@ -1,7 +1,8 @@
 .food-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-bottom: 2px solid var(--color-sandstone);
+  border-radius: 6px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -12,8 +13,8 @@
 
 .food-card:hover {
   transform: translateY(-4px);
-  box-shadow: var(--shadow-md);
-  border-color: var(--border-sandstone);
+  box-shadow: var(--shadow-lg);
+  border-color: var(--color-gold);
 }
 
 .food-card--unavailable {
@@ -102,10 +103,10 @@
 }
 
 .food-card__name {
-  font-family: var(--font-sans);
-  font-size: var(--text-card);
-  font-weight: 700;
-  line-height: 1.28;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 1.65vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.18;
   color: var(--text-heading);
 }
 
