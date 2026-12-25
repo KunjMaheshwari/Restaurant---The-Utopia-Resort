@@ -2,7 +2,7 @@ import nodemailer from 'nodemailer';
 import validator from 'validator';
 import { Resend } from 'resend';
 import { logger } from '../utils/logger.js';
-import { DEMO_CONTACT, isPrototypeMode } from '../config/prototypeConfig.js';
+import { getContactForNotifications, isPrototypeMode } from '../config/prototypeConfig.js';
 
 const MAX_RETRIES = 2;
 const RETRY_BASE_DELAY_MS = 250;
@@ -89,7 +89,16 @@ export const escapeHtml = (value) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-export const renderHeritageEmail = ({ heading, bodyHtml }) => `
+export const renderHeritageEmail = ({ heading, bodyHtml }) => {
+  const contact = getContactForNotifications();
+  const footerHtml = contact
+    ? `<hr style="border:none; border-top:1px solid rgba(198,167,123,0.4); margin:24px 0 16px;" />
+        <p style="font-size:12px; color:#705D51; margin:0;">
+          ${escapeHtml(contact.address)}<br/>
+          Phone: ${escapeHtml(contact.phoneDisplay)} · Email: ${escapeHtml(contact.email)}
+        </p>`
+    : '';
+  return `
   <div style="font-family: 'Manrope', Arial, sans-serif; background:#F5F0E6; padding:32px 16px; color:#211C19;">
     <div style="max-width:580px; margin:0 auto; background:#FBF8F2; border:1px solid #C6A77B; border-radius:8px; overflow:hidden;">
       <div style="background:#211C19; padding:22px 28px; border-bottom:2px solid #D6B77A;">
@@ -99,15 +108,12 @@ export const renderHeritageEmail = ({ heading, bodyHtml }) => `
       <div style="padding:28px;">
         <h2 style="font-family: Georgia, serif; color:#49362B; margin:0 0 14px;">${escapeHtml(heading)}</h2>
         <div style="font-size:14px; line-height:1.7; color:#49362B;">${bodyHtml}</div>
-        <hr style="border:none; border-top:1px solid rgba(198,167,123,0.4); margin:24px 0 16px;" />
-        <p style="font-size:12px; color:#705D51; margin:0;">
-          ${escapeHtml(DEMO_CONTACT.address)}<br/>
-          Phone: ${escapeHtml(DEMO_CONTACT.phoneDisplay)} · Email: ${escapeHtml(DEMO_CONTACT.email)}
-        </p>
+        ${footerHtml}
       </div>
     </div>
   </div>
 `;
+};
 
 const buildTemplateHtml = (type, subject, payload = {}) => {
   const safeRef = escapeHtml(payload.bookingReference || payload.orderReference || payload.orderId || payload.inquiryId || '');
@@ -335,8 +341,11 @@ export const dispatchNotification = async ({
     }
 
     const transporter = transporterOverride || createTransporter();
-    const from =
-      process.env.SMTP_FROM || `THE UTOPIA RESORT <${process.env.SMTP_USER || DEMO_CONTACT.email}>`;
+    const senderEmail = process.env.SMTP_FROM || process.env.SMTP_USER;
+    if (!senderEmail) {
+      throw new Error('SMTP_FROM or SMTP_USER must be configured for live SMTP delivery.');
+    }
+    const from = process.env.SMTP_FROM || `THE UTOPIA RESORT <${senderEmail}>`;
     const sendViaSmtp = async ({ to, subject: subj, html: body }) =>
       transporter.sendMail({ from, to, subject: subj, html: body });
 

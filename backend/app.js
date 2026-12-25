@@ -89,12 +89,16 @@ export const createApp = () => {
   });
 
   app.get('/api/ready', async (_req, res) => {
-    const ok = await checkDatabase();
-    return res.status(ok ? 200 : 503).json({
-      success: ok,
-      ready: ok,
-      database: ok ? 'ok' : 'disconnected',
-      prototypeMode: getPrototypeConfig().prototypeMode,
+    const dbOk = await checkDatabase();
+    const modeConfig = getPrototypeConfig();
+    const configOk = modeConfig.prototypeMode || modeConfig.contactConfigured;
+    const ready = dbOk && configOk;
+    return res.status(ready ? 200 : 503).json({
+      success: ready,
+      ready,
+      database: dbOk ? 'ok' : 'disconnected',
+      prototypeMode: modeConfig.prototypeMode,
+      ...(configOk ? {} : { reason: 'missing_production_contact_config', missingConfig: modeConfig.missingProductionConfig }),
       timestamp: new Date().toISOString(),
     });
   });

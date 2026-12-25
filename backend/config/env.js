@@ -1,4 +1,4 @@
-import { isPrototypeMode } from './prototypeConfig.js';
+import { getMissingProductionContactVars, isPrototypeMode } from './prototypeConfig.js';
 
 export const sanitizeEnvValue = (raw) => {
   if (typeof raw !== 'string') return '';
@@ -34,8 +34,8 @@ export const getAllowedOrigins = () => {
   ];
 };
 
-export const validateEnv = () => {
-  if (process.env.NODE_ENV === 'test') return;
+export const validateEnv = ({ enforceInTest = false } = {}) => {
+  if (process.env.NODE_ENV === 'test' && !enforceInTest) return;
 
   const missing = [];
   if (!sanitizeEnvValue(process.env.DATABASE_URL)) missing.push('DATABASE_URL');
@@ -46,6 +46,17 @@ export const validateEnv = () => {
     throw new Error(
       `Missing required Supabase/PostgreSQL environment variables: ${missing.join(', ')}.`
     );
+  }
+
+  // R-02 Safety Gate: When prototype mode is explicitly disabled, require real,
+  // non-placeholder official resort contact configuration before serving live traffic.
+  if (!isPrototypeMode()) {
+    const missingContact = getMissingProductionContactVars();
+    if (missingContact.length > 0) {
+      throw new Error(
+        `Missing or placeholder production contact environment variables while PROTOTYPE_MODE=false: ${missingContact.join(', ')}.`
+      );
+    }
   }
 };
 
