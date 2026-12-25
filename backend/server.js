@@ -3,10 +3,8 @@ import dotenv from 'dotenv';
 import fs from 'fs';
 import { pathToFileURL } from 'url';
 import { createApp } from './app.js';
-import { connectDB, disconnectDB } from './config/db.js';
-import { disconnectPrisma } from './config/prisma.js';
+import { disconnectPrisma, getPrisma } from './config/prisma.js';
 import { validateEnv } from './config/env.js';
-import { provisionEnvAdmin } from './src/utils/adminProvision.js';
 import { logger } from './utils/logger.js';
 
 if (process.env.NODE_ENV !== 'production' && fs.existsSync('.env.local')) {
@@ -26,19 +24,16 @@ export const createGracefulShutdown = (server, { exit = process.exit } = {}) => 
     }, 10000);
     forceTimer.unref();
 
-    await new Promise((resolve) => {
-      server.close(() => resolve());
-    });
+    await new Promise((resolve) => server.close(() => resolve()));
 
     try {
-      await disconnectDB();
       await disconnectPrisma();
       clearTimeout(forceTimer);
-      logger.info('HTTP server and MongoDB closed cleanly');
+      logger.info('HTTP server and PostgreSQL (Prisma) closed cleanly');
       exit(0);
     } catch (err) {
       clearTimeout(forceTimer);
-      logger.error('Error during MongoDB disconnect', { error: err.message });
+      logger.error('Error during PostgreSQL disconnect', { error: err.message });
       exit(1);
     }
   };
@@ -50,10 +45,12 @@ export const startServer = async () => {
 
   try {
     validateEnv();
-    await connectDB();
-    await provisionEnvAdmin().catch((err) => {
-      logger.warn('Admin env provisioning encountered a non-fatal error', { error: err.message });
-    });
+    const prisma = getPrisma();
+    if (prisma) {
+      await prisma.$queryRaw`SELECT 1`;
+      logger.info('Supabase PostgreSQL connected via Prisma');
+    }
+
     const app = createApp();
     const server = await new Promise((resolve, reject) => {
       const s = app.listen(port, host, () => resolve(s));
@@ -65,6 +62,8 @@ export const startServer = async () => {
       port,
       env: process.env.NODE_ENV || 'development',
       prototypeMode: process.env.PROTOTYPE_MODE !== 'false',
+      database: 'supabase_postgresql',
+      auth: 'supabase_auth',
     });
 
     const shutdown = createGracefulShutdown(server);

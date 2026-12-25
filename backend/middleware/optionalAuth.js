@@ -1,37 +1,41 @@
-import jwt from 'jsonwebtoken';
-import userModel from '../models/userModel.js';
-import revokedTokenModel from '../models/revokedTokenModel.js';
-import { extractToken } from './auth.js';
+import { authenticateSupabaseUser, syncSupabaseProfile } from './supabaseAuth.js';
 
 /**
- * Attaches req.user when a valid, non-revoked JWT is provided,
- * but allows anonymous requests to proceed without error.
+ * Attaches req.user when a valid Supabase Bearer token is supplied,
+ * otherwise lets anonymous requests proceed (e.g., public contact/reservation forms).
  */
 const optionalAuth = async (req, _res, next) => {
-  const token = extractToken(req);
-  if (!token) return next();
+  const header = String(req.headers.authorization || '');
+  if (!header.startsWith('Bearer ')) return next();
+
+  const noopRes = {
+    status: () => noopRes,
+    json: () => {
+      next();
+    },
+  };
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    if (decoded.jti) {
-      const revoked = await revokedTokenModel.exists({ jti: decoded.jti });
-      if (revoked) return next();
-    }
-    const user = await userModel.findById(decoded.id).select('role tokenVersion isActive email');
-    if (!user || user.isActive === false) return next();
-    if (typeof decoded.tv === 'number' && decoded.tv !== (user.tokenVersion || 0)) {
+    await authenticateSupabaseUser(req, noopRes, async () => {
+      if (req.supabaseUser?.authUserId) {
+        const profile = await syncSupabaseProfile({
+          authUserId: req.supabaseUser.authUserId,
+          email: req.supabaseUser.email,
+        }).catch(() => null);
+        req.user = {
+          id: req.supabaseUser.authUserId,
+          authUserId: req.supabaseUser.authUserId,
+          profileId: profile?.id || null,
+          email: req.supabaseUser.email,
+          role: req.supabaseUser.role,
+          emailVerified: true,
+        };
+      }
       return next();
-    }
-    req.user = {
-      id: user._id.toString(),
-      role: user.role || 'customer',
-      email: user.email,
-      jti: decoded.jti,
-    };
+    });
   } catch {
-    // Ignore invalid/expired token on optional-auth routes
+    return next();
   }
-  return next();
 };
 
 export default optionalAuth;
