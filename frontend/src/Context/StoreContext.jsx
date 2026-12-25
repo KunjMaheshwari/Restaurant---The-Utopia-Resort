@@ -2,6 +2,7 @@ import { createContext, useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { menu_list } from '../assets/assets';
+import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
 
 export const StoreContext = createContext(null);
 
@@ -308,6 +309,9 @@ const StoreContextProvider = ({ children }) => {
   const logout = () => {
     const activeToken = token;
     const storedRefresh = localStorage.getItem('refreshToken') || '';
+    if (isSupabaseConfigured() && supabase) {
+      supabase.auth.signOut().catch(() => {});
+    }
     if (activeToken && url) {
       axios
         .post(

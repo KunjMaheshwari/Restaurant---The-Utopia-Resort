@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Mail, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { assets } from '../../assets/assets';
 import ThemeToggle from '../../components/ThemeToggle/ThemeToggle';
@@ -7,12 +7,22 @@ import { useAdminAuth } from '../../context/AdminAuthContext';
 import './AdminLogin.css';
 
 const AdminLogin = () => {
-  const { login } = useAdminAuth();
+  const { login, requestAdminOtp, verifyAdminOtp, supabaseConfigured } = useAdminAuth();
+  const [mode, setMode] = useState(supabaseConfigured ? 'otp' : 'password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpStep, setOtpStep] = useState('request');
+  const [cooldown, setCooldown] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (e) => {
+  useEffect(() => {
+    if (cooldown <= 0) return undefined;
+    const t = setInterval(() => setCooldown((prev) => (prev <= 1 ? 0 : prev - 1)), 1000);
+    return () => clearInterval(t);
+  }, [cooldown]);
+
+  const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
     try {
@@ -30,50 +40,179 @@ const AdminLogin = () => {
     }
   };
 
+  const handleRequestOtp = async (e) => {
+    if (e) e.preventDefault();
+    if (isSubmitting || cooldown > 0) return;
+    try {
+      setIsSubmitting(true);
+      const res = await requestAdminOtp(email);
+      if (res.success) {
+        setOtpStep('verify');
+        setOtp('');
+        setCooldown(60);
+        toast.success('Verification code sent to registered admin email.');
+      } else {
+        toast.error(res.message || 'Unable to send admin OTP.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    try {
+      setIsSubmitting(true);
+      const res = await verifyAdminOtp(email, otp);
+      if (res.success) {
+        toast.success('Admin email verified. Welcome to Utopia Admin Console.');
+      } else {
+        toast.error(res.message || 'Administrator access denied.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="admin-login-page">
       <div className="admin-login-topbar">
         <ThemeToggle />
       </div>
-      <form className="admin-login-card" onSubmit={handleSubmit}>
+      <div className="admin-login-card">
         <div className="admin-login-header">
           <img src={assets.logo} alt="The Utopia Resort" className="admin-login-logo" />
           <span className="admin-login-eyebrow">
             <ShieldCheck size={14} /> Restricted Management Portal
           </span>
           <h1>Utopia Admin Console</h1>
-          <p>Sign in with your administrator credentials to manage menu, orders, and reservations.</p>
+          <p>Sign in with your administrator credentials to manage menu, orders, and room bookings.</p>
         </div>
 
-        <div className="admin-login-field">
-          <label htmlFor="admin-email">Administrator Username or Email</label>
-          <input
-            id="admin-email"
-            type="text"
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Enter admin username or email"
-            required
-          />
+        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }} role="tablist" aria-label="Admin sign in method">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'password'}
+            className={`admin-btn ${mode === 'password' ? 'admin-btn--primary' : 'admin-btn--secondary'}`}
+            style={{ flex: 1 }}
+            onClick={() => setMode('password')}
+          >
+            Password
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'otp'}
+            className={`admin-btn ${mode === 'otp' ? 'admin-btn--primary' : 'admin-btn--secondary'}`}
+            style={{ flex: 1 }}
+            onClick={() => setMode('otp')}
+          >
+            <Mail size={14} /> Email OTP
+          </button>
         </div>
 
-        <div className="admin-login-field">
-          <label htmlFor="admin-password">Password</label>
-          <input
-            id="admin-password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter password"
-            required
-          />
-        </div>
+        {mode === 'password' ? (
+          <form onSubmit={handlePasswordSubmit}>
+            <div className="admin-login-field">
+              <label htmlFor="admin-email">Administrator Username or Email</label>
+              <input
+                id="admin-email"
+                type="text"
+                autoComplete="username"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Enter admin username or email"
+                required
+              />
+            </div>
 
-        <button type="submit" className="admin-btn admin-btn--primary admin-login-submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Authenticating...' : 'Sign In to Dashboard'}
-        </button>
-      </form>
+            <div className="admin-login-field">
+              <label htmlFor="admin-password">Password</label>
+              <input
+                id="admin-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                required
+              />
+            </div>
+
+            <button type="submit" className="admin-btn admin-btn--primary admin-login-submit" disabled={isSubmitting}>
+              {isSubmitting ? 'Authenticating...' : 'Sign In to Dashboard'}
+            </button>
+          </form>
+        ) : otpStep === 'request' ? (
+          <form onSubmit={handleRequestOtp}>
+            <div className="admin-login-field">
+              <label htmlFor="admin-otp-email">Registered Admin Email</label>
+              <input
+                id="admin-otp-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="admin@theutopiaresort.example.com"
+                required
+              />
+            </div>
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary admin-login-submit"
+              disabled={isSubmitting || cooldown > 0}
+            >
+              {isSubmitting ? 'Sending OTP...' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Send Admin OTP'}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleVerifyOtp}>
+            <div className="admin-login-field">
+              <label htmlFor="admin-otp-code">6-Digit Verification Code</label>
+              <input
+                id="admin-otp-code"
+                type="text"
+                inputMode="numeric"
+                pattern="\d{6}"
+                maxLength={6}
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Enter 6-digit code"
+                autoComplete="one-time-code"
+                required
+              />
+            </div>
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary admin-login-submit"
+              disabled={isSubmitting || otp.length !== 6}
+            >
+              {isSubmitting ? 'Verifying...' : 'Verify & Access Console'}
+            </button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.75rem', fontSize: '0.85rem' }}>
+              <button
+                type="button"
+                className="admin-btn admin-btn--secondary"
+                disabled={isSubmitting || cooldown > 0}
+                onClick={handleRequestOtp}
+              >
+                {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}
+              </button>
+              <button
+                type="button"
+                className="admin-btn admin-btn--secondary"
+                onClick={() => {
+                  setOtpStep('request');
+                  setOtp('');
+                }}
+              >
+                Change Email
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
     </div>
   );
 };

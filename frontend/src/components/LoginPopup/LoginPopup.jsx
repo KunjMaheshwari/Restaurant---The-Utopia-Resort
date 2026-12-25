@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Eye, EyeOff, KeyRound, Mail, ShieldCheck, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { StoreContext } from '../../Context/StoreContext';
+import { isSupabaseConfigured, supabase } from '../../lib/supabaseClient';
 import HeritageButton from '../ui/HeritageButton';
 import './LoginPopup.css';
 
@@ -113,6 +114,25 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
     setErrorMessage('');
     try {
       setIsSubmitting(true);
+      if (isSupabaseConfigured() && supabase) {
+        const { error } = await supabase.auth.signInWithOtp({
+          email: cleanEmail,
+          options: { shouldCreateUser: true },
+        });
+        if (error) {
+          const msg = error.message || 'Unable to send verification code.';
+          setErrorMessage(msg);
+          toast.error(msg);
+          return;
+        }
+        setOtpStep('verify');
+        setOtpCode('');
+        setResendCooldown(60);
+        setOtpInfo('A 6-digit verification code has been sent via Supabase Auth. Please check your email.');
+        toast.success('Verification code sent. Please check your email.');
+        return;
+      }
+
       const response = await axios.post(`${url}/api/user/request-otp`, { email: cleanEmail });
       if (response.data?.success) {
         setOtpStep('verify');
@@ -154,6 +174,37 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
     setErrorMessage('');
     try {
       setIsSubmitting(true);
+      if (isSupabaseConfigured() && supabase) {
+        const { data: authData, error } = await supabase.auth.verifyOtp({
+          email: cleanEmail,
+          token: cleanOtp,
+          type: 'email',
+        });
+        if (error || !authData?.session?.access_token) {
+          const msg = error?.message || 'Invalid or expired verification code.';
+          setErrorMessage(msg);
+          toast.error(msg);
+          return;
+        }
+        const accessToken = authData.session.access_token;
+        // Idempotent backend profile synchronization (never trusts client-provided role)
+        if (url) {
+          await axios
+            .post(
+              `${url}/api/auth/supabase/sync`,
+              {},
+              { headers: { Authorization: `Bearer ${accessToken}` } }
+            )
+            .catch(() => {});
+        }
+        await completeAuthenticatedSession(
+          accessToken,
+          authData.session.refresh_token || '',
+          'Email verified via Supabase! Welcome to The Utopia Resort.'
+        );
+        return;
+      }
+
       const response = await axios.post(`${url}/api/user/verify-otp`, {
         email: cleanEmail,
         otp: cleanOtp,

@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { url } from '../assets/assets';
+import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
 
 const ADMIN_TOKEN_KEY = 'utopia_admin_token';
 const AdminAuthContext = createContext(null);
@@ -12,6 +13,9 @@ export const AdminAuthProvider = ({ children }) => {
 
   const logout = useCallback(() => {
     const activeToken = localStorage.getItem(ADMIN_TOKEN_KEY);
+    if (isSupabaseConfigured() && supabase) {
+      supabase.auth.signOut().catch(() => {});
+    }
     if (activeToken && url) {
       axios
         .post(
@@ -78,6 +82,55 @@ export const AdminAuthProvider = ({ children }) => {
     return { success: false, message: res.data?.message || 'Administrator access denied.' };
   };
 
+  const requestAdminOtp = async (email) => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!isSupabaseConfigured() || !supabase) {
+      return { success: false, message: 'Supabase Auth is not yet configured for Email OTP.' };
+    }
+    const { error } = await supabase.auth.signInWithOtp({
+      email: cleanEmail,
+      options: { shouldCreateUser: false },
+    });
+    if (error) return { success: false, message: error.message || 'Unable to send admin OTP.' };
+    return { success: true };
+  };
+
+  const verifyAdminOtp = async (email, otp) => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanOtp = String(otp || '').replace(/\D/g, '').trim();
+    if (!isSupabaseConfigured() || !supabase) {
+      return { success: false, message: 'Supabase Auth is not yet configured.' };
+    }
+    const { data: authData, error } = await supabase.auth.verifyOtp({
+      email: cleanEmail,
+      token: cleanOtp,
+      type: 'email',
+    });
+    if (error || !authData?.session?.access_token) {
+      return { success: false, message: error?.message || 'Invalid or expired OTP.' };
+    }
+    const accessToken = authData.session.access_token;
+    try {
+      const verifyRes = await axios.get(`${url}/api/auth/supabase/admin/verify`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (verifyRes.data?.success && verifyRes.data?.authorized) {
+        localStorage.setItem(ADMIN_TOKEN_KEY, accessToken);
+        setToken(accessToken);
+        setAdminUser(verifyRes.data.user);
+        return { success: true };
+      }
+      await supabase.auth.signOut().catch(() => {});
+      return { success: false, message: 'Administrator privileges required.' };
+    } catch (err) {
+      await supabase.auth.signOut().catch(() => {});
+      return {
+        success: false,
+        message: err.response?.data?.message || 'Administrator access denied.',
+      };
+    }
+  };
+
   return (
     <AdminAuthContext.Provider
       value={{
@@ -86,7 +139,10 @@ export const AdminAuthProvider = ({ children }) => {
         checkingAuth,
         isAuthenticated: Boolean(token && adminUser?.role === 'admin'),
         authHeaders,
+        supabaseConfigured: isSupabaseConfigured(),
         login,
+        requestAdminOtp,
+        verifyAdminOtp,
         logout,
       }}
     >
