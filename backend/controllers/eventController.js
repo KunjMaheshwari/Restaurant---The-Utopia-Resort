@@ -1,14 +1,10 @@
 import validator from 'validator';
-import eventInquiryModel from '../models/eventInquiryModel.js';
-import { isValidObjectId } from '../middleware/errorHandler.js';
+import { getPrisma } from '../config/prisma.js';
+import { isValidUuid } from '../utils/id.js';
+import { mapEventInquiry } from '../utils/prismaMappers.js';
 import { dispatchNotification } from '../services/notificationService.js';
 import { buildPaginationMeta, parsePagination } from '../utils/pagination.js';
-import {
-  escapeRegex,
-  isPastIsoDate,
-  isValidIsoDate,
-  PHONE_REGEX,
-} from '../utils/validators.js';
+import { isPastIsoDate, isValidIsoDate, PHONE_REGEX } from '../utils/validators.js';
 
 const VALID_STATUSES = ['new', 'contacted', 'confirmed', 'archived'];
 
@@ -43,18 +39,22 @@ const createEventInquiry = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Guest count must be between 1 and 5000.' });
     }
 
-    const inquiry = await eventInquiryModel.create({
-      userId: req.user?.id || null,
-      name,
-      email,
-      phone,
-      eventType: eventType.slice(0, 100),
-      eventDate,
-      guestCount: Math.round(guestCount),
-      venuePreference: venuePreference.slice(0, 120),
-      budgetRange: budgetRange.slice(0, 80),
-      requirements: requirements.slice(0, 1000),
-      status: 'new',
+    const prisma = getPrisma();
+    const inquiry = await prisma.eventInquiry.create({
+      data: {
+        userProfileId: req.user?.profileId || null,
+        authUserId: req.user?.authUserId || null,
+        name: name.slice(0, 100),
+        email: email.slice(0, 160),
+        phone: phone.slice(0, 24),
+        eventType: eventType.slice(0, 100),
+        eventDate: new Date(`${eventDate}T00:00:00.000Z`),
+        guestCount: Math.round(guestCount),
+        venuePreference: venuePreference.slice(0, 120),
+        budgetRange: budgetRange.slice(0, 80),
+        requirements: requirements.slice(0, 1000),
+        status: 'new',
+      },
     });
 
     await dispatchNotification({
@@ -62,9 +62,9 @@ const createEventInquiry = async (req, res, next) => {
       recipient: email,
       subject: `THE UTOPIA RESORT — ${eventType} Received`,
       payload: {
-        inquiryId: inquiry._id,
+        inquiryId: inquiry.id,
         eventType: inquiry.eventType,
-        eventDate: inquiry.eventDate,
+        eventDate,
         guestCount: inquiry.guestCount,
         venuePreference: inquiry.venuePreference,
         budgetRange: inquiry.budgetRange,
@@ -74,27 +74,28 @@ const createEventInquiry = async (req, res, next) => {
     return res.status(201).json({
       success: true,
       message: 'Inquiry received. Our events desk will contact you shortly.',
-      data: inquiry,
+      data: mapEventInquiry(inquiry),
     });
   } catch (error) {
     return next(error);
   }
 };
 
-// Authenticated customer's own event inquiries (never matches records owned by another userId)
 const listMyEventInquiries = async (req, res, next) => {
   try {
-    const match = req.user.email
-      ? { $or: [{ userId: req.user.id }, { userId: null, email: req.user.email }] }
-      : { userId: req.user.id };
+    const prisma = getPrisma();
+    const authUserId = req.user.authUserId || req.user.id;
+    const where = req.user.email
+      ? { OR: [{ authUserId }, { authUserId: null, email: req.user.email }] }
+      : { authUserId };
     const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 20, maxLimit: 100 });
     const [items, total] = await Promise.all([
-      eventInquiryModel.find(match).sort({ createdAt: -1 }).skip(skip).limit(limit),
-      eventInquiryModel.countDocuments(match),
+      prisma.eventInquiry.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take: limit }),
+      prisma.eventInquiry.count({ where }),
     ]);
     return res.json({
       success: true,
-      data: items,
+      data: items.map(mapEventInquiry),
       pagination: buildPaginationMeta({ page, limit, total }),
     });
   } catch (error) {
@@ -102,32 +103,36 @@ const listMyEventInquiries = async (req, res, next) => {
   }
 };
 
-// Admin: list event inquiries with pagination & filters
 const listEventInquiries = async (req, res, next) => {
   try {
+    const prisma = getPrisma();
     const { status, eventType, search } = req.query;
-    const filter = {};
+    const where = {};
     if (status && status !== 'All' && VALID_STATUSES.includes(status)) {
-      filter.status = status;
+      where.status = status;
     }
     if (eventType && eventType !== 'All') {
-      filter.eventType = { $regex: escapeRegex(String(eventType).trim()), $options: 'i' };
+      where.eventType = { contains: String(eventType).trim(), mode: 'insensitive' };
     }
     if (search && String(search).trim()) {
-      const escaped = escapeRegex(String(search).trim());
-      const regex = { $regex: escaped, $options: 'i' };
-      filter.$or = [{ name: regex }, { email: regex }, { phone: regex }, { eventType: regex }];
+      const q = String(search).trim();
+      where.OR = [
+        { name: { contains: q, mode: 'insensitive' } },
+        { email: { contains: q, mode: 'insensitive' } },
+        { phone: { contains: q, mode: 'insensitive' } },
+        { eventType: { contains: q, mode: 'insensitive' } },
+      ];
     }
 
     const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 50, maxLimit: 100 });
     const [items, total] = await Promise.all([
-      eventInquiryModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
-      eventInquiryModel.countDocuments(filter),
+      prisma.eventInquiry.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take: limit }),
+      prisma.eventInquiry.count({ where }),
     ]);
 
     return res.json({
       success: true,
-      data: items,
+      data: items.map(mapEventInquiry),
       pagination: buildPaginationMeta({ page, limit, total }),
     });
   } catch (error) {
@@ -135,27 +140,30 @@ const listEventInquiries = async (req, res, next) => {
   }
 };
 
-// Admin: update event inquiry status + notify guest
 const updateEventInquiryStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { status, adminNotes } = req.body;
-    if (!isValidObjectId(id)) {
+    if (!isValidUuid(id)) {
       return res.status(400).json({ success: false, message: 'Invalid inquiry ID.' });
     }
     if (!VALID_STATUSES.includes(status)) {
       return res.status(400).json({ success: false, message: 'Invalid status.' });
     }
 
-    const updates = { status };
-    if (adminNotes !== undefined) {
-      updates.adminNotes = String(adminNotes).trim().slice(0, 600);
-    }
-
-    const updated = await eventInquiryModel.findByIdAndUpdate(id, updates, { new: true });
-    if (!updated) {
+    const prisma = getPrisma();
+    const existing = await prisma.eventInquiry.findUnique({ where: { id } });
+    if (!existing) {
       return res.status(404).json({ success: false, message: 'Inquiry not found.' });
     }
+
+    const updated = await prisma.eventInquiry.update({
+      where: { id },
+      data: {
+        status,
+        ...(adminNotes !== undefined ? { adminNotes: String(adminNotes).trim().slice(0, 600) } : {}),
+      },
+    });
 
     if (['contacted', 'confirmed'].includes(status)) {
       await dispatchNotification({
@@ -163,7 +171,7 @@ const updateEventInquiryStatus = async (req, res, next) => {
         recipient: updated.email,
         subject: `Event Inquiry Update (${status.toUpperCase()}) — THE UTOPIA RESORT`,
         payload: {
-          inquiryId: updated._id,
+          inquiryId: updated.id,
           eventType: updated.eventType,
           status,
           adminNotes: updated.adminNotes,
@@ -171,7 +179,7 @@ const updateEventInquiryStatus = async (req, res, next) => {
       });
     }
 
-    return res.json({ success: true, message: 'Status updated.', data: updated });
+    return res.json({ success: true, message: 'Status updated.', data: mapEventInquiry(updated) });
   } catch (error) {
     return next(error);
   }

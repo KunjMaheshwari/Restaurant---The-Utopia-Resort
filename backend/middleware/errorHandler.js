@@ -1,7 +1,7 @@
-import mongoose from 'mongoose';
+import { isValidUuid, isValidObjectId } from '../utils/id.js';
 import { logger } from '../utils/logger.js';
 
-export const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+export { isValidUuid, isValidObjectId };
 
 export const notFoundHandler = (req, res) => {
   res.status(404).json({
@@ -23,24 +23,23 @@ export const errorHandler = (err, req, res, _next) => {
       err.code === 'LIMIT_FILE_SIZE'
         ? 'Image file is too large. Maximum size is 5MB.'
         : err.message;
-  } else if (err.name === 'ValidationError') {
-    status = 400;
-    code = 'VALIDATION_ERROR';
-    const firstIssue = Object.values(err.errors || {})[0];
-    message = firstIssue?.message || 'Validation failed.';
-  } else if (err.name === 'CastError') {
-    status = 400;
-    code = 'INVALID_ID';
-    message = `Invalid ${err.path || 'identifier'} format.`;
-  } else if (err.code === 11000) {
+  } else if (err.code === 'P2002') {
     status = 409;
     code = 'DUPLICATE_KEY';
-    const field = Object.keys(err.keyPattern || {})[0] || 'record';
-    message = `A record with this ${field} already exists.`;
-  } else if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError') {
-    status = 401;
-    code = 'UNAUTHORIZED';
-    message = 'Session expired or invalid. Please sign in again.';
+    const target = Array.isArray(err.meta?.target) ? err.meta.target.join(', ') : err.meta?.target || 'record';
+    message = `A record with this ${target} already exists.`;
+  } else if (err.code === 'P2025') {
+    status = 404;
+    code = 'NOT_FOUND';
+    message = 'Requested record was not found.';
+  } else if (err.code === 'P2023' || err.code === 'P2003') {
+    status = 400;
+    code = 'INVALID_REFERENCE';
+    message = 'Invalid identifier or referenced record.';
+  } else if (err.name === 'ValidationError' || err.name === 'PrismaClientValidationError') {
+    status = 400;
+    code = 'VALIDATION_ERROR';
+    message = 'Validation failed.';
   } else if (err.type === 'entity.parse.failed' || err instanceof SyntaxError) {
     status = 400;
     code = 'INVALID_JSON';

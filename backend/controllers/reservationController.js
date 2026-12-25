@@ -1,15 +1,10 @@
 import validator from 'validator';
-import reservationModel from '../models/reservationModel.js';
-import { isValidObjectId } from '../middleware/errorHandler.js';
+import { getPrisma } from '../config/prisma.js';
+import { isValidUuid } from '../utils/id.js';
+import { mapReservation } from '../utils/prismaMappers.js';
 import { dispatchNotification } from '../services/notificationService.js';
 import { buildPaginationMeta, parsePagination } from '../utils/pagination.js';
-import {
-  escapeRegex,
-  isPastIsoDate,
-  isValidIsoDate,
-  PHONE_REGEX,
-  TIME_SLOT_REGEX,
-} from '../utils/validators.js';
+import { isPastIsoDate, isValidIsoDate, PHONE_REGEX, TIME_SLOT_REGEX } from '../utils/validators.js';
 
 const VALID_STATUSES = ['pending', 'confirmed', 'rejected', 'cancelled', 'completed'];
 
@@ -48,12 +43,16 @@ const createReservation = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Guests must be between 1 and 30.' });
     }
 
-    // Duplicate booking prevention for active reservations on the same slot
-    const duplicate = await reservationModel.findOne({
-      email,
-      date,
-      time,
-      status: { $in: ['pending', 'confirmed'] },
+    const prisma = getPrisma();
+    const reservationDate = new Date(`${date}T00:00:00.000Z`);
+    const duplicate = await prisma.tableReservation.findFirst({
+      where: {
+        email,
+        reservationDate,
+        timeSlot: time,
+        status: { in: ['pending', 'confirmed'] },
+      },
+      select: { id: true },
     });
     if (duplicate) {
       return res.status(409).json({
@@ -62,33 +61,35 @@ const createReservation = async (req, res, next) => {
       });
     }
 
-    const reservation = new reservationModel({
-      userId: req.user?.id || null,
-      name,
-      phone,
-      email,
-      date,
-      time,
-      guests,
-      specialRequests: specialRequests.slice(0, 500),
-      status: 'pending',
+    const reservation = await prisma.tableReservation.create({
+      data: {
+        userProfileId: req.user?.profileId || null,
+        authUserId: req.user?.authUserId || null,
+        name: name.slice(0, 100),
+        phone: phone.slice(0, 24),
+        email: email.slice(0, 160),
+        reservationDate,
+        timeSlot: time.slice(0, 24),
+        guests,
+        specialRequests: specialRequests.slice(0, 500),
+        status: 'pending',
+      },
     });
 
-    await reservation.save();
     await dispatchNotification({
       type: 'table_reservation',
       recipient: email,
       subject: 'Table Reservation Inquiry Received — THE UTOPIA RESORT',
-      payload: { reservationId: reservation._id, date, time, guests },
+      payload: { reservationId: reservation.id, date, time, guests },
     });
 
     return res.status(201).json({
       success: true,
       message: 'Reservation inquiry received. Our team will confirm availability shortly.',
-      data: reservation,
+      data: mapReservation(reservation),
     });
   } catch (error) {
-    if (error?.code === 11000) {
+    if (error?.code === 'P2002') {
       return res.status(409).json({
         success: false,
         message: 'You already have an active reservation request for this date and time.',
@@ -98,20 +99,21 @@ const createReservation = async (req, res, next) => {
   }
 };
 
-// Authenticated customer's own reservations (never matches records owned by another userId)
 const listMyReservations = async (req, res, next) => {
   try {
-    const match = req.user.email
-      ? { $or: [{ userId: req.user.id }, { userId: null, email: req.user.email }] }
-      : { userId: req.user.id };
+    const prisma = getPrisma();
+    const authUserId = req.user.authUserId || req.user.id;
+    const where = req.user.email
+      ? { OR: [{ authUserId }, { authUserId: null, email: req.user.email }] }
+      : { authUserId };
     const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 20, maxLimit: 100 });
-    const [reservations, total] = await Promise.all([
-      reservationModel.find(match).sort({ createdAt: -1 }).skip(skip).limit(limit),
-      reservationModel.countDocuments(match),
+    const [items, total] = await Promise.all([
+      prisma.tableReservation.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take: limit }),
+      prisma.tableReservation.count({ where }),
     ]);
     return res.json({
       success: true,
-      data: reservations,
+      data: items.map(mapReservation),
       pagination: buildPaginationMeta({ page, limit, total }),
     });
   } catch (error) {
@@ -119,21 +121,22 @@ const listMyReservations = async (req, res, next) => {
   }
 };
 
-// Authenticated customer cancels their own pending/confirmed reservation
 const cancelMyReservation = async (req, res, next) => {
   try {
     const { id } = req.params;
-    if (!isValidObjectId(id)) {
+    if (!isValidUuid(id)) {
       return res.status(400).json({ success: false, message: 'Invalid reservation ID.' });
     }
-    const reservation = await reservationModel.findById(id);
+    const prisma = getPrisma();
+    const reservation = await prisma.tableReservation.findUnique({ where: { id } });
     if (!reservation) {
       return res.status(404).json({ success: false, message: 'Reservation not found.' });
     }
 
+    const authUserId = req.user.authUserId || req.user.id;
     const ownsRecord =
-      reservation.userId === req.user.id ||
-      (!reservation.userId && req.user.email && reservation.email === req.user.email);
+      reservation.authUserId === authUserId ||
+      (!reservation.authUserId && req.user.email && reservation.email === req.user.email);
     if (!ownsRecord && req.user.role !== 'admin') {
       return res.status(403).json({ success: false, message: 'Not authorized to cancel this reservation.' });
     }
@@ -144,48 +147,57 @@ const cancelMyReservation = async (req, res, next) => {
       });
     }
 
-    reservation.status = 'cancelled';
-    await reservation.save();
+    const updated = await prisma.tableReservation.update({
+      where: { id },
+      data: { status: 'cancelled' },
+    });
 
     await dispatchNotification({
       type: 'table_reservation_cancelled',
-      recipient: reservation.email,
+      recipient: updated.email,
       subject: 'Table Reservation Cancelled — THE UTOPIA RESORT',
-      payload: { reservationId: reservation._id, date: reservation.date, time: reservation.time },
+      payload: {
+        reservationId: updated.id,
+        date: updated.reservationDate.toISOString().slice(0, 10),
+        time: updated.timeSlot,
+      },
     });
 
-    return res.json({ success: true, message: 'Reservation cancelled.', data: reservation });
+    return res.json({ success: true, message: 'Reservation cancelled.', data: mapReservation(updated) });
   } catch (error) {
     return next(error);
   }
 };
 
-// Admin: list reservations with pagination & filters
 const listReservations = async (req, res, next) => {
   try {
+    const prisma = getPrisma();
     const { status, date, search } = req.query;
-    const filter = {};
+    const where = {};
     if (status && status !== 'All' && VALID_STATUSES.includes(status)) {
-      filter.status = status;
+      where.status = status;
     }
     if (date && isValidIsoDate(String(date).trim())) {
-      filter.date = String(date).trim();
+      where.reservationDate = new Date(`${String(date).trim()}T00:00:00.000Z`);
     }
     if (search && String(search).trim()) {
-      const escaped = escapeRegex(String(search).trim());
-      const regex = { $regex: escaped, $options: 'i' };
-      filter.$or = [{ name: regex }, { email: regex }, { phone: regex }];
+      const q = String(search).trim();
+      where.OR = [
+        { name: { contains: q, mode: 'insensitive' } },
+        { email: { contains: q, mode: 'insensitive' } },
+        { phone: { contains: q, mode: 'insensitive' } },
+      ];
     }
 
     const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 50, maxLimit: 100 });
-    const [reservations, total] = await Promise.all([
-      reservationModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
-      reservationModel.countDocuments(filter),
+    const [items, total] = await Promise.all([
+      prisma.tableReservation.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take: limit }),
+      prisma.tableReservation.count({ where }),
     ]);
 
     return res.json({
       success: true,
-      data: reservations,
+      data: items.map(mapReservation),
       pagination: buildPaginationMeta({ page, limit, total }),
     });
   } catch (error) {
@@ -193,27 +205,30 @@ const listReservations = async (req, res, next) => {
   }
 };
 
-// Admin: approve/reject/update reservation status + notify guest
 const updateReservationStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { status, adminNotes } = req.body;
-    if (!isValidObjectId(id)) {
+    if (!isValidUuid(id)) {
       return res.status(400).json({ success: false, message: 'Invalid reservation ID.' });
     }
     if (!VALID_STATUSES.includes(status)) {
       return res.status(400).json({ success: false, message: 'Invalid status.' });
     }
 
-    const updates = { status };
-    if (adminNotes !== undefined) {
-      updates.adminNotes = String(adminNotes).trim().slice(0, 500);
-    }
-
-    const updated = await reservationModel.findByIdAndUpdate(id, updates, { new: true });
-    if (!updated) {
+    const prisma = getPrisma();
+    const existing = await prisma.tableReservation.findUnique({ where: { id } });
+    if (!existing) {
       return res.status(404).json({ success: false, message: 'Reservation not found.' });
     }
+
+    const updated = await prisma.tableReservation.update({
+      where: { id },
+      data: {
+        status,
+        ...(adminNotes !== undefined ? { adminNotes: String(adminNotes).trim().slice(0, 500) } : {}),
+      },
+    });
 
     if (['confirmed', 'rejected', 'cancelled'].includes(status)) {
       await dispatchNotification({
@@ -221,16 +236,16 @@ const updateReservationStatus = async (req, res, next) => {
         recipient: updated.email,
         subject: `Table Reservation ${status.toUpperCase()} — THE UTOPIA RESORT`,
         payload: {
-          reservationId: updated._id,
-          date: updated.date,
-          time: updated.time,
+          reservationId: updated.id,
+          date: updated.reservationDate.toISOString().slice(0, 10),
+          time: updated.timeSlot,
           status,
           adminNotes: updated.adminNotes,
         },
       });
     }
 
-    return res.json({ success: true, message: 'Reservation status updated.', data: updated });
+    return res.json({ success: true, message: 'Reservation status updated.', data: mapReservation(updated) });
   } catch (error) {
     return next(error);
   }

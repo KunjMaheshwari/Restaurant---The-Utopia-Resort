@@ -1,16 +1,16 @@
 import validator from 'validator';
-import contactModel from '../models/contactModel.js';
-import { isValidObjectId } from '../middleware/errorHandler.js';
+import { getPrisma } from '../config/prisma.js';
+import { isValidUuid } from '../utils/id.js';
+import { mapContact } from '../utils/prismaMappers.js';
 import { dispatchNotification } from '../services/notificationService.js';
 import { buildPaginationMeta, parsePagination } from '../utils/pagination.js';
-import { escapeRegex, PHONE_REGEX } from '../utils/validators.js';
+import { PHONE_REGEX } from '../utils/validators.js';
 
 const VALID_STATUSES = ['new', 'in_progress', 'resolved', 'spam'];
 const DUPLICATE_COOLDOWN_MS = 10 * 60 * 1000;
 
 const createContactMessage = async (req, res, next) => {
   try {
-    // Honeypot anti-spam check: bots fill hidden 'website' field
     if (req.body.website && String(req.body.website).trim().length > 0) {
       return res.status(200).json({
         success: true,
@@ -40,11 +40,14 @@ const createContactMessage = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Message must be between 5 and 2000 characters.' });
     }
 
-    // Duplicate message spam cooldown
-    const recentDuplicate = await contactModel.findOne({
-      email,
-      message,
-      createdAt: { $gte: new Date(Date.now() - DUPLICATE_COOLDOWN_MS) },
+    const prisma = getPrisma();
+    const recentDuplicate = await prisma.contactInquiry.findFirst({
+      where: {
+        email,
+        message,
+        createdAt: { gte: new Date(Date.now() - DUPLICATE_COOLDOWN_MS) },
+      },
+      select: { id: true },
     });
     if (recentDuplicate) {
       return res.status(429).json({
@@ -53,27 +56,30 @@ const createContactMessage = async (req, res, next) => {
       });
     }
 
-    const record = await contactModel.create({
-      userId: req.user?.id || null,
-      name,
-      email,
-      phone,
-      subject,
-      message,
-      status: 'new',
+    const record = await prisma.contactInquiry.create({
+      data: {
+        userProfileId: req.user?.profileId || null,
+        authUserId: req.user?.authUserId || null,
+        name: name.slice(0, 100),
+        email: email.slice(0, 160),
+        phone: phone.slice(0, 24),
+        subject: subject.slice(0, 140),
+        message: message.slice(0, 2000),
+        status: 'new',
+      },
     });
 
     await dispatchNotification({
       type: 'contact_message',
       recipient: email,
       subject: `We Received Your Message: ${subject} — THE UTOPIA RESORT`,
-      payload: { contactId: record._id, subject },
+      payload: { contactId: record.id, subject },
     });
 
     return res.status(201).json({
       success: true,
       message: 'Your message has been received. Our concierge desk will respond shortly.',
-      data: record,
+      data: mapContact(record),
     });
   } catch (error) {
     return next(error);
@@ -82,26 +88,31 @@ const createContactMessage = async (req, res, next) => {
 
 const listContactMessages = async (req, res, next) => {
   try {
+    const prisma = getPrisma();
     const { status, search } = req.query;
-    const filter = {};
+    const where = {};
     if (status && status !== 'All' && VALID_STATUSES.includes(status)) {
-      filter.status = status;
+      where.status = status;
     }
     if (search && String(search).trim()) {
-      const escaped = escapeRegex(String(search).trim());
-      const regex = { $regex: escaped, $options: 'i' };
-      filter.$or = [{ name: regex }, { email: regex }, { subject: regex }, { message: regex }];
+      const q = String(search).trim();
+      where.OR = [
+        { name: { contains: q, mode: 'insensitive' } },
+        { email: { contains: q, mode: 'insensitive' } },
+        { subject: { contains: q, mode: 'insensitive' } },
+        { message: { contains: q, mode: 'insensitive' } },
+      ];
     }
 
     const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 50, maxLimit: 100 });
     const [items, total] = await Promise.all([
-      contactModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
-      contactModel.countDocuments(filter),
+      prisma.contactInquiry.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take: limit }),
+      prisma.contactInquiry.count({ where }),
     ]);
 
     return res.json({
       success: true,
-      data: items,
+      data: items.map(mapContact),
       pagination: buildPaginationMeta({ page, limit, total }),
     });
   } catch (error) {
@@ -113,24 +124,28 @@ const updateContactStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { status, adminNotes } = req.body;
-    if (!isValidObjectId(id)) {
+    if (!isValidUuid(id)) {
       return res.status(400).json({ success: false, message: 'Invalid contact message ID.' });
     }
     if (!VALID_STATUSES.includes(status)) {
       return res.status(400).json({ success: false, message: 'Invalid status.' });
     }
 
-    const updates = { status };
-    if (adminNotes !== undefined) {
-      updates.adminNotes = String(adminNotes).trim().slice(0, 600);
-    }
-
-    const updated = await contactModel.findByIdAndUpdate(id, updates, { new: true });
-    if (!updated) {
+    const prisma = getPrisma();
+    const existing = await prisma.contactInquiry.findUnique({ where: { id } });
+    if (!existing) {
       return res.status(404).json({ success: false, message: 'Contact message not found.' });
     }
 
-    return res.json({ success: true, message: 'Contact message updated.', data: updated });
+    const updated = await prisma.contactInquiry.update({
+      where: { id },
+      data: {
+        status,
+        ...(adminNotes !== undefined ? { adminNotes: String(adminNotes).trim().slice(0, 600) } : {}),
+      },
+    });
+
+    return res.json({ success: true, message: 'Contact message updated.', data: mapContact(updated) });
   } catch (error) {
     return next(error);
   }
