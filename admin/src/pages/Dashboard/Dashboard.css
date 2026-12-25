@@ -83,8 +83,10 @@
 }
 
 .dashboard-panel h2 {
-  font-size: var(--text-xl);
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.2vw, 1.65rem);
+  font-weight: 600;
+  line-height: 1.15;
   margin-bottom: 1rem;
 }
 

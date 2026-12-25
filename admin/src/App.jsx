@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -7,18 +7,25 @@ import { useTheme } from './context/ThemeContext';
 import Navbar from './components/Navbar/Navbar';
 import Sidebar from './components/Sidebar/Sidebar';
 import AdminLogin from './pages/Login/AdminLogin';
-import Dashboard from './pages/Dashboard/Dashboard';
-import Add from './pages/Add/Add';
-import List from './pages/List/List';
-import Orders from './pages/Orders/Orders';
-import RoomBookings from './pages/RoomBookings/RoomBookings';
-import Reservations from './pages/Reservations/Reservations';
-import Events from './pages/Events/Events';
-import StayInquiries from './pages/StayInquiries/StayInquiries';
-import Customers from './pages/Customers/Customers';
-import Contacts from './pages/Contacts/Contacts';
-import Payments from './pages/Payments/Payments';
 import { ADMIN_PROTOTYPE_CONFIG } from './config/prototypeConfig';
+
+const Dashboard = lazy(() => import('./pages/Dashboard/Dashboard'));
+const Add = lazy(() => import('./pages/Add/Add'));
+const List = lazy(() => import('./pages/List/List'));
+const Orders = lazy(() => import('./pages/Orders/Orders'));
+const RoomBookings = lazy(() => import('./pages/RoomBookings/RoomBookings'));
+const Reservations = lazy(() => import('./pages/Reservations/Reservations'));
+const Events = lazy(() => import('./pages/Events/Events'));
+const StayInquiries = lazy(() => import('./pages/StayInquiries/StayInquiries'));
+const Customers = lazy(() => import('./pages/Customers/Customers'));
+const Contacts = lazy(() => import('./pages/Contacts/Contacts'));
+const Payments = lazy(() => import('./pages/Payments/Payments'));
+
+const RouteFallback = () => (
+  <div className="admin-empty" role="status" style={{ padding: '3rem 1rem' }}>
+    Loading module...
+  </div>
+);
 
 const AdminPrototypeBanner = () => {
   if (!ADMIN_PROTOTYPE_CONFIG.isPrototype) return null;
@@ -60,20 +67,22 @@ const AdminRoutes = () => {
       <div className="admin-body">
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
         <main className="admin-main">
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/room-bookings" element={<RoomBookings />} />
-            <Route path="/add" element={<Add />} />
-            <Route path="/list" element={<List />} />
-            <Route path="/orders" element={<Orders />} />
-            <Route path="/payments" element={<Payments />} />
-            <Route path="/reservations" element={<Reservations />} />
-            <Route path="/events" element={<Events />} />
-            <Route path="/stays" element={<StayInquiries />} />
-            <Route path="/contacts" element={<Contacts />} />
-            <Route path="/customers" element={<Customers />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/room-bookings" element={<RoomBookings />} />
+              <Route path="/add" element={<Add />} />
+              <Route path="/list" element={<List />} />
+              <Route path="/orders" element={<Orders />} />
+              <Route path="/payments" element={<Payments />} />
+              <Route path="/reservations" element={<Reservations />} />
+              <Route path="/events" element={<Events />} />
+              <Route path="/stays" element={<StayInquiries />} />
+              <Route path="/contacts" element={<Contacts />} />
+              <Route path="/customers" element={<Customers />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </main>
       </div>
     </div>

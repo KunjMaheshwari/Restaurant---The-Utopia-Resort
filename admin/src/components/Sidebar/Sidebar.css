@@ -49,6 +49,7 @@
 .admin-sidebar__link.is-active {
   background: var(--btn-primary-bg);
   color: var(--btn-primary-text);
+  box-shadow: inset 3px 0 0 var(--color-gold);
 }
 
 @media (max-width: 1080px) {
