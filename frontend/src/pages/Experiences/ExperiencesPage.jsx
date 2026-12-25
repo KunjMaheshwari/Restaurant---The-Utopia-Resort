@@ -109,7 +109,15 @@ const ExperiencesPage = () => (
                 }}
               >
                 <CheckCircle2 size={17} />
-                <h3 style={{ fontSize: 'var(--text-card)', fontWeight: 700, color: 'var(--text-heading)' }}>
+                <h3
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontSize: '1.4rem',
+                    fontWeight: 600,
+                    lineHeight: 1.18,
+                    color: 'var(--text-heading)',
+                  }}
+                >
                   {f.title}
                 </h3>
               </div>

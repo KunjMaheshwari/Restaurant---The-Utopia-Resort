@@ -1,4 +1,5 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { CheckCircle2, Sparkles } from 'lucide-react';
 import { toast } from 'react-toastify';
@@ -28,11 +29,40 @@ const WeddingEvents = () => {
     notes: '',
   });
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const submitInFlightRef = useRef(false);
+  const todayIso = new Date().toISOString().split('T')[0];
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitInFlightRef.current || submitting) return;
+    setFormError('');
+
+    if (!form.name.trim() || form.name.trim().length < 2) {
+      setFormError('Please enter your full name (at least 2 characters).');
+      return;
+    }
+    const cleanPhone = form.phone.replace(/[\s\-()]/g, '');
+    if (!/^\+?[0-9]{10,18}$/.test(cleanPhone)) {
+      setFormError('Please enter a valid phone number (10–18 digits).');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      setFormError('Please enter a valid email address.');
+      return;
+    }
+    if (!form.date || form.date < todayIso) {
+      setFormError('Event date must be today or a future date.');
+      return;
+    }
+    const guestsNum = Number(form.guests);
+    if (!Number.isInteger(guestsNum) || guestsNum < 10 || guestsNum > 2000) {
+      setFormError('Estimated guest count must be between 10 and 2,000.');
+      return;
+    }
+
+    submitInFlightRef.current = true;
     try {
       setSubmitting(true);
       const res = await axios.post(
@@ -43,7 +73,7 @@ const WeddingEvents = () => {
           email: form.email.trim(),
           eventDate: form.date,
           eventType: form.eventType,
-          guestCount: Number(form.guests) || 50,
+          guestCount: guestsNum,
           requirements: form.notes.trim(),
         },
         token ? { headers: { Authorization: `Bearer ${token}`, token } } : undefined
@@ -52,11 +82,16 @@ const WeddingEvents = () => {
         setSubmitted(true);
         toast.success('Event inquiry received! Our events desk will contact you.');
       } else {
-        toast.error(res.data?.message || 'Unable to submit event inquiry.');
+        const msg = res.data?.message || 'Unable to submit event inquiry.';
+        setFormError(msg);
+        toast.error(msg);
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Unable to submit event inquiry right now.');
+      const msg = error.response?.data?.message || 'Unable to submit event inquiry right now.';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
+      submitInFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -104,7 +139,7 @@ const WeddingEvents = () => {
                 <Sparkles size={15} />
                 <span>
                   On-site Utopia Salon —{' '}
-                  <a href="/experiences">Explore Salon &amp; Resort Experiences</a>
+                  <Link to="/experiences">Explore Salon &amp; Resort Experiences</Link>
                 </span>
               </div>
             </div>
@@ -130,7 +165,12 @@ const WeddingEvents = () => {
                 </HeritageButton>
               </div>
             ) : (
-              <form className="wedding-form" onSubmit={handleSubmit}>
+              <form className="wedding-form" onSubmit={handleSubmit} noValidate>
+                {formError && (
+                  <div className="stay-form-error" role="alert">
+                    {formError}
+                  </div>
+                )}
                 <div className="wedding-form-row">
                   <div className="reservation-field">
                     <label htmlFor="ev-name">Full Name *</label>
@@ -171,7 +211,7 @@ const WeddingEvents = () => {
                     <input
                       id="ev-date"
                       type="date"
-                      min={new Date().toISOString().split('T')[0]}
+                      min={todayIso}
                       value={form.date}
                       onChange={(e) => setForm((p) => ({ ...p, date: e.target.value }))}
                       required
