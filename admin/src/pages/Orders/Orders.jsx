@@ -260,7 +260,7 @@ const Orders = () => {
           <div className="admin-card metric-card">
             <div className="metric-card__icon"><XCircle size={20} /></div>
             <span className="metric-card__label">Cancelled</span>
-            <strong className="metric-card__value">{analytics.cancelledOrders}</strong>
+            <strong className="metric-card__value">{analytics.cancelledOrders ?? 0}</strong>
           </div>
           <div className="admin-card metric-card">
             <div className="metric-card__icon"><IndianRupee size={20} /></div>

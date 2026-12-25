@@ -1,0 +1,658 @@
+{
+  "customer": [
+    {
+      "pageLabel": "/ @ 1440x900",
+      "overflow": 0,
+      "brokenImgs": [],
+      "missingAlt": [],
+      "unlabeledButtons": 0,
+      "unlabeledInputs": [],
+      "h1Font": "\"Cormorant Garamond\", Georgia, \"Times New Roman\", serif",
+      "bodyFont": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif"
+    },
+    {
+      "pageLabel": "/ @ 390x844",
+      "overflow": 0,
+      "brokenImgs": [],
+      "missingAlt": [],
+      "unlabeledButtons": 0,
+      "unlabeledInputs": [],
+      "h1Font": "\"Cormorant Garamond\", Georgia, \"Times New Roman\", serif",
+      "bodyFont": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif"
+    },
+    {
+      "pageLabel": "/stay @ 1440x900",
+      "overflow": 0,
+      "brokenImgs": [],
+      "missingAlt": [],
+      "unlabeledButtons": 0,
+      "unlabeledInputs": [],
+      "h1Font": "\"Cormorant Garamond\", Georgia, \"Times New Roman\", serif",
+      "bodyFont": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif"
+    },
+    {
+      "pageLabel": "/stay @ 390x844",
+      "overflow": 0,
+      "brokenImgs": [],
+      "missingAlt": [],
+      "unlabeledButtons": 0,
+      "unlabeledInputs": [],
+      "h1Font": "\"Cormorant Garamond\", Georgia, \"Times New Roman\", serif",
+      "bodyFont": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif"
+    },
+    {
+      "pageLabel": "/dining @ 1440x900",
+      "overflow": 0,
+      "brokenImgs": [],
+      "missingAlt": [
+        "/assets/menu_6-BAKCTvIj.png",
+        "/assets/menu_1-CpSfC1Ff.png",
+        "/assets/menu_2-6QL_uDtg.png",
+        "/assets/menu_3-2xw_iDUH.png",
+        "/assets/menu_4-CpXAwO71.png",
+        "/assets/menu_5-BLqPAi9S.png",
+        "/assets/menu_7-Dbn_MJmR.png",
+        "/assets/menu_8-D3TIbU8x.png"
+      ],
+      "unlabeledButtons": 0,
+      "unlabeledInputs": [],
+      "h1Font": "\"Cormorant Garamond\", Georgia, \"Times New Roman\", serif",
+      "bodyFont": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif"
+    },
+    {
+      "pageLabel": "/dining @ 390x844",
+      "overflow": 0,
+      "brokenImgs": [],
+      "missingAlt": [
+        "/assets/menu_6-BAKCTvIj.png",
+        "/assets/menu_1-CpSfC1Ff.png",
+        "/assets/menu_2-6QL_uDtg.png",
+        "/assets/menu_3-2xw_iDUH.png",
+        "/assets/menu_4-CpXAwO71.png",
+        "/assets/menu_5-BLqPAi9S.png",
+        "/assets/menu_7-Dbn_MJmR.png",
+        "/assets/menu_8-D3TIbU8x.png"
+      ],
+      "unlabeledButtons": 0,
+      "unlabeledInputs": [],
+      "h1Font": "\"Cormorant Garamond\", Georgia, \"Times New Roman\", serif",
+      "bodyFont": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif"
+    },
+    {
+      "pageLabel": "/gallery @ 1440x900",
+      "overflow": 0,
+      "brokenImgs": [],
+      "missingAlt": [],
+      "unlabeledButtons": 0,
+      "unlabeledInputs": [],
+      "h1Font": "\"Cormorant Garamond\", Georgia, \"Times New Roman\", serif",
+      "bodyFont": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif"
+    },
+    {
+      "pageLabel": "/contact @ 1440x900",
+      "overflow": 0,
+      "brokenImgs": [],
+      "missingAlt": [],
+      "unlabeledButtons": 0,
+      "unlabeledInputs": [],
+      "h1Font": "\"Cormorant Garamond\", Georgia, \"Times New Roman\", serif",
+      "bodyFont": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif"
+    }
+  ],
+  "admin": [
+    {
+      "pageLabel": "/login @ 1440x900",
+      "overflow": 0,
+      "brokenImgs": [],
+      "missingAlt": [],
+      "unlabeledButtons": 0,
+      "unlabeledInputs": [],
+      "h1Font": "\"Cormorant Garamond\", Georgia, \"Times New Roman\", serif",
+      "bodyFont": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif"
+    },
+    {
+      "pageLabel": "admin:/ @ 1440x900",
+      "overflow": 0,
+      "brokenImgs": [],
+      "missingAlt": [],
+      "unlabeledButtons": 0,
+      "unlabeledInputs": [],
+      "h1Font": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif",
+      "bodyFont": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif"
+    },
+    {
+      "pageLabel": "admin:/ @ 390x844",
+      "overflow": 0,
+      "brokenImgs": [],
+      "missingAlt": [],
+      "unlabeledButtons": 0,
+      "unlabeledInputs": [],
+      "h1Font": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif",
+      "bodyFont": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif"
+    },
+    {
+      "pageLabel": "admin:/orders @ 1440x900",
+      "overflow": 0,
+      "brokenImgs": [],
+      "missingAlt": [],
+      "unlabeledButtons": 0,
+      "unlabeledInputs": [],
+      "h1Font": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif",
+      "bodyFont": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif"
+    },
+    {
+      "pageLabel": "admin:/reservations @ 1440x900",
+      "overflow": 0,
+      "brokenImgs": [],
+      "missingAlt": [],
+      "unlabeledButtons": 0,
+      "unlabeledInputs": [],
+      "h1Font": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif",
+      "bodyFont": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif"
+    },
+    {
+      "pageLabel": "admin:/list @ 1440x900",
+      "overflow": 0,
+      "brokenImgs": [],
+      "missingAlt": [],
+      "unlabeledButtons": 0,
+      "unlabeledInputs": [],
+      "h1Font": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif",
+      "bodyFont": "Manrope, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif"
+    }
+  ],
+  "consoleErrors": [
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4173/",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4173/",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4173/stay",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4173/stay",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4173/dining",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4173/dining",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4173/gallery",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4173/contact",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "375x812",
+      "url": "http://127.0.0.1:4173/",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "375x812",
+      "url": "http://127.0.0.1:4173/stay",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "375x812",
+      "url": "http://127.0.0.1:4173/dining",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "375x812",
+      "url": "http://127.0.0.1:4173/experiences",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "375x812",
+      "url": "http://127.0.0.1:4173/weddings",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "375x812",
+      "url": "http://127.0.0.1:4173/gallery",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "375x812",
+      "url": "http://127.0.0.1:4173/contact",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4173/",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4173/stay",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4173/dining",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4173/experiences",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4173/weddings",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4173/gallery",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4173/contact",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "430x932",
+      "url": "http://127.0.0.1:4173/",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "430x932",
+      "url": "http://127.0.0.1:4173/stay",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "430x932",
+      "url": "http://127.0.0.1:4173/dining",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "430x932",
+      "url": "http://127.0.0.1:4173/experiences",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "430x932",
+      "url": "http://127.0.0.1:4173/weddings",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "430x932",
+      "url": "http://127.0.0.1:4173/gallery",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "430x932",
+      "url": "http://127.0.0.1:4173/contact",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "768x1024",
+      "url": "http://127.0.0.1:4173/",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "768x1024",
+      "url": "http://127.0.0.1:4173/stay",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "768x1024",
+      "url": "http://127.0.0.1:4173/dining",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "768x1024",
+      "url": "http://127.0.0.1:4173/experiences",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "768x1024",
+      "url": "http://127.0.0.1:4173/weddings",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "768x1024",
+      "url": "http://127.0.0.1:4173/gallery",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "768x1024",
+      "url": "http://127.0.0.1:4173/contact",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1024x768",
+      "url": "http://127.0.0.1:4173/",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1024x768",
+      "url": "http://127.0.0.1:4173/stay",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1024x768",
+      "url": "http://127.0.0.1:4173/dining",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1024x768",
+      "url": "http://127.0.0.1:4173/experiences",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1024x768",
+      "url": "http://127.0.0.1:4173/weddings",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1024x768",
+      "url": "http://127.0.0.1:4173/gallery",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1024x768",
+      "url": "http://127.0.0.1:4173/contact",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4173/",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4173/stay",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4173/dining",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4173/experiences",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4173/weddings",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4173/gallery",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4173/contact",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1920x1080",
+      "url": "http://127.0.0.1:4173/",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1920x1080",
+      "url": "http://127.0.0.1:4173/stay",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1920x1080",
+      "url": "http://127.0.0.1:4173/dining",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1920x1080",
+      "url": "http://127.0.0.1:4173/experiences",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1920x1080",
+      "url": "http://127.0.0.1:4173/weddings",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1920x1080",
+      "url": "http://127.0.0.1:4173/gallery",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1920x1080",
+      "url": "http://127.0.0.1:4173/contact",
+      "text": "VITE_API_URL is not configured for this production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4174/",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4174/",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4174/",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4174/orders",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4174/reservations",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4174/list",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "375x812",
+      "url": "http://127.0.0.1:4174/",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "375x812",
+      "url": "http://127.0.0.1:4174/orders",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "375x812",
+      "url": "http://127.0.0.1:4174/reservations",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "375x812",
+      "url": "http://127.0.0.1:4174/list",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "375x812",
+      "url": "http://127.0.0.1:4174/room-bookings",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4174/",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4174/orders",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4174/reservations",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4174/list",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:4174/room-bookings",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "430x932",
+      "url": "http://127.0.0.1:4174/",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "430x932",
+      "url": "http://127.0.0.1:4174/orders",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "430x932",
+      "url": "http://127.0.0.1:4174/reservations",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "430x932",
+      "url": "http://127.0.0.1:4174/list",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "430x932",
+      "url": "http://127.0.0.1:4174/room-bookings",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "768x1024",
+      "url": "http://127.0.0.1:4174/",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "768x1024",
+      "url": "http://127.0.0.1:4174/orders",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "768x1024",
+      "url": "http://127.0.0.1:4174/reservations",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "768x1024",
+      "url": "http://127.0.0.1:4174/list",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "768x1024",
+      "url": "http://127.0.0.1:4174/room-bookings",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1024x768",
+      "url": "http://127.0.0.1:4174/",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1024x768",
+      "url": "http://127.0.0.1:4174/orders",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1024x768",
+      "url": "http://127.0.0.1:4174/reservations",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1024x768",
+      "url": "http://127.0.0.1:4174/list",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1024x768",
+      "url": "http://127.0.0.1:4174/room-bookings",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4174/",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4174/orders",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4174/reservations",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4174/list",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:4174/room-bookings",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1920x1080",
+      "url": "http://127.0.0.1:4174/",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1920x1080",
+      "url": "http://127.0.0.1:4174/orders",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1920x1080",
+      "url": "http://127.0.0.1:4174/reservations",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1920x1080",
+      "url": "http://127.0.0.1:4174/list",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    },
+    {
+      "viewport": "1920x1080",
+      "url": "http://127.0.0.1:4174/room-bookings",
+      "text": "VITE_API_URL is not configured for this Admin production build. Set VITE_API_URL in Vercel project settings."
+    }
+  ],
+  "pageErrors": [],
+  "failedRequests": []
+}
