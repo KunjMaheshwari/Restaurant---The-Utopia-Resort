@@ -4,6 +4,7 @@ import fs from 'fs';
 import { pathToFileURL } from 'url';
 import { createApp } from './app.js';
 import { connectDB, disconnectDB } from './config/db.js';
+import { disconnectPrisma } from './config/prisma.js';
 import { validateEnv } from './config/env.js';
 import { provisionEnvAdmin } from './src/utils/adminProvision.js';
 import { logger } from './utils/logger.js';
@@ -31,6 +32,7 @@ export const createGracefulShutdown = (server, { exit = process.exit } = {}) => 
 
     try {
       await disconnectDB();
+      await disconnectPrisma();
       clearTimeout(forceTimer);
       logger.info('HTTP server and MongoDB closed cleanly');
       exit(0);

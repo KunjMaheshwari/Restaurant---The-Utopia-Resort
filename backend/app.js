@@ -15,6 +15,7 @@ import accommodationRouter from './routes/accommodationRoute.js';
 import adminRouter from './routes/adminRoute.js';
 import galleryRouter from './routes/galleryRoute.js';
 import contactRouter from './routes/contactRoute.js';
+import supabaseAuthRouter from './routes/supabaseAuthRoute.js';
 import roomBookingRouter from './src/modules/roomBookings/roomBooking.routes.js';
 import { stripeWebhook } from './controllers/orderController.js';
 import { getAllowedOrigins } from './config/env.js';
@@ -196,6 +197,7 @@ export const createApp = () => {
   });
 
   // Domain API Routes
+  app.use('/api/auth/supabase', supabaseAuthRouter);
   app.use('/api/user', userRouter);
   app.use('/api/food', foodRouter);
   app.use('/api/menu', foodRouter);
