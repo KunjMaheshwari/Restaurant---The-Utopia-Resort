@@ -238,13 +238,18 @@ describe('Cart, Server-Side Pricing, COD Orders & Payment Verification', () => {
   });
 });
 
+const futureIsoDate = (daysAhead = 10) => {
+  const d = new Date(Date.now() + daysAhead * 86400000);
+  return d.toISOString().slice(0, 10);
+};
+
 describe('Reservation Inquiries API', () => {
   it('validates and persists customer reservation inquiries and restricts listing to admin', async () => {
     const res = await request(app).post('/api/reservations').send({
       name: 'Priya Verma',
       phone: '+91 9876543210',
       email: 'priya@example.com',
-      date: '2026-12-15',
+      date: futureIsoDate(15),
       time: '08:00 PM',
       guests: 4,
       specialRequests: 'Garden view seating',
@@ -270,7 +275,7 @@ describe('Stage 2 Domain APIs: Events, Accommodation, Customers, Menu, Gallery &
       email: 'rohan@example.com',
       phone: '+91 9826012345',
       eventType: 'Royal / Mahal Wedding',
-      eventDate: '2026-12-22',
+      eventDate: futureIsoDate(22),
       guestCount: 250,
       requirements: 'Mahal hall with lawn dinner',
     });
@@ -307,8 +312,8 @@ describe('Stage 2 Domain APIs: Events, Accommodation, Customers, Menu, Gallery &
       email: 'meera@example.com',
       phone: '+91 9876501234',
       roomCategory: 'Suite Room',
-      checkIn: '2026-12-10',
-      checkOut: '2026-12-12',
+      checkIn: futureIsoDate(10),
+      checkOut: futureIsoDate(12),
       adults: 2,
       children: 1,
     });

@@ -61,3 +61,8 @@ services:
         value: "THE UTOPIA RESORT DEMO <demo@theutopiaresort.example.com>"
       - key: ADMIN_NOTIFICATION_EMAIL
         value: concierge-demo@theutopiaresort.example.com
+      # Protected admin login credentials — set ADMIN_PASSWORD_HASH (bcrypt hash) in Render Dashboard
+      - key: ADMIN_USERNAME
+        value: namami
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
