@@ -1,9 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Mail, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { assets } from '../../assets/assets';
 import ThemeToggle from '../../components/ThemeToggle/ThemeToggle';
 import { useAdminAuth } from '../../context/AdminAuthContext';
+import {
+  ADMIN_OTP_COOLDOWN_KEY,
+  OTP_COOLDOWN_SECONDS,
+  readCooldownRemaining,
+  saveCooldownUntil,
+} from '../../lib/otpRateLimit';
 import './AdminLogin.css';
 
 const OTP_LENGTH = 8;
@@ -17,14 +23,26 @@ const AdminLogin = () => {
   const [otp, setOtp] = useState('');
   const [otpError, setOtpError] = useState('');
   const [otpStep, setOtpStep] = useState('request');
-  const [cooldown, setCooldown] = useState(0);
+  const [cooldown, setCooldown] = useState(() => readCooldownRemaining(ADMIN_OTP_COOLDOWN_KEY));
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const otpRequestInFlightRef = useRef(false);
+  const otpVerifyInFlightRef = useRef(false);
 
+  const startCooldown = (seconds = OTP_COOLDOWN_SECONDS) => {
+    const applied = saveCooldownUntil(ADMIN_OTP_COOLDOWN_KEY, seconds);
+    setCooldown(applied);
+  };
+
+  const isCoolingDown = cooldown > 0;
   useEffect(() => {
-    if (cooldown <= 0) return undefined;
-    const t = setInterval(() => setCooldown((prev) => (prev <= 1 ? 0 : prev - 1)), 1000);
+    if (!isCoolingDown) return undefined;
+    const t = setInterval(() => {
+      const remaining = readCooldownRemaining(ADMIN_OTP_COOLDOWN_KEY);
+      setCooldown(remaining);
+      if (remaining <= 0) clearInterval(t);
+    }, 1000);
     return () => clearInterval(t);
-  }, [cooldown]);
+  }, [isCoolingDown]);
 
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
@@ -46,32 +64,43 @@ const AdminLogin = () => {
 
   const handleRequestOtp = async (e) => {
     if (e) e.preventDefault();
-    if (isSubmitting || cooldown > 0) return;
+    if (otpRequestInFlightRef.current || isSubmitting || readCooldownRemaining(ADMIN_OTP_COOLDOWN_KEY) > 0) {
+      return;
+    }
+    setOtpError('');
+    otpRequestInFlightRef.current = true;
     try {
       setIsSubmitting(true);
       const res = await requestAdminOtp(email);
       if (res.success) {
         setOtpStep('verify');
         setOtp('');
-        setCooldown(60);
+        startCooldown(OTP_COOLDOWN_SECONDS);
         toast.success('Verification code sent to registered admin email.');
       } else {
-        toast.error(res.message || 'Unable to send admin OTP.');
+        if (res.retryAfterSeconds > 0) {
+          startCooldown(res.retryAfterSeconds);
+        }
+        const msg = res.message || 'Unable to send admin OTP.';
+        setOtpError(msg);
+        toast.error(msg);
       }
     } finally {
+      otpRequestInFlightRef.current = false;
       setIsSubmitting(false);
     }
   };
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (otpVerifyInFlightRef.current || isSubmitting) return;
     const cleanOtp = sanitizeOtp(otp);
     if (!/^\d{8}$/.test(cleanOtp)) {
       setOtpError('Please enter the complete 8-digit verification code.');
       return;
     }
     setOtpError('');
+    otpVerifyInFlightRef.current = true;
     try {
       setIsSubmitting(true);
       const res = await verifyAdminOtp(email, cleanOtp);
@@ -82,6 +111,7 @@ const AdminLogin = () => {
         toast.error(res.message || 'Administrator access denied.');
       }
     } finally {
+      otpVerifyInFlightRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -159,6 +189,11 @@ const AdminLogin = () => {
           </form>
         ) : otpStep === 'request' ? (
           <form onSubmit={handleRequestOtp}>
+            {otpError && (
+              <p role="alert" style={{ color: '#b42318', fontSize: '0.85rem', marginBottom: '0.75rem' }}>
+                {otpError}
+              </p>
+            )}
             <div className="admin-login-field">
               <label htmlFor="admin-otp-email">Registered Admin Email</label>
               <input

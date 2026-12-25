@@ -1,9 +1,16 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { Eye, EyeOff, KeyRound, Mail, ShieldCheck, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { StoreContext } from '../../Context/StoreContext';
 import { isSupabaseConfigured, supabase } from '../../lib/supabaseClient';
+import {
+  classifyOtpError,
+  CUSTOMER_OTP_COOLDOWN_KEY,
+  OTP_COOLDOWN_SECONDS,
+  readCooldownRemaining,
+  saveCooldownUntil,
+} from '../../lib/otpRateLimit';
 import HeritageButton from '../ui/HeritageButton';
 import './LoginPopup.css';
 
@@ -35,7 +42,16 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
   const [otpCode, setOtpCode] = useState('');
   const [otpStep, setOtpStep] = useState('request'); // 'request' | 'verify'
   const [otpInfo, setOtpInfo] = useState('');
-  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendCooldown, setResendCooldown] = useState(() =>
+    readCooldownRemaining(CUSTOMER_OTP_COOLDOWN_KEY)
+  );
+  const otpRequestInFlightRef = useRef(false);
+  const otpVerifyInFlightRef = useRef(false);
+
+  const startCooldown = (seconds = OTP_COOLDOWN_SECONDS) => {
+    const applied = saveCooldownUntil(CUSTOMER_OTP_COOLDOWN_KEY, seconds);
+    setResendCooldown(applied);
+  };
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -45,13 +61,16 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [setShowLogin]);
 
+  const isCoolingDown = resendCooldown > 0;
   useEffect(() => {
-    if (resendCooldown <= 0) return undefined;
+    if (!isCoolingDown) return undefined;
     const timer = setInterval(() => {
-      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+      const remaining = readCooldownRemaining(CUSTOMER_OTP_COOLDOWN_KEY);
+      setResendCooldown(remaining);
+      if (remaining <= 0) clearInterval(timer);
     }, 1000);
     return () => clearInterval(timer);
-  }, [resendCooldown]);
+  }, [isCoolingDown]);
 
   const onChangeHandler = (event) => {
     const { name, value } = event.target;
@@ -109,7 +128,9 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
 
   const handleRequestOtp = async (e) => {
     if (e) e.preventDefault();
-    if (isSubmitting || resendCooldown > 0) return;
+    if (otpRequestInFlightRef.current || isSubmitting || readCooldownRemaining(CUSTOMER_OTP_COOLDOWN_KEY) > 0) {
+      return;
+    }
 
     const cleanEmail = otpEmail.trim().toLowerCase();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
@@ -118,6 +139,7 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
     }
 
     setErrorMessage('');
+    otpRequestInFlightRef.current = true;
     try {
       setIsSubmitting(true);
       if (isSupabaseConfigured() && supabase) {
@@ -126,14 +148,17 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
           options: { shouldCreateUser: true },
         });
         if (error) {
-          const msg = error.message || 'Unable to send verification code.';
-          setErrorMessage(msg);
-          toast.error(msg);
+          const classified = classifyOtpError(error);
+          if (classified.retryAfterSeconds > 0) {
+            startCooldown(classified.retryAfterSeconds);
+          }
+          setErrorMessage(classified.message);
+          toast.error(classified.message);
           return;
         }
         setOtpStep('verify');
         setOtpCode('');
-        setResendCooldown(60);
+        startCooldown(OTP_COOLDOWN_SECONDS);
         setOtpInfo('An 8-digit verification code has been sent via Supabase Auth. Please check your email.');
         toast.success('Verification code sent. Please check your email.');
         return;
@@ -143,7 +168,7 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
       if (response.data?.success) {
         setOtpStep('verify');
         setOtpCode('');
-        setResendCooldown(Number(response.data.cooldownSeconds) || 60);
+        startCooldown(Number(response.data.cooldownSeconds) || OTP_COOLDOWN_SECONDS);
         setOtpInfo(
           response.data.message ||
             'An 8-digit verification code has been sent to your email address.'
@@ -156,19 +181,27 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
       }
     } catch (error) {
       const retryAfter = Number(error.response?.data?.retryAfterSeconds || 0);
-      if (retryAfter > 0) setResendCooldown(retryAfter);
-      const msg =
-        error.response?.data?.message || 'Unable to send verification code. Please try again.';
-      setErrorMessage(msg);
-      toast.error(msg);
+      if (retryAfter > 0) {
+        startCooldown(retryAfter);
+      } else if (error.response?.status === 429) {
+        startCooldown(OTP_COOLDOWN_SECONDS);
+      }
+      const classified = classifyOtpError({
+        code: error.response?.data?.code,
+        status: error.response?.status,
+        message: error.response?.data?.message || 'Unable to send verification code. Please try again.',
+      });
+      setErrorMessage(classified.message);
+      toast.error(classified.message);
     } finally {
+      otpRequestInFlightRef.current = false;
       setIsSubmitting(false);
     }
   };
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (otpVerifyInFlightRef.current || isSubmitting) return;
 
     const cleanEmail = otpEmail.trim().toLowerCase();
     const cleanOtp = sanitizeOtp(otpCode);
@@ -178,6 +211,7 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
     }
 
     setErrorMessage('');
+    otpVerifyInFlightRef.current = true;
     try {
       setIsSubmitting(true);
       if (isSupabaseConfigured() && supabase) {
@@ -234,6 +268,7 @@ const LoginPopup = ({ setShowLogin, initialMode = 'password' }) => {
       setErrorMessage(msg);
       toast.error(msg);
     } finally {
+      otpVerifyInFlightRef.current = false;
       setIsSubmitting(false);
     }
   };

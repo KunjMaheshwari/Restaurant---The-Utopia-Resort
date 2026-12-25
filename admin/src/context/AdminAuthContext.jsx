@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import axios from 'axios';
 import { url } from '../assets/assets';
 import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
+import { classifyOtpError } from '../lib/otpRateLimit';
 
 const ADMIN_TOKEN_KEY = 'utopia_admin_token';
 const AdminAuthContext = createContext(null);
@@ -91,7 +92,16 @@ export const AdminAuthProvider = ({ children }) => {
       email: cleanEmail,
       options: { shouldCreateUser: false },
     });
-    if (error) return { success: false, message: error.message || 'Unable to send admin OTP.' };
+    if (error) {
+      const classified = classifyOtpError(error);
+      return {
+        success: false,
+        message: classified.message,
+        code: classified.code,
+        kind: classified.kind,
+        retryAfterSeconds: classified.retryAfterSeconds,
+      };
+    }
     return { success: true };
   };
 

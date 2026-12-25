@@ -117,4 +117,81 @@ describe('Admin Supabase 8-digit Email OTP flow', () => {
       });
     });
   });
+
+  it('prevents duplicate in-flight admin OTP requests on rapid double-click', async () => {
+    let resolveOtp;
+    mockSignInWithOtp.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveOtp = resolve; })
+    );
+    const user = userEvent.setup();
+    renderAdminLogin();
+
+    await user.type(screen.getByLabelText(/Registered Admin Email/i), 'admin@example.com');
+    const sendBtn = screen.getByRole('button', { name: /Send Admin OTP/i });
+
+    fireEvent.click(sendBtn);
+    fireEvent.click(sendBtn);
+
+    expect(mockSignInWithOtp).toHaveBeenCalledTimes(1);
+    expect(sendBtn).toBeDisabled();
+
+    resolveOtp({ error: null });
+    expect(await screen.findByLabelText(/8-Digit Verification Code/i)).toBeInTheDocument();
+  });
+
+  it('persists the 60-second resend cooldown across remounts and counts down', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const { unmount } = renderAdminLogin();
+
+      await user.type(screen.getByLabelText(/Registered Admin Email/i), 'admin@example.com');
+      await user.click(screen.getByRole('button', { name: /Send Admin OTP/i }));
+
+      expect(await screen.findByRole('button', { name: /Resend in 60s/i })).toBeDisabled();
+
+      await vi.advanceTimersByTimeAsync(5000);
+      unmount();
+
+      renderAdminLogin();
+      expect(screen.getByRole('button', { name: /Resend in 55s/i })).toBeDisabled();
+      expect(mockSignInWithOtp).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('classifies over_email_send_rate_limit and does not auto-retry', async () => {
+    mockSignInWithOtp.mockResolvedValueOnce({
+      error: { code: 'over_email_send_rate_limit', message: 'email rate limit exceeded', status: 429 },
+    });
+    const user = userEvent.setup();
+    renderAdminLogin();
+
+    await user.type(screen.getByLabelText(/Registered Admin Email/i), 'admin@example.com');
+    await user.click(screen.getByRole('button', { name: /Send Admin OTP/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Project-wide email sending limit reached temporarily/i
+    );
+    expect(mockSignInWithOtp).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: /Resend in/i })).toBeDisabled();
+  });
+
+  it('classifies over_request_rate_limit (per-IP) and enforces cooldown', async () => {
+    mockSignInWithOtp.mockResolvedValueOnce({
+      error: { code: 'over_request_rate_limit', message: 'Too many requests', status: 429 },
+    });
+    const user = userEvent.setup();
+    renderAdminLogin();
+
+    await user.type(screen.getByLabelText(/Registered Admin Email/i), 'admin@example.com');
+    await user.click(screen.getByRole('button', { name: /Send Admin OTP/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Too many authentication requests were sent from your connection/i
+    );
+    expect(mockSignInWithOtp).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: /Resend in/i })).toBeDisabled();
+  });
 });
