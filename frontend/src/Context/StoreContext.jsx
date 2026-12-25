@@ -124,7 +124,7 @@ const StoreContextProvider = ({ children }) => {
         const response = await axios.post(
           `${url}/api/cart/get`,
           {},
-          { headers: { token: resolvedToken } }
+          { headers: { Authorization: `Bearer ${resolvedToken}`, token: resolvedToken } }
         );
         if (response.data?.success) {
           setCartItems(response.data.cartData || {});
@@ -154,7 +154,7 @@ const StoreContextProvider = ({ children }) => {
               await axios.post(
                 `${url}/api/cart/add`,
                 { itemId },
-                { headers: { token: authToken } }
+                { headers: { Authorization: `Bearer ${authToken}`, token: authToken } }
               );
             } catch {
               // Skip unavailable items
@@ -184,7 +184,11 @@ const StoreContextProvider = ({ children }) => {
 
     if (token) {
       try {
-        await axios.post(`${url}/api/cart/add`, { itemId }, { headers: { token } });
+        await axios.post(
+          `${url}/api/cart/add`,
+          { itemId },
+          { headers: { Authorization: `Bearer ${token}`, token } }
+        );
       } catch (error) {
         console.error('Failed to add item to cart', error);
         toast.error('Could not update cart. Please try again.');
@@ -212,7 +216,11 @@ const StoreContextProvider = ({ children }) => {
 
     if (token) {
       try {
-        await axios.post(`${url}/api/cart/remove`, { itemId }, { headers: { token } });
+        await axios.post(
+          `${url}/api/cart/remove`,
+          { itemId },
+          { headers: { Authorization: `Bearer ${token}`, token } }
+        );
       } catch (error) {
         console.error('Failed to remove item from cart', error);
         toast.error('Could not update cart. Please try again.');
@@ -236,7 +244,7 @@ const StoreContextProvider = ({ children }) => {
         await axios.post(
           `${url}/api/cart/remove`,
           { itemId, removeAll: true },
-          { headers: { token } }
+          { headers: { Authorization: `Bearer ${token}`, token } }
         );
       } catch (error) {
         console.error('Failed to remove item from cart', error);
@@ -252,7 +260,11 @@ const StoreContextProvider = ({ children }) => {
 
     if (token) {
       try {
-        await axios.post(`${url}/api/cart/clear`, {}, { headers: { token } });
+        await axios.post(
+          `${url}/api/cart/clear`,
+          {},
+          { headers: { Authorization: `Bearer ${token}`, token } }
+        );
       } catch (error) {
         console.error('Failed to clear cart', error);
         setCartItems(previousCart);

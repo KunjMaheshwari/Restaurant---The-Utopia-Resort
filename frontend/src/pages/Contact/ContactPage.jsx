@@ -61,7 +61,7 @@ const ContactPage = () => {
           message: form.message.trim(),
           website: form.website,
         },
-        token ? { headers: { token } } : undefined
+        token ? { headers: { Authorization: `Bearer ${token}`, token } } : undefined
       );
       if (res.data?.success) {
         setSent(true);

@@ -90,7 +90,7 @@ const BookingInquiryForm = () => {
           guests: Number(form.guests),
           specialRequests: form.specialRequests.trim(),
         },
-        token ? { headers: { token } } : undefined
+        token ? { headers: { Authorization: `Bearer ${token}`, token } } : undefined
       );
 
       if (response.data?.success) {

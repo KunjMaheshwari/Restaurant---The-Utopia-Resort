@@ -220,6 +220,11 @@ describe('THE UTOPIA RESORT — Customer Frontend Comprehensive Suite', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /Complete Your Dining Order/i })).toBeInTheDocument();
     });
+    expect(axios.post).toHaveBeenCalledWith(
+      expect.stringContaining('/api/cart/get'),
+      {},
+      { headers: { Authorization: 'Bearer valid-jwt', token: 'valid-jwt' } }
+    );
 
     await user.click(screen.getByRole('radio', { name: /UPI QR Payment/i }));
     expect(screen.getByText(/DEMO UPI QR PLACEHOLDER/i)).toBeInTheDocument();

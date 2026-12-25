@@ -62,7 +62,7 @@ const MyOrders = () => {
       const response = await axios.post(
         `${url}/api/order/userorders`,
         {},
-        { headers: { token } }
+        { headers: { Authorization: `Bearer ${token}`, token } }
       );
       if (response.data?.success && Array.isArray(response.data.data)) {
         setOrders(response.data.data);
@@ -103,7 +103,7 @@ const MyOrders = () => {
       const res = await axios.post(
         `${url}/api/order/${orderId}/cancel`,
         { reason: 'Cancelled by customer' },
-        { headers: { token } }
+        { headers: { Authorization: `Bearer ${token}`, token } }
       );
       if (res.data?.success) {
         toast.success('Order cancelled.');
@@ -129,7 +129,7 @@ const MyOrders = () => {
       const res = await axios.post(
         `${url}/api/order/${orderId}/upi-payment`,
         { upiTransactionReference: rawUtr },
-        { headers: { token } }
+        { headers: { Authorization: `Bearer ${token}`, token } }
       );
       if (res.data?.success) {
         toast.success(res.data.message || 'Corrected UTR submitted for verification.');

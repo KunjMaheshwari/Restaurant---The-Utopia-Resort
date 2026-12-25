@@ -146,7 +146,7 @@ const PlaceOrder = () => {
           upiTransactionReference: utr.replace(/\s+/g, '').trim().toUpperCase(),
         };
         const response = await axios.post(`${url}/api/order/placeupi`, upiPayload, {
-          headers: { token },
+          headers: { Authorization: `Bearer ${token}`, token },
         });
         if (response.data?.success) {
           orderPlacedRef.current = true;
@@ -160,7 +160,7 @@ const PlaceOrder = () => {
         }
       } else {
         const response = await axios.post(`${url}/api/order/placecod`, orderData, {
-          headers: { token },
+          headers: { Authorization: `Bearer ${token}`, token },
         });
         if (response.data?.success) {
           orderPlacedRef.current = true;

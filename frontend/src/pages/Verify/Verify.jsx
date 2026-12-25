@@ -27,7 +27,7 @@ const Verify = () => {
         const response = await axios.post(
           `${url}/api/order/verify`,
           { success, orderId, session_id: sessionId },
-          token ? { headers: { token } } : undefined
+          token ? { headers: { Authorization: `Bearer ${token}`, token } } : undefined
         );
         if (!active) return;
         if (response.data?.success) {

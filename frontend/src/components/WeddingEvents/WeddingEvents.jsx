@@ -46,7 +46,7 @@ const WeddingEvents = () => {
           guestCount: Number(form.guests) || 50,
           requirements: form.notes.trim(),
         },
-        token ? { headers: { token } } : undefined
+        token ? { headers: { Authorization: `Bearer ${token}`, token } } : undefined
       );
       if (res.data?.success) {
         setSubmitted(true);
