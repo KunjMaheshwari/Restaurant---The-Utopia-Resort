@@ -78,7 +78,7 @@ export const classifyOtpError = (error) => {
       isRateLimit: false,
       retryAfterSeconds: 0,
       message:
-        'Unable to deliver the admin verification email due to an email service error. Check Supabase Custom SMTP / Resend status.',
+        'Unable to deliver the admin verification email due to an email service error. Check Supabase Custom SMTP / Brevo status.',
     };
   }
 

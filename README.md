@@ -1,6 +1,6 @@
 # The Utopia Resort & Restaurant — Full-Stack Hospitality Platform
 
-Full-stack web platform for **The Utopia Resort & Pure Vegetarian Restaurant** (Sanchi, Madhya Pradesh), featuring an editorial customer experience, online pure-vegetarian dining & ordering (Cash on Delivery + Direct UPI QR with UTR verification), password + Resend Email OTP authentication, table reservations, room stay inquiries, wedding/banquet inquiries, concierge contact desk, and a role-protected Operations Admin Console.
+Full-stack web platform for **The Utopia Resort & Pure Vegetarian Restaurant** (Sanchi, Madhya Pradesh), featuring an editorial customer experience, online pure-vegetarian dining & ordering (Cash on Delivery + Direct UPI QR with UTR verification), Supabase Email OTP authentication (8-digit OTP via Brevo Custom SMTP), Brevo transactional notifications, table reservations, room stay inquiries, wedding/banquet inquiries, concierge contact desk, and a role-protected Operations Admin Console.
 
 > **Prototype Mode Notice:** By default, the platform runs in **Prototype / Demonstration Mode** (`PROTOTYPE_MODE=true`), displaying sample tariffs, contact placeholders, and simulated email/payment flows for resort management review without triggering real external charges or live guest communications.
 
@@ -18,7 +18,7 @@ Full-stack web platform for **The Utopia Resort & Pure Vegetarian Restaurant** (
 
 | Layer | Directory | Technologies | Default Local URL |
 |---|---|---|---|
-| **Backend API** | `backend/` | Node.js (`>=20`), Express 4, MongoDB & Mongoose 8, JWT (Access + Refresh rotation), Bcrypt, Resend SDK (Email OTP), Nodemailer, Helmet, Express Rate Limit, Vitest + Supertest | `http://localhost:4000` |
+| **Backend API** | `backend/` | Node.js (`>=20`), Express 4, Supabase PostgreSQL + Prisma, Supabase Auth (8-digit Email OTP), Brevo Transactional Email API, Helmet, Express Rate Limit, Vitest + Supertest | `http://localhost:4000` |
 | **Customer Website** | `frontend/` | React 18, Vite 5, React Router 6, Motion, Axios, Lucide Icons, React Toastify, Mobile-First `Manrope` Design System, Vitest + Playwright | `http://localhost:5173` |
 | **Admin Console** | `admin/` | React 18, Vite 5, React Router 6, Axios, Role-Based Access Control (RBAC), Responsive Mobile Drawer & Card Tables, Vitest | `http://localhost:5174` |
 
@@ -37,7 +37,7 @@ Ensure the following tools and services are installed and configured **before** 
    - **MongoDB Atlas (Recommended):** Create a free M0 cluster at https://www.mongodb.com/atlas, create a database user, allowlist your IP (`0.0.0.0/0` for dev/cloud testing or your current IP), and copy the `mongodb+srv://...` connection URI.
    - **Local MongoDB Community Server:** Running locally on `mongodb://127.0.0.1:27017/utopia-resort`.
 3. **Git** — to clone and manage the repository.
-4. *(Optional)* **Resend Account & API Key** (https://resend.com) — only needed if testing live Email OTP delivery with `PROTOTYPE_MODE=false`. When `PROTOTYPE_MODE=true`, Email OTPs are safely logged/mocked locally without requiring external email credentials.
+4. *(Optional)* **Brevo Account** (https://www.brevo.com) — use a **Brevo API Key** in the backend (`BREVO_API_KEY`) for live transactional notifications when `PROTOTYPE_MODE=false`, and a separate **Brevo SMTP Key** in **Supabase Dashboard → Authentication → SMTP Settings** for 8-digit Email OTP delivery. When `PROTOTYPE_MODE=true`, backend transactional notifications run in safe `prototype-preview` mode without sending live emails.
 5. *(Optional)* **Playwright Chromium** — only required if running browser E2E tests (`npx playwright install chromium` inside `frontend/`).
 
 ---
@@ -107,12 +107,12 @@ ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174
 DELIVERY_CHARGE_INR=50
 TAX_RATE_PERCENT=0
 
-# Optional: Resend Email OTP (kept server-side only; mocked automatically when PROTOTYPE_MODE=true)
-RESEND_API_KEY=
-RESEND_FROM_EMAIL="THE UTOPIA RESORT <onboarding@resend.dev>"
-OTP_EXPIRY_MINUTES=5
-OTP_MAX_ATTEMPTS=5
-OTP_RESEND_COOLDOWN_SECONDS=60
+# Optional: Brevo Transactional Email (backend-only; preview-only when PROTOTYPE_MODE=true)
+EMAIL_PROVIDER=brevo
+BREVO_API_KEY=
+BREVO_SENDER_NAME=The Utopia Resort
+BREVO_SENDER_EMAIL=
+ADMIN_NOTIFICATION_EMAIL=concierge-demo@theutopiaresort.example.com
 
 # Optional: Credentials used by `npm run seed:admin`
 ADMIN_NAME="Utopia Resort Admin"
@@ -234,7 +234,7 @@ Restaurant---The-Utopia-Resort/
 │   ├── models/               # Mongoose schemas (User, Food, Order, Reservation, StayInquiry, EventInquiry, Contact)
 │   ├── routes/               # Express route definitions (/api/*)
 │   ├── scripts/              # seedAdmin.js, seedPrototypeDemo.js, seedFiveRecordTestSuite.js
-│   ├── services/             # Order pricing, Resend OTP & notification email services
+│   ├── services/             # Order pricing, Brevo email provider & notification dispatcher
 │   └── tests/                # Vitest + Supertest integration & reliability suites
 ├── frontend/                 # Customer React + Vite application
 │   ├── public/assets/        # Resort, room, dining, wedding photography & UPI QR directory

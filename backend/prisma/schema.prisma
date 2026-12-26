@@ -540,7 +540,7 @@ model Notification {
   subject           String             @db.VarChar(200)
   dedupKey          String?            @unique @map("dedup_key") @db.VarChar(160)
   status            NotificationStatus @default(pending)
-  provider          String             @default("resend") @db.VarChar(32)
+  provider          String             @default("brevo") @db.VarChar(32)
   providerMessageId String?            @map("provider_message_id") @db.VarChar(120)
   errorMessage      String             @default("") @map("error_message") @db.VarChar(400)
   sentAt            DateTime?          @map("sent_at") @db.Timestamptz(6)

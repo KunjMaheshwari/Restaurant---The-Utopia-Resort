@@ -1,46 +1,35 @@
-import nodemailer from 'nodemailer';
 import validator from 'validator';
-import { Resend } from 'resend';
 import { logger } from '../utils/logger.js';
 import { getContactForNotifications, isPrototypeMode } from '../config/prototypeConfig.js';
+import { getPrisma, isPostgresConfigured } from '../config/prisma.js';
+import { getBrevoProviderConfig, sendBrevoEmail } from './email/brevoProvider.js';
 
 const MAX_RETRIES = 2;
 const RETRY_BASE_DELAY_MS = 250;
 const DEDUP_TTL_MS = 10 * 60 * 1000;
 const recentEventKeys = new Map();
 
-let customResendNotifier = null;
+let customProviderOverride = null;
 
 /**
- * Allows automated tests to inject a mock Resend sender (e.g., to verify retries/failure handling).
+ * Allows automated tests to inject a mock email transport without making live Brevo API calls.
  */
-export const setNotificationResendOverride = (fn) => {
-  customResendNotifier = typeof fn === 'function' ? fn : null;
+export const setNotificationProviderOverride = (fn) => {
+  customProviderOverride = typeof fn === 'function' ? fn : null;
 };
 
 export const clearNotificationDedupCache = () => {
   recentEventKeys.clear();
 };
 
-const isResendConfigured = () =>
-  Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);
-
-const isSmtpConfigured = () =>
-  Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
-
 /**
  * Returns non-secret email notification provider metadata for health/status checks.
- * Never exposes API keys, sender addresses, or SMTP credentials.
+ * Never exposes API keys, sender addresses, or admin emails.
  */
 export const getNotificationProviderStatus = () => {
   const prototypeMode = isPrototypeMode();
-  const resendConfigured = isResendConfigured();
-  const smtpConfigured = isSmtpConfigured();
-  const configuredProvider = resendConfigured
-    ? 'resend'
-    : smtpConfigured
-      ? 'smtp'
-      : 'none';
+  const brevo = getBrevoProviderConfig();
+  const configuredProvider = brevo.configured ? 'brevo' : 'none';
   const activeProvider = prototypeMode
     ? 'prototype-preview'
     : configuredProvider === 'none'
@@ -54,8 +43,8 @@ export const getNotificationProviderStatus = () => {
     configuredProvider,
     activeProvider,
     otpProvider: 'supabase_auth',
-    resendConfigured,
-    smtpConfigured,
+    brevoConfigured: brevo.configured,
+    senderConfigured: brevo.senderEmailValid,
   };
 };
 
@@ -67,20 +56,6 @@ const maskEmail = (email) => {
   return `${visible}@${domain}`;
 };
 
-const createTransporter = () =>
-  nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: Number(process.env.SMTP_PORT || 587) === 465,
-    connectionTimeout: 8000,
-    greetingTimeout: 8000,
-    socketTimeout: 10000,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-
 export const escapeHtml = (value) =>
   String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -88,6 +63,22 @@ export const escapeHtml = (value) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+
+export const htmlToPlainText = (html) =>
+  String(html || '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h1|h2|h3|h4|li|tr|pre)>/gi, '\n')
+    .replace(/<hr\s*\/?>/gi, '\n---\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 
 export const renderHeritageEmail = ({ heading, bodyHtml }) => {
   const contact = getContactForNotifications();
@@ -116,11 +107,21 @@ export const renderHeritageEmail = ({ heading, bodyHtml }) => {
 };
 
 const buildTemplateHtml = (type, subject, payload = {}) => {
-  const safeRef = escapeHtml(payload.bookingReference || payload.orderReference || payload.orderId || payload.inquiryId || '');
+  const safeRef = escapeHtml(
+    payload.bookingReference ||
+      payload.orderReference ||
+      payload.orderId ||
+      payload.reservationId ||
+      payload.inquiryId ||
+      ''
+  );
   const safeStatus = escapeHtml(payload.status || '');
   const safeRoom = escapeHtml(payload.roomCategory || '');
   const safeNote = escapeHtml(payload.adminNotes || payload.reason || payload.note || '');
-  const safeAmount = payload.amount !== undefined ? `₹${escapeHtml(Number(payload.amount).toFixed(2))}` : '';
+  const safeAmount =
+    payload.amount !== undefined && Number.isFinite(Number(payload.amount))
+      ? `₹${escapeHtml(Number(payload.amount).toFixed(2))}`
+      : '';
 
   switch (type) {
     case 'room_booking_received':
@@ -138,11 +139,27 @@ const buildTemplateHtml = (type, subject, payload = {}) => {
         heading: `Room Booking Payment ${escapeHtml(payload.paymentStatus || '')}`,
         bodyHtml: `<p>Payment status for booking <strong>${safeRef}</strong> has been updated to <strong>${escapeHtml(payload.paymentStatus || '')}</strong>.</p>${safeNote ? `<p><strong>Note:</strong> ${safeNote}</p>` : ''}`,
       });
+    case 'table_reservation':
+      return renderHeritageEmail({
+        heading: 'Table Reservation Inquiry Received',
+        bodyHtml: `<p>Your dining reservation inquiry${safeRef ? ` (<strong>${safeRef}</strong>)` : ''} for <strong>${escapeHtml(payload.guests || '')}</strong> guest(s) on <strong>${escapeHtml(payload.date || '')}</strong> at <strong>${escapeHtml(payload.time || '')}</strong> has been received.</p><p>Our restaurant desk will review availability and confirm with you shortly.</p>`,
+      });
+    case 'table_reservation_status':
+    case 'table_reservation_cancelled':
+      return renderHeritageEmail({
+        heading: `Table Reservation Update — ${safeStatus || 'Cancelled'}`,
+        bodyHtml: `<p>Your table reservation${safeRef ? ` (<strong>${safeRef}</strong>)` : ''} for <strong>${escapeHtml(payload.date || '')}</strong>${payload.time ? ` at <strong>${escapeHtml(payload.time)}</strong>` : ''} is now <strong>${safeStatus || 'Cancelled'}</strong>.</p>${safeNote ? `<p><strong>Note:</strong> ${safeNote}</p>` : ''}`,
+      });
     case 'order_confirmation':
     case 'upi_order_submitted':
       return renderHeritageEmail({
         heading: 'Food Order Received',
         bodyHtml: `<p>Thank you for ordering from Utopia Pure Vegetarian Restaurant. Reference: <strong>${safeRef}</strong>${safeAmount ? ` · Total: <strong>${safeAmount}</strong>` : ''}.</p><p>Payment Method: <strong>${escapeHtml(payload.paymentMethod || 'COD')}</strong></p>`,
+      });
+    case 'order_paid':
+      return renderHeritageEmail({
+        heading: 'Order Payment Received',
+        bodyHtml: `<p>Payment for order <strong>${safeRef}</strong>${safeAmount ? ` (<strong>${safeAmount}</strong>)` : ''} has been recorded.</p>`,
       });
     case 'order_status_update':
     case 'order_cancelled':
@@ -153,8 +170,25 @@ const buildTemplateHtml = (type, subject, payload = {}) => {
     case 'upi_payment_verified':
     case 'upi_payment_rejected':
       return renderHeritageEmail({
-        heading: type === 'upi_payment_verified' ? 'UPI Payment Verified' : 'UPI Payment Needs Attention',
+        heading:
+          type === 'upi_payment_verified'
+            ? 'UPI Payment Verified'
+            : 'UPI Payment Needs Attention',
         bodyHtml: `<p>Order <strong>${safeRef}</strong>${safeAmount ? ` (${safeAmount})` : ''} payment status update.</p>${safeNote ? `<p><strong>Details:</strong> ${safeNote}</p>` : ''}`,
+      });
+    case 'event_inquiry':
+    case 'event_inquiry_status':
+      return renderHeritageEmail({
+        heading:
+          type === 'event_inquiry'
+            ? 'Event & Celebration Inquiry Received'
+            : `Event Inquiry Update — ${safeStatus}`,
+        bodyHtml: `<p>Your celebration inquiry${safeRef ? ` (<strong>${safeRef}</strong>)` : ''} has been ${type === 'event_inquiry' ? 'recorded by our events desk' : `updated to <strong>${safeStatus}</strong>`}.</p>${safeNote ? `<p><strong>Note:</strong> ${safeNote}</p>` : ''}`,
+      });
+    case 'contact_message':
+      return renderHeritageEmail({
+        heading: 'Concierge Message Received',
+        bodyHtml: `<p>Thank you for contacting <strong>THE UTOPIA RESORT</strong>. Our hospitality desk has recorded your inquiry and will respond shortly.</p>`,
       });
     default:
       return renderHeritageEmail({
@@ -187,6 +221,41 @@ const executeWithRetry = async (fn, maxRetries = MAX_RETRIES) => {
   throw lastError;
 };
 
+const persistNotificationDiagnostic = async ({
+  type,
+  recipientMasked,
+  subject,
+  dedupKey,
+  provider,
+  delivered,
+  messageId,
+  errorMessage,
+}) => {
+  if (process.env.NODE_ENV === 'test' || !isPostgresConfigured()) return;
+  try {
+    const prisma = getPrisma();
+    await prisma.notification.create({
+      data: {
+        eventType: String(type || 'unknown').slice(0, 60),
+        channel: 'email',
+        recipientMasked: String(recipientMasked || '').slice(0, 160),
+        subject: String(subject || '').slice(0, 200),
+        dedupKey: dedupKey ? String(dedupKey).slice(0, 160) : null,
+        status: delivered ? 'sent' : errorMessage ? 'failed' : 'pending',
+        provider: String(provider || 'brevo').slice(0, 32),
+        providerMessageId: messageId ? String(messageId).slice(0, 120) : null,
+        errorMessage: errorMessage ? String(errorMessage).slice(0, 400) : '',
+        sentAt: delivered ? new Date() : null,
+      },
+    });
+  } catch (err) {
+    logger.warn('Failed to persist notification diagnostic record', {
+      type,
+      error: err.message,
+    });
+  }
+};
+
 const sendAdminCopy = async ({ sendFn, type, recipient, subject, payload }) => {
   const adminEmail = String(process.env.ADMIN_NOTIFICATION_EMAIL || '').trim();
   if (
@@ -195,34 +264,46 @@ const sendAdminCopy = async ({ sendFn, type, recipient, subject, payload }) => {
     adminEmail.toLowerCase() === recipient.toLowerCase() ||
     ['password_reset', 'email_verification'].includes(type)
   ) {
-    return;
+    return { sent: false, skipped: true };
   }
 
-  const safePayloadJson = escapeHtml(
-    JSON.stringify(
-      { ...payload, resetUrl: undefined, verifyUrl: undefined, otp: undefined },
-      null,
-      2
-    )
-  );
+  const sanitizedPayload = {
+    ...payload,
+    resetUrl: undefined,
+    verifyUrl: undefined,
+    otp: undefined,
+    token: undefined,
+    apiKey: undefined,
+    password: undefined,
+  };
+  const safePayloadJson = escapeHtml(JSON.stringify(sanitizedPayload, null, 2));
   const adminHtml = renderHeritageEmail({
     heading: `Admin Alert: ${type}`,
     bodyHtml: `<p>Event: <strong>${escapeHtml(type)}</strong></p><pre style="font-size:12px;white-space:pre-wrap;">${safePayloadJson}</pre>`,
   });
-  await sendFn({ to: adminEmail, subject: `[Admin Alert] ${subject}`, html: adminHtml }).catch(
-    (err) => {
-      logger.warn('Admin copy notification failed', { type, error: err.message });
-    }
-  );
+  const adminText = htmlToPlainText(adminHtml);
+
+  try {
+    const res = await sendFn({
+      to: adminEmail,
+      subject: `[Admin Alert] ${subject}`,
+      htmlContent: adminHtml,
+      textContent: adminText,
+      tags: ['admin-alert', String(type || 'event')],
+    });
+    return { sent: true, messageId: res?.messageId || null };
+  } catch (err) {
+    logger.warn('Admin copy notification failed', { type, error: err.message });
+    return { sent: false, error: err.message };
+  }
 };
 
 /**
  * Unified transactional notification dispatcher.
- * Provider priority when PROTOTYPE_MODE=false:
- *   1. Resend (RESEND_API_KEY + RESEND_FROM_EMAIL)
- *   2. SMTP (SMTP_HOST + SMTP_USER + SMTP_PASS)
+ * Active live provider when PROTOTYPE_MODE=false:
+ *   - Brevo Transactional Email API (EMAIL_PROVIDER=brevo + BREVO_API_KEY + BREVO_SENDER_EMAIL)
  * Fallback (PROTOTYPE_MODE=true or missing credentials):
- *   Safe preview/mock record (never sends real emails, never logs secrets/tokens/OTPs).
+ *   - Safe preview/mock record (never sends real emails, never logs secrets/tokens/OTPs).
  *
  * Never throws: email failures must never abort or corrupt business transactions.
  */
@@ -231,9 +312,9 @@ export const dispatchNotification = async ({
   recipient,
   subject,
   html,
+  text,
   payload = {},
   dedupKey = null,
-  transporterOverride = null,
 }) => {
   const normalizedRecipient = String(recipient || '').trim();
   const prototypeActive = isPrototypeMode();
@@ -259,17 +340,15 @@ export const dispatchNotification = async ({
     recentEventKeys.set(dedupKey, now);
   }
 
-  const useCustomResend = Boolean(customResendNotifier);
-  const useResend = useCustomResend || (!prototypeActive && isResendConfigured());
-  const useSmtp = Boolean(transporterOverride) || (!useResend && !prototypeActive && isSmtpConfigured());
+  const useCustomProvider = Boolean(customProviderOverride);
+  const brevoCfg = getBrevoProviderConfig();
+  const useBrevo = useCustomProvider || (!prototypeActive && brevoCfg.configured);
 
-  const provider = useResend
-    ? 'resend'
-    : useSmtp
-      ? 'smtp'
-      : prototypeActive
-        ? 'prototype-preview'
-        : 'mock-log';
+  const provider = useBrevo
+    ? 'brevo'
+    : prototypeActive
+      ? 'prototype-preview'
+      : 'mock-log';
 
   const baseRecord = {
     type,
@@ -278,6 +357,7 @@ export const dispatchNotification = async ({
     delivered: false,
     provider,
     attempts: 0,
+    messageId: null,
     timestamp: new Date().toISOString(),
   };
 
@@ -289,79 +369,117 @@ export const dispatchNotification = async ({
     return { ...baseRecord, skipped: true, reason: 'invalid_recipient' };
   }
 
-  if (!useResend && !useSmtp) {
+  if (!useBrevo) {
     logger.info('Notification recorded in preview/mock mode (no live email sent)', {
       type,
       provider,
       recipient: baseRecord.recipientMasked,
       subject,
     });
-    return baseRecord;
+    await persistNotificationDiagnostic({
+      type,
+      recipientMasked: baseRecord.recipientMasked,
+      subject,
+      dedupKey,
+      provider,
+      delivered: false,
+      messageId: null,
+      errorMessage: '',
+    });
+    return { ...baseRecord, preview: prototypeActive };
   }
 
-  if (process.env.NODE_ENV === 'test' && !transporterOverride && !useCustomResend) {
+  // Never trigger live external network calls during automated test runs unless explicitly mocked
+  if (process.env.NODE_ENV === 'test' && !useCustomProvider) {
     return baseRecord;
   }
 
   const renderedHtml = html || buildTemplateHtml(type, subject, payload);
+  const renderedText = text || htmlToPlainText(renderedHtml);
+
+  const sendViaBrevo = async ({
+    to,
+    subject: subj,
+    htmlContent,
+    textContent,
+    tags = [String(type || 'transactional')],
+  }) => {
+    if (customProviderOverride) {
+      const r = await customProviderOverride({
+        to,
+        subject: subj,
+        htmlContent,
+        textContent,
+        tags,
+      });
+      if (r?.error) throw new Error(r.error.message || String(r.error));
+      return r;
+    }
+    return sendBrevoEmail({
+      to,
+      subject: subj,
+      htmlContent,
+      textContent,
+      tags,
+    });
+  };
 
   try {
-    if (useResend) {
-      const from =
-        String(process.env.RESEND_FROM_EMAIL || '').trim() ||
-        'THE UTOPIA RESORT <onboarding@resend.dev>';
-      const sendViaResend = async ({ to, subject: subj, html: body }) => {
-        if (customResendNotifier) {
-          const r = await customResendNotifier({ from, to, subject: subj, html: body });
-          if (r?.error) throw new Error(r.error.message || 'Resend rejected email');
-          return r;
-        }
-        const r = await new Resend(String(process.env.RESEND_API_KEY).trim()).emails.send({
-          from,
-          to,
-          subject: subj,
-          html: body,
-        });
-        if (r?.error) throw new Error(r.error.message || 'Resend rejected email');
-        return r;
-      };
-
-      const { value, attempts } = await executeWithRetry(
-        () => sendViaResend({ to: normalizedRecipient, subject, html: renderedHtml }),
-        process.env.NODE_ENV === 'test' ? 1 : MAX_RETRIES
-      );
-
-      await sendAdminCopy({ sendFn: sendViaResend, type, recipient: normalizedRecipient, subject, payload });
-      return {
-        ...baseRecord,
-        delivered: true,
-        attempts,
-        messageId: value?.data?.id || value?.id || null,
-      };
-    }
-
-    const transporter = transporterOverride || createTransporter();
-    const senderEmail = process.env.SMTP_FROM || process.env.SMTP_USER;
-    if (!senderEmail) {
-      throw new Error('SMTP_FROM or SMTP_USER must be configured for live SMTP delivery.');
-    }
-    const from = process.env.SMTP_FROM || `THE UTOPIA RESORT <${senderEmail}>`;
-    const sendViaSmtp = async ({ to, subject: subj, html: body }) =>
-      transporter.sendMail({ from, to, subject: subj, html: body });
-
-    const { attempts } = await executeWithRetry(
-      () => sendViaSmtp({ to: normalizedRecipient, subject, html: renderedHtml }),
+    const { value, attempts } = await executeWithRetry(
+      () =>
+        sendViaBrevo({
+          to: normalizedRecipient,
+          subject,
+          htmlContent: renderedHtml,
+          textContent: renderedText,
+          tags: [String(type || 'transactional')],
+        }),
       process.env.NODE_ENV === 'test' ? 1 : MAX_RETRIES
     );
 
-    await sendAdminCopy({ sendFn: sendViaSmtp, type, recipient: normalizedRecipient, subject, payload });
-    return { ...baseRecord, delivered: true, attempts };
+    const messageId = value?.messageId || value?.data?.messageId || value?.id || null;
+    const adminCopy = await sendAdminCopy({
+      sendFn: sendViaBrevo,
+      type,
+      recipient: normalizedRecipient,
+      subject,
+      payload,
+    });
+
+    await persistNotificationDiagnostic({
+      type,
+      recipientMasked: baseRecord.recipientMasked,
+      subject,
+      dedupKey,
+      provider: 'brevo',
+      delivered: true,
+      messageId,
+      errorMessage: '',
+    });
+
+    return {
+      ...baseRecord,
+      delivered: true,
+      attempts,
+      messageId,
+      adminNotified: Boolean(adminCopy?.sent),
+    };
   } catch (err) {
     logger.error('Notification delivery failed', {
       type,
       provider,
       recipient: baseRecord.recipientMasked,
       error: err.message,
+    });
+    await persistNotificationDiagnostic({
+      type,
+      recipientMasked: baseRecord.recipientMasked,
+      subject,
+      dedupKey,
+      provider: 'brevo',
+      delivered: false,
+      messageId: null,
+      errorMessage: err.message,
     });
     return { ...baseRecord, delivered: false, error: err.message };
   }

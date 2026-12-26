@@ -38,10 +38,15 @@ services:
         value: 50
       - key: TAX_RATE_PERCENT
         value: 0
-      # Resend Email Delivery (Backend-only — NEVER expose in frontend)
-      - key: RESEND_API_KEY
+      # Brevo Transactional Email Delivery (Backend-only — NEVER expose in frontend)
+      # Use a Brevo API Key here (Supabase Auth uses a separate Brevo SMTP Key in Supabase Dashboard)
+      - key: EMAIL_PROVIDER
+        value: brevo
+      - key: BREVO_API_KEY
         sync: false
-      - key: RESEND_FROM_EMAIL
+      - key: BREVO_SENDER_NAME
+        value: The Utopia Resort
+      - key: BREVO_SENDER_EMAIL
         sync: false
       - key: ADMIN_NOTIFICATION_EMAIL
         value: concierge-demo@theutopiaresort.example.com

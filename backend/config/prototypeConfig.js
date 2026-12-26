@@ -135,13 +135,13 @@ export const getPrototypeConfig = () => {
       upiDeepLinkEnabled: false,
     },
     notifications: {
-      mode: prototypeMode ? 'prototype-preview' : 'smtp',
-      allowLiveSmtp: !prototypeMode,
+      mode: prototypeMode ? 'prototype-preview' : 'brevo',
+      allowLiveDelivery: !prototypeMode,
     },
     emailOtp: {
       enabled: true,
-      deliveryMode: prototypeMode ? 'prototype-mock' : 'resend',
-      allowLiveResend: !prototypeMode,
+      deliveryMode: prototypeMode ? 'prototype-mock' : 'supabase_auth_brevo_smtp',
+      allowLiveEmail: !prototypeMode,
     },
   };
 };
