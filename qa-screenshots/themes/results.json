@@ -1,0 +1,47 @@
+[
+  {
+    "stop": "customer-home",
+    "lightOverflow": 0,
+    "darkOverflow": 0
+  },
+  {
+    "stop": "customer-stay",
+    "lightOverflow": 0,
+    "darkOverflow": 0
+  },
+  {
+    "stop": "customer-dining",
+    "lightOverflow": 0,
+    "darkOverflow": 0
+  },
+  {
+    "stop": "customer-gallery",
+    "lightOverflow": 0,
+    "darkOverflow": 0
+  },
+  {
+    "stop": "customer-contact",
+    "lightOverflow": 0,
+    "darkOverflow": 0
+  },
+  {
+    "stop": "admin-dashboard",
+    "lightOverflow": 0,
+    "darkOverflow": 0
+  },
+  {
+    "stop": "admin-orders",
+    "lightOverflow": 0,
+    "darkOverflow": 0
+  },
+  {
+    "stop": "admin-reservations",
+    "lightOverflow": 0,
+    "darkOverflow": 0
+  },
+  {
+    "stop": "admin-menu",
+    "lightOverflow": 0,
+    "darkOverflow": 0
+  }
+]

@@ -26,7 +26,7 @@
 .stay-booking-bar .stay-booking-field input:not([type='checkbox']):not([type='radio']),
 .stay-booking-bar .stay-booking-field select {
   border-color: rgba(214, 183, 122, 0.52);
-  background-color: #181411;
+  background-color: var(--bg-dark-elevated);
   color: var(--color-ivory);
   color-scheme: dark;
 }
@@ -36,8 +36,8 @@
 }
 
 .stay-booking-bar .stay-booking-field select option {
-  background: #211c19;
-  color: #f5f0e6;
+  background: var(--color-charcoal);
+  color: var(--color-ivory);
 }
 
 .stay-booking-bar .stay-booking-field input:hover:not(:disabled),
@@ -49,7 +49,7 @@
 .stay-booking-bar .stay-booking-field select:focus {
   outline: none;
   border-color: var(--color-gold);
-  background-color: #14100e;
+  background-color: var(--bg-dark);
   box-shadow: 0 0 0 3px rgba(214, 183, 122, 0.34);
 }
 

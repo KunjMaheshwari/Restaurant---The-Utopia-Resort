@@ -142,12 +142,12 @@
 }
 
 .h-btn--danger {
-  background-color: #9B362C;
-  color: #fff;
+  background-color: var(--btn-danger-bg);
+  color: var(--btn-danger-text);
 }
 
 .h-btn--danger:hover:not(:disabled) {
-  background-color: #7d2921;
+  background-color: var(--btn-danger-hover-bg);
 }
 
 .h-btn--full {

@@ -8,7 +8,7 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
   background: rgba(33, 28, 25, 0.96);
   backdrop-filter: blur(8px);
-  color: #f5f0e6;
+  color: var(--color-ivory);
   border-top: 1px solid rgba(214, 183, 122, 0.55);
   font-family: var(--font-sans);
   font-size: 0.78rem;
@@ -31,7 +31,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: #d6b77a;
+  color: var(--color-gold);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   font-size: 0.75rem;

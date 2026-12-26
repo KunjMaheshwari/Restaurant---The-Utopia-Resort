@@ -190,7 +190,7 @@ const AdminLogin = () => {
         ) : otpStep === 'request' ? (
           <form onSubmit={handleRequestOtp}>
             {otpError && (
-              <p role="alert" style={{ color: '#b42318', fontSize: '0.85rem', marginBottom: '0.75rem' }}>
+              <p role="alert" className="admin-login-error">
                 {otpError}
               </p>
             )}
@@ -217,7 +217,7 @@ const AdminLogin = () => {
         ) : (
           <form onSubmit={handleVerifyOtp}>
             {otpError && (
-              <p role="alert" style={{ color: '#b42318', fontSize: '0.85rem', marginBottom: '0.75rem' }}>
+              <p role="alert" className="admin-login-error">
                 {otpError}
               </p>
             )}

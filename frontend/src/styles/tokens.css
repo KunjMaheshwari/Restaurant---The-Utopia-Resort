@@ -58,6 +58,9 @@
   --btn-secondary-text: #49362B;
   --btn-secondary-border: #C6A77B;
   --btn-secondary-hover-bg: rgba(198, 167, 123, 0.2);
+  --btn-danger-bg: #9B362C;
+  --btn-danger-text: #FFFFFF;
+  --btn-danger-hover-bg: #7D2921;
 
   /* Theme-Aware Borders & Dividers */
   --border-subtle: #E4D8C5;
@@ -188,6 +191,9 @@
   --btn-secondary-text: #F5F0E6;
   --btn-secondary-border: #5E5043;
   --btn-secondary-hover-bg: rgba(214, 183, 122, 0.16);
+  --btn-danger-bg: #B44236;
+  --btn-danger-text: #F5F0E6;
+  --btn-danger-hover-bg: #9B362C;
 
   /* Semantic Borders */
   --border-subtle: #3A322B;

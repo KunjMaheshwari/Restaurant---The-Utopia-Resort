@@ -195,7 +195,7 @@
   padding: 0 5px;
   border-radius: var(--radius-pill);
   background: var(--color-terracotta);
-  color: #fff;
+  color: var(--color-ivory);
   font-size: 0.7rem;
   font-weight: 700;
   display: inline-flex;

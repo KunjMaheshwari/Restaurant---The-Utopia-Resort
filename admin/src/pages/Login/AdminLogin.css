@@ -118,3 +118,15 @@
   font-size: 0.95rem;
   margin-top: 0.2rem;
 }
+
+.admin-login-error {
+  color: var(--status-danger);
+  background: var(--status-danger-bg);
+  border: 1px solid rgba(155, 54, 44, 0.35);
+  border-radius: 6px;
+  padding: 0.7rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.45;
+  margin-bottom: 0.75rem;
+}
